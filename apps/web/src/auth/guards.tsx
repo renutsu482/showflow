@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Navigate, Outlet, useLocation } from 'react-router';
 
 import { useMe } from '../api/hooks';
@@ -21,11 +21,18 @@ export function RequireAuth() {
   return <Outlet />;
 }
 
-/** The signed-in user inside RequireAuth. */
+/**
+ * The signed-in user inside RequireAuth. On sign-out the session becomes null and components
+ * below RequireAuth can render once more before its redirect unmounts them; they keep the last
+ * known session for that render instead of crashing.
+ */
 export function useSession(): Me {
   const { data } = useMe();
-  if (!data) throw new Error('useSession must be used below RequireAuth');
-  return data;
+  const [last, setLast] = useState(data);
+  if (data && data !== last) setLast(data);
+  const me = data ?? last;
+  if (!me) throw new Error('useSession must be used below RequireAuth');
+  return me;
 }
 
 export function RequirePermission({

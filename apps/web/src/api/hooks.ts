@@ -52,9 +52,18 @@ export function useMe() {
 }
 
 /** After login, accepting an invitation or switching: start from a clean cache. */
-export function startSession(client: QueryClient, me: Me) {
-  client.clear();
+/**
+ * Replaces the session and drops every other cached query. The session query itself is
+ * updated in place, not removed: components subscribed to it must never see it empty while
+ * RequireAuth has not redirected yet.
+ */
+function resetSession(client: QueryClient, me: Me | null) {
   client.setQueryData(keys.me, me);
+  client.removeQueries({ predicate: (query) => query.queryKey[0] !== keys.me[0] });
+}
+
+export function startSession(client: QueryClient, me: Me) {
+  resetSession(client, me);
 }
 
 export function useLogin() {
@@ -70,10 +79,7 @@ export function useLogout() {
   const client = useQueryClient();
   return useMutation({
     mutationFn: () => api<void>('/auth/logout', { method: 'POST' }),
-    onSettled: () => {
-      client.clear();
-      client.setQueryData(keys.me, null);
-    },
+    onSettled: () => resetSession(client, null),
   });
 }
 
