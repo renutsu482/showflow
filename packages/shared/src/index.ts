@@ -1,5 +1,5 @@
-// Shared types, zod schemas and channel classification live here.
-// Populated from Phase 1 onwards.
+export * from './permissions.js';
+export * from './schemas.js';
 
 export const LEAD_STATUSES = [
   'new',

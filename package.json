@@ -16,7 +16,13 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "db:up": "docker compose up -d",
-    "db:down": "docker compose down"
+    "db:down": "docker compose down",
+    "db:generate": "pnpm --filter @showflow/api db:generate",
+    "db:migrate": "pnpm --filter @showflow/api db:migrate",
+    "db:seed": "pnpm --filter @showflow/api db:seed",
+    "db:reset": "pnpm --filter @showflow/api db:reset",
+    "tenant:create": "pnpm --filter @showflow/api tenant:create",
+    "audit:purge": "pnpm --filter @showflow/api audit:purge"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

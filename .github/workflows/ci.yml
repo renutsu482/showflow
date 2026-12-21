@@ -17,6 +17,27 @@ jobs:
     name: Lint, typecheck, test, build
     runs-on: ubuntu-latest
     timeout-minutes: 15
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: showflow
+          POSTGRES_PASSWORD: showflow
+          POSTGRES_DB: showflow
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U showflow"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      # Database tests must run in CI; a missing database fails the job.
+      REQUIRE_DB: '1'
+      TEST_DATABASE_ADMIN_URL: postgres://showflow:showflow@localhost:5432/postgres
+
     steps:
       - uses: actions/checkout@v7
 
@@ -31,7 +52,11 @@ jobs:
 
       - run: pnpm format:check
       - run: pnpm lint
-      # Workspace packages are consumed through their built output, so build first.
-      - run: pnpm build
       - run: pnpm typecheck
       - run: pnpm test
+      - run: pnpm build
+
+      - name: Migrations apply to a fresh database
+        env:
+          DATABASE_MIGRATION_URL: postgres://showflow:showflow@localhost:5432/showflow
+        run: pnpm db:migrate

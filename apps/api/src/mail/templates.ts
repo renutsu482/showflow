@@ -1,0 +1,99 @@
+import type { Locale } from '@showflow/shared';
+
+import type { MailMessage } from './mailer.js';
+
+const escapeHtml = (value: string) => value.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+
+/** German date and time in Europe/Berlin, e.g. "28.12.2026, 14:30". */
+export function formatDateTime(date: Date, locale: Locale): string {
+  return new Intl.DateTimeFormat(locale === 'de' ? 'de-DE' : 'en-GB', {
+    timeZone: 'Europe/Berlin',
+    dateStyle: 'medium',
+    timeStyle: 'short',
+    hourCycle: 'h23',
+  }).format(date);
+}
+
+function render(
+  to: string,
+  subject: string,
+  paragraphs: string[],
+  action: { label: string; url: string },
+  footer: string,
+): MailMessage {
+  const text = [...paragraphs, `${action.label}: ${action.url}`, '', footer].join('\n\n');
+  const html = [
+    ...paragraphs.map((p) => `<p>${escapeHtml(p)}</p>`),
+    `<p><a href="${escapeHtml(action.url)}">${escapeHtml(action.label)}</a></p>`,
+    `<p style="color:#666666">${escapeHtml(footer)}</p>`,
+  ].join('\n');
+  return { to, subject, text, html };
+}
+
+export function invitationEmail(params: {
+  to: string;
+  locale: Locale;
+  tenantName: string;
+  inviterName: string | null;
+  url: string;
+  expiresAt: Date;
+}): MailMessage {
+  const expires = formatDateTime(params.expiresAt, params.locale);
+  if (params.locale === 'en') {
+    return render(
+      params.to,
+      `Invitation to ${params.tenantName} on Showflow`,
+      [
+        params.inviterName
+          ? `${params.inviterName} has invited you to join ${params.tenantName} on Showflow.`
+          : `You have been invited to join ${params.tenantName} on Showflow.`,
+        `The invitation is valid until ${expires}.`,
+      ],
+      { label: 'Accept invitation', url: params.url },
+      'If you did not expect this invitation, you can ignore this email.',
+    );
+  }
+  return render(
+    params.to,
+    `Einladung zu ${params.tenantName} bei Showflow`,
+    [
+      params.inviterName
+        ? `${params.inviterName} hat Sie eingeladen, ${params.tenantName} bei Showflow beizutreten.`
+        : `Sie wurden eingeladen, ${params.tenantName} bei Showflow beizutreten.`,
+      `Die Einladung ist gültig bis ${expires} Uhr.`,
+    ],
+    { label: 'Einladung annehmen', url: params.url },
+    'Wenn Sie diese Einladung nicht erwartet haben, können Sie diese E-Mail ignorieren.',
+  );
+}
+
+export function passwordResetEmail(params: {
+  to: string;
+  locale: Locale;
+  url: string;
+  expiresAt: Date;
+}): MailMessage {
+  const expires = formatDateTime(params.expiresAt, params.locale);
+  if (params.locale === 'en') {
+    return render(
+      params.to,
+      'Reset your Showflow password',
+      [
+        'We received a request to reset the password for your Showflow account.',
+        `The link is valid until ${expires} and can be used once.`,
+      ],
+      { label: 'Set a new password', url: params.url },
+      'If you did not request this, you can ignore this email. Your password stays unchanged.',
+    );
+  }
+  return render(
+    params.to,
+    'Showflow-Passwort zurücksetzen',
+    [
+      'Wir haben eine Anfrage erhalten, das Passwort Ihres Showflow-Kontos zurückzusetzen.',
+      `Der Link ist bis ${expires} Uhr gültig und kann einmal verwendet werden.`,
+    ],
+    { label: 'Neues Passwort festlegen', url: params.url },
+    'Wenn Sie das nicht angefordert haben, können Sie diese E-Mail ignorieren. Ihr Passwort bleibt unverändert.',
+  );
+}
