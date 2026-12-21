@@ -52,18 +52,19 @@ GRANT EXECUTE ON FUNCTION app_allowed_location_ids() TO showflow_app;
 --> statement-breakpoint
 
 -- Restrictive: applies on top of tenant isolation. The scalar subqueries are
--- evaluated once per statement, not per row.
+-- evaluated once per statement, not per row. The ::uuid[] cast makes ANY take
+-- the array value; without it ANY treats the subquery as a row set (uuid = uuid[]).
 CREATE POLICY location_scope ON leads AS RESTRICTIVE
   USING ((SELECT app_allowed_location_ids()) IS NULL
-    OR location_id = ANY ((SELECT app_allowed_location_ids())))
+    OR location_id = ANY ((SELECT app_allowed_location_ids())::uuid[]))
   WITH CHECK ((SELECT app_allowed_location_ids()) IS NULL
-    OR location_id = ANY ((SELECT app_allowed_location_ids())));
+    OR location_id = ANY ((SELECT app_allowed_location_ids())::uuid[]));
 --> statement-breakpoint
 CREATE POLICY location_scope ON appointments AS RESTRICTIVE
   USING ((SELECT app_allowed_location_ids()) IS NULL
-    OR location_id = ANY ((SELECT app_allowed_location_ids())))
+    OR location_id = ANY ((SELECT app_allowed_location_ids())::uuid[]))
   WITH CHECK ((SELECT app_allowed_location_ids()) IS NULL
-    OR location_id = ANY ((SELECT app_allowed_location_ids())));
+    OR location_id = ANY ((SELECT app_allowed_location_ids())::uuid[]));
 --> statement-breakpoint
 
 CREATE INDEX leads_tenant_status_created_index ON leads (tenant_id, status, created_at);
