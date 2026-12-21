@@ -50,7 +50,7 @@ cp .env.example .env        # PowerShell: Copy-Item .env.example .env
 pnpm db:up                  # Postgres on :5432, Mailpit on :1025 / UI on :8025
 pnpm db:migrate             # apply migrations
 pnpm db:seed                # fictional demo tenants and users
-pnpm dev                    # API on :3001, web on :5173, widget rebuilt on change
+pnpm dev                    # API on :3001, worker, web on :5173, widget rebuilt on change
 pnpm widget:demo            # fictional customer website with the widget on :5174
 ```
 
@@ -105,25 +105,27 @@ invitation link. Everyone else joins through invitations sent from within the te
 
 ## API overview
 
-| Method and path                              | Access                  |
-| -------------------------------------------- | ----------------------- |
-| `POST /auth/login`, `POST /auth/logout`      | public / signed in      |
-| `GET /auth/me`, `POST /auth/switch-tenant`   | signed in               |
-| `POST /auth/password/forgot`, `/reset`       | public                  |
-| `GET /invitations/token/:token`, `…/accept`  | public (token)          |
-| `GET, POST /invitations`, `DELETE /:id`      | users: view / edit      |
-| `GET /members`, `PATCH, DELETE /members/:id` | users: view / edit      |
-| `GET /members/options` (id and name only)    | users or settings: view |
-| `GET /roles`                                 | settings or users: view |
-| `POST /roles`, `PATCH, DELETE /roles/:id`    | settings: edit          |
-| `GET /locations`, `GET /locations/:id`       | signed in (own scope)   |
-| `POST /locations`, `PATCH, DELETE …/:id`     | settings: edit          |
-| `GET /audit-log`                             | settings: view          |
-| `GET /forms`                                 | forms: view             |
-| `POST /forms`, `PATCH /forms/:id`            | forms: edit             |
-| `GET /widget.js`, `GET /widget/f/:key`       | public (widget)         |
-| `GET /widget/f/:key/config`                  | public (allowed origin) |
-| `POST /widget/f/:key/leads`                  | public (signed token)   |
+| Method and path                               | Access                  |
+| --------------------------------------------- | ----------------------- |
+| `POST /auth/login`, `POST /auth/logout`       | public / signed in      |
+| `GET /auth/me`, `POST /auth/switch-tenant`    | signed in               |
+| `POST /auth/password/forgot`, `/reset`        | public                  |
+| `GET /invitations/token/:token`, `…/accept`   | public (token)          |
+| `GET, POST /invitations`, `DELETE /:id`       | users: view / edit      |
+| `GET /members`, `PATCH, DELETE /members/:id`  | users: view / edit      |
+| `GET /members/options` (id and name only)     | users or settings: view |
+| `GET /roles`                                  | settings or users: view |
+| `POST /roles`, `PATCH, DELETE /roles/:id`     | settings: edit          |
+| `GET /locations`, `GET /locations/:id`        | signed in (own scope)   |
+| `POST /locations`, `PATCH, DELETE …/:id`      | settings: edit          |
+| `GET /audit-log`                              | settings: view          |
+| `PATCH /auth/me` (own name and mobile number) | signed in               |
+| `POST /ack/lookup`, `POST /ack`               | public (link token)     |
+| `GET /forms`                                  | forms: view             |
+| `POST /forms`, `PATCH /forms/:id`             | forms: edit             |
+| `GET /widget.js`, `GET /widget/f/:key`        | public (widget)         |
+| `GET /widget/f/:key/config`                   | public (allowed origin) |
+| `POST /widget/f/:key/leads`                   | public (signed token)   |
 
 Errors have the shape `{ "error": { "code", "message", "details"? } }`.
 
@@ -167,6 +169,31 @@ mounts it from code.
   `DUPLICATE_WINDOW_DAYS` (default 90) is stored as its own lead, linked to the first one
   (`duplicate_of_lead_id`). Overview and report counts will leave these out.
 
+## Notifications and escalation
+
+New leads are handled by a separate **worker process** (`apps/api/src/worker.ts`; `pnpm dev`
+starts it, production runs `pnpm worker` next to the API). Jobs live in PostgreSQL via
+[pg-boss](https://github.com/timgit/pg-boss) in the schema `pgboss`, installed by `pnpm db:migrate`.
+
+1. **New lead.** The branch's lead contact gets an email and, if a mobile number is set in their
+   profile, a text message. The customer gets a confirmation email; when they picked a date it
+   carries a provisional calendar entry (`.ics`, status tentative) for the chosen time window.
+2. **Acknowledge.** Every staff message has a personal link (`/ack?token=…`, valid
+   `ACK_TOKEN_TTL_HOURS`). The page shows branch and time only and acknowledges on an explicit
+   click, so mail scanners that open links do not acknowledge anything.
+3. **Escalation.** If nobody acknowledged after the branch's escalation time, the backup contact
+   and all owners get an email and SMS. Without a lead contact they are told at once.
+4. **Quiet hours.** Email is sent at once. SMS and the escalation timer only run between
+   `NOTIFY_ACTIVE_FROM_HOUR` and `NOTIFY_ACTIVE_TO_HOUR` (default 08:00–20:00) in the branch's
+   time zone: a request at 23:10 sends its SMS at 08:00 and escalates at 08:15.
+5. **Privacy.** Text messages contain no customer data, only the branch and the link. Emails to
+   staff contain the request details.
+
+Each message is a row in `notifications` (status queued, sent, failed or cancelled) and is retried
+three times with backoff. A sweep job every minute re-queues anything overdue, so a lead is never
+lost when the queue was briefly unreachable. **SMS:** only a console provider exists so far (messages
+appear in the worker log); a real EU provider is chosen together with the hosting.
+
 ## Web app
 
 Routes: `/login`, `/forgot-password`, `/reset-password?token=`, `/invite?token=` (public) and,
@@ -197,6 +224,7 @@ rules on every request.
 | Script               | Description                                            |
 | -------------------- | ------------------------------------------------------ |
 | `pnpm dev`           | Run API (tsx watch), web (Vite) and widget build watch |
+| `pnpm worker`        | Run the job worker (built code)                        |
 | `pnpm widget:demo`   | Serve the fictional widget demo page on :5174          |
 | `pnpm build`         | Build all workspaces                                   |
 | `pnpm typecheck`     | Type-check all workspaces                              |

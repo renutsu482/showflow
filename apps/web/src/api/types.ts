@@ -3,7 +3,7 @@ import type { FormFields, Permissions, SystemRoleKey } from '@showflow/shared';
 import type { Language } from '../i18n';
 
 export interface Me {
-  user: { id: string; email: string; name: string; locale: Language };
+  user: { id: string; email: string; name: string; phone: string | null; locale: Language };
   tenant: { id: string; name: string; slug: string } | null;
   tenants: Array<{ id: string; name: string; slug: string }>;
   role: {
@@ -51,6 +51,8 @@ export interface Member {
   roleId: string;
   roleKey: SystemRoleKey | null;
   roleName: string;
+  /** Whether the member has a mobile number for SMS notifications. */
+  hasPhone: boolean;
   createdAt: string;
   locationIds: string[];
 }
@@ -58,6 +60,7 @@ export interface Member {
 export interface MemberOption {
   id: string;
   name: string;
+  hasPhone: boolean;
 }
 
 export interface Invitation {
@@ -114,4 +117,12 @@ export interface FormsResponse {
   forms?: WidgetForm[];
   form?: WidgetForm;
   embed: { scriptUrl: string };
+}
+
+/** Public view of a lead behind an acknowledge link (no customer data). */
+export interface AckSummary {
+  tenantName: string;
+  locationName: string | null;
+  receivedAt: string;
+  acknowledged: { at: string; by: string | null } | null;
 }

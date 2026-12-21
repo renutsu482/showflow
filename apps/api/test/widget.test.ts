@@ -181,6 +181,15 @@ describeDb('widget and lead intake', () => {
       .from(leadEvents)
       .where(eq(leadEvents.leadId, stored!.id));
     expect(events.map((e) => e.type)).toEqual(['created']);
+
+    // Notifications are sent by the worker.
+    expect(ctx.jobs.jobs).toEqual([
+      {
+        name: 'lead-dispatch',
+        data: { tenantId: s.weber.tenant.id, leadId: stored!.id },
+        options: { singletonKey: stored!.id },
+      },
+    ]);
   });
 
   it('links repeat requests to the first one by email or phone', async () => {
@@ -215,6 +224,7 @@ describeDb('widget and lead intake', () => {
     const tooFast = await submit(lead(s, { token: token(500) }));
     expect(tooFast.status).toBe(201);
     expect(await storedLeads()).toHaveLength(0);
+    expect(ctx.jobs.jobs).toHaveLength(0);
   });
 
   it('rejects expired, invalid and foreign tokens', async () => {

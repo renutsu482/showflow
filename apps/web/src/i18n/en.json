@@ -64,7 +64,8 @@
   "user": {
     "menu": "User menu",
     "language": "Language",
-    "logout": "Sign out"
+    "logout": "Sign out",
+    "profile": "Profile"
   },
   "languages": {
     "de": "Deutsch",
@@ -222,7 +223,8 @@
     "deleteTitle": "Delete location?",
     "deleteDescription": "“{{name}}” will be deleted permanently. Assigned users lose access to it.",
     "nameTaken": "A location with this name already exists.",
-    "invalidContact": "The selected person is not a member of this workspace."
+    "invalidContact": "The selected person is not a member of this workspace.",
+    "noPhone": "This person has no mobile number. They only get emails."
   },
   "users": {
     "title": "Users",
@@ -296,7 +298,8 @@
       "role.deleted": "Role deleted",
       "role.updated": "Role changed",
       "form.created": "Form created",
-      "form.updated": "Form updated"
+      "form.updated": "Form updated",
+      "user.profile_updated": "Profile updated"
     },
     "entities": {
       "invitation": "Invitation",
@@ -344,5 +347,26 @@
     "copied": "Copied.",
     "storageTitle": "Storage in the browser",
     "storageText": "By default the widget stores nothing in your visitors’ browsers and only uses the source of the current page view. When a visitor consents in your cookie banner, call grantConsent(): the widget then remembers the source of the first visit for 30 days in localStorage. When consent is withdrawn, call revokeConsent(); the entry is deleted."
+  },
+  "profile": {
+    "title": "Profile",
+    "name": "Name",
+    "email": "Email",
+    "phone": "Mobile number",
+    "phoneHint": "For text messages about new requests (08:00–20:00). Without a number you only get emails.",
+    "phoneInvalid": "Please enter a valid mobile number, e.g. +49 170 1234567."
+  },
+  "ack": {
+    "title": "Acknowledge request",
+    "company": "Company",
+    "branch": "Branch",
+    "received": "Received",
+    "explain": "By acknowledging you confirm that you are taking care of this request. Nobody else is notified after that.",
+    "submit": "Acknowledge request",
+    "done": "Acknowledged on {{time}}.",
+    "doneBy": "Acknowledged by {{name}} on {{time}}.",
+    "details": "The customer’s contact details are in the email about the request.",
+    "invalid": "This link is not valid. Use the link from the latest notification.",
+    "expired": "This link has expired."
   }
 }

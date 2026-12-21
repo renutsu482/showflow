@@ -3,6 +3,7 @@ import {
   loginBodySchema,
   resetPasswordBodySchema,
   switchTenantBodySchema,
+  updateProfileBodySchema,
 } from '@showflow/shared';
 import { and, eq, gt, isNull, sql } from 'drizzle-orm';
 import { Router } from 'express';
@@ -25,6 +26,7 @@ import { generateToken, hashToken } from '../lib/tokens.js';
 import { passwordResetEmail } from '../mail/templates.js';
 import { requireAuth, tenantContext } from '../middleware/auth.js';
 import type { AppDeps } from '../types.js';
+import { toE164 } from '../widget/intake.js';
 
 const invalidCredentials = () =>
   new AppError(401, 'invalid_credentials', 'Invalid email or password');
@@ -103,6 +105,39 @@ export function authRouter(deps: AppDeps): Router {
 
   router.get('/auth/me', requireAuth(deps), async (req, res) => {
     const ctx = tenantContext(req);
+    res.json(await buildMe(db, ctx.userId, ctx.tenantId));
+  });
+
+  // Own profile: name and the mobile number used for SMS notifications.
+  router.patch('/auth/me', requireAuth(deps), async (req, res) => {
+    const ctx = tenantContext(req);
+    const body = updateProfileBodySchema.parse(req.body);
+    let phone: string | null | undefined;
+    if (body.phone !== undefined) {
+      phone = body.phone === null ? null : toE164(body.phone, 'DE');
+      if (phone === null && body.phone !== null) {
+        throw badRequest('validation_error', 'Invalid request', [
+          { path: 'phone', message: 'Invalid phone number' },
+        ]);
+      }
+    }
+    await withContext(db, { tenantId: ctx.tenantId, userId: ctx.userId }, async (tx) => {
+      await tx
+        .update(users)
+        .set({
+          ...(body.name !== undefined ? { name: body.name } : {}),
+          ...(phone !== undefined ? { phone } : {}),
+        })
+        .where(eq(users.id, ctx.userId));
+      await writeAudit(tx, req.auditContext, {
+        tenantId: ctx.tenantId,
+        actorUserId: ctx.userId,
+        action: 'user.profile_updated',
+        entityType: 'user',
+        entityId: ctx.userId,
+        metadata: { fields: Object.keys(body) },
+      });
+    });
     res.json(await buildMe(db, ctx.userId, ctx.tenantId));
   });
 

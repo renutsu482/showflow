@@ -70,3 +70,22 @@ export const WIDGET_MESSAGE = {
   resize: 'showflow:resize',
   submitted: 'showflow:submitted',
 } as const;
+
+/** What a notification is about. */
+export const NOTIFICATION_KINDS = ['new_lead', 'escalation', 'customer_confirmation'] as const;
+export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];
+
+export const NOTIFICATION_CHANNELS = ['email', 'sms'] as const;
+export type NotificationChannel = (typeof NOTIFICATION_CHANNELS)[number];
+
+/** `cancelled`: no longer needed, e.g. an SMS held for quiet hours after the lead was acknowledged. */
+export const NOTIFICATION_STATUSES = ['queued', 'sent', 'failed', 'cancelled'] as const;
+export type NotificationStatus = (typeof NOTIFICATION_STATUSES)[number];
+
+/** Local hours of the requested time windows, [start, end). */
+export const TIME_WINDOW_HOURS: Record<TimeWindow, readonly [number, number]> = {
+  morning: [9, 12],
+  midday: [12, 14],
+  afternoon: [14, 17],
+  evening: [17, 20],
+};

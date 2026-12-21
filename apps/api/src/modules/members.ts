@@ -1,5 +1,5 @@
 import { updateMemberBodySchema } from '@showflow/shared';
-import { and, asc, count, eq } from 'drizzle-orm';
+import { and, asc, count, eq, sql } from 'drizzle-orm';
 import { Router } from 'express';
 
 import { writeAudit } from '../audit/audit.js';
@@ -45,6 +45,7 @@ export function membersRouter(deps: AppDeps): Router {
           userId: users.id,
           name: users.name,
           email: users.email,
+          hasPhone: sql<boolean>`${users.phone} is not null`,
           roleId: roles.id,
           roleKey: roles.key,
           roleName: roles.name,
@@ -80,7 +81,11 @@ export function membersRouter(deps: AppDeps): Router {
       const ctx = tenantContext(req);
       const rows = await withContext(db, dbContext(ctx), (tx) =>
         tx
-          .select({ id: memberships.id, name: users.name })
+          .select({
+            id: memberships.id,
+            name: users.name,
+            hasPhone: sql<boolean>`${users.phone} is not null`,
+          })
           .from(memberships)
           .innerJoin(users, eq(users.id, memberships.userId))
           .where(eq(memberships.tenantId, ctx.tenantId))

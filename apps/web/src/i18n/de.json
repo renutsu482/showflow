@@ -64,7 +64,8 @@
   "user": {
     "menu": "Benutzermenü",
     "language": "Sprache",
-    "logout": "Abmelden"
+    "logout": "Abmelden",
+    "profile": "Profil"
   },
   "languages": {
     "de": "Deutsch",
@@ -222,7 +223,8 @@
     "deleteTitle": "Standort löschen?",
     "deleteDescription": "„{{name}}“ wird dauerhaft gelöscht. Zugewiesene Benutzer verlieren den Zugriff darauf.",
     "nameTaken": "Ein Standort mit diesem Namen existiert bereits.",
-    "invalidContact": "Die gewählte Person gehört nicht zu diesem Arbeitsbereich."
+    "invalidContact": "Die gewählte Person gehört nicht zu diesem Arbeitsbereich.",
+    "noPhone": "Für diese Person ist keine Mobilnummer hinterlegt. Sie erhält nur E-Mails."
   },
   "users": {
     "title": "Benutzer",
@@ -296,7 +298,8 @@
       "role.deleted": "Rolle gelöscht",
       "role.updated": "Rolle geändert",
       "form.created": "Formular angelegt",
-      "form.updated": "Formular geändert"
+      "form.updated": "Formular geändert",
+      "user.profile_updated": "Profil geändert"
     },
     "entities": {
       "invitation": "Einladung",
@@ -344,5 +347,26 @@
     "copied": "Kopiert.",
     "storageTitle": "Datenspeicherung im Browser",
     "storageText": "Das Widget speichert standardmäßig nichts im Browser Ihrer Besucher und nutzt nur die Herkunft des aktuellen Seitenaufrufs. Erteilt ein Besucher in Ihrem Cookie-Banner seine Einwilligung, rufen Sie grantConsent() auf: Dann merkt sich das Widget die Herkunft des ersten Besuchs 30 Tage lang im localStorage. Bei Widerruf rufen Sie revokeConsent() auf; der Eintrag wird gelöscht."
+  },
+  "profile": {
+    "title": "Profil",
+    "name": "Name",
+    "email": "E-Mail",
+    "phone": "Mobilnummer",
+    "phoneHint": "Für SMS-Benachrichtigungen zu neuen Anfragen (08:00–20:00 Uhr). Ohne Nummer erhalten Sie nur E-Mails.",
+    "phoneInvalid": "Bitte eine gültige Mobilnummer eingeben, z. B. +49 170 1234567."
+  },
+  "ack": {
+    "title": "Anfrage bestätigen",
+    "company": "Unternehmen",
+    "branch": "Filiale",
+    "received": "Eingegangen",
+    "explain": "Mit der Bestätigung zeigen Sie, dass Sie sich um diese Anfrage kümmern. Danach wird niemand weiter benachrichtigt.",
+    "submit": "Anfrage bestätigen",
+    "done": "Bestätigt am {{time}}.",
+    "doneBy": "Bestätigt von {{name}} am {{time}}.",
+    "details": "Die Kontaktdaten der Kundin oder des Kunden stehen in der E-Mail zur Anfrage.",
+    "invalid": "Dieser Link ist ungültig. Nutzen Sie den Link aus der neuesten Benachrichtigung.",
+    "expired": "Dieser Link ist abgelaufen."
   }
 }

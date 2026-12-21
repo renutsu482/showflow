@@ -14,6 +14,7 @@ import express, { Router, type Request, type Response } from 'express';
 
 import { withContext } from '../db/client.js';
 import { locations } from '../db/schema.js';
+import { QUEUES } from '../jobs/queue.js';
 import { AppError, notFound } from '../lib/errors.js';
 import { limiter } from '../lib/http.js';
 import { truncateIp } from '../lib/ip.js';
@@ -166,6 +167,16 @@ export function widgetRouter(deps: AppDeps): Router {
       { formId: form.id, leadId: result.leadId, duplicate: result.duplicateOfLeadId !== null },
       'lead received',
     );
+    try {
+      await deps.jobs.send(
+        QUEUES.dispatch,
+        { tenantId: form.tenantId, leadId: result.leadId },
+        { singletonKey: result.leadId },
+      );
+    } catch (err) {
+      // The lead is stored; the worker's sweep queues the dispatch within a few minutes.
+      req.log.error({ err, leadId: result.leadId }, 'could not queue lead dispatch');
+    }
     received(res);
   });
 

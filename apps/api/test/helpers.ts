@@ -10,6 +10,7 @@ import { locations, memberships, userLocationScopes, users } from '../src/db/sch
 import { parseEnv, type Env } from '../src/env.js';
 import { createLogger } from '../src/lib/logger.js';
 import { hashPassword } from '../src/lib/password.js';
+import { createMemoryQueue } from '../src/jobs/queue.js';
 import { createMemoryMailer, type MailMessage } from '../src/mail/mailer.js';
 import { provisionTenant } from '../src/tenants/provision.js';
 
@@ -34,6 +35,7 @@ export interface TestContext {
   app: Express;
   env: Env;
   mailer: { messages: MailMessage[] };
+  jobs: ReturnType<typeof createMemoryQueue>;
   /** Table owner: bypasses RLS. Use for fixtures and checks only. */
   owner: DbHandle;
   /** Runtime role, subject to RLS. */
@@ -65,11 +67,13 @@ export function useTestContext(): TestContext {
       MAIL_TRANSPORT: 'console',
     });
     ctx.mailer = mailer;
+    ctx.jobs = createMemoryQueue();
     ctx.app = createApp({
       env: ctx.env,
       db: ctx.appDb.db,
       mailer,
       logger: createLogger({ level: 'silent' }),
+      jobs: ctx.jobs,
     });
   });
 

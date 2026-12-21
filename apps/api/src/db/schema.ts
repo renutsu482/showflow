@@ -12,6 +12,9 @@ import type {
   FormFields,
   LeadStatus,
   Locale,
+  NotificationChannel,
+  NotificationKind,
+  NotificationStatus,
   Permissions,
   SystemRoleKey,
   TimeWindow,
@@ -329,6 +332,14 @@ export const leads = pgTable(
      * duplicate window). Duplicates are kept but not counted as new requests.
      */
     duplicateOfLeadId: uuid().references((): AnyPgColumn => leads.id, { onDelete: 'set null' }),
+    /** Set once the first notifications were created (see jobs/lead-dispatch). */
+    dispatchedAt: timestamp({ withTimezone: true }),
+    /** When the escalation is due, in the branch's active hours. */
+    escalationDueAt: timestamp({ withTimezone: true }),
+    escalatedAt: timestamp({ withTimezone: true }),
+    /** First acknowledgement by a branch contact, backup or owner. */
+    acknowledgedAt: timestamp({ withTimezone: true }),
+    acknowledgedByUserId: uuid().references(() => users.id, { onDelete: 'set null' }),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
@@ -399,4 +410,45 @@ export const leadEvents = pgTable(
     createdAt: createdAt(),
   },
   (t) => [index().on(t.leadId, t.createdAt), index().on(t.tenantId)],
+);
+
+export const notifications = pgTable(
+  'notifications',
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    tenantId: uuid()
+      .notNull()
+      .references(() => tenants.id, { onDelete: 'cascade' }),
+    leadId: uuid()
+      .notNull()
+      .references(() => leads.id, { onDelete: 'cascade' }),
+    kind: text().$type<NotificationKind>().notNull(),
+    channel: text().$type<NotificationChannel>().notNull(),
+    /** Staff recipient; null for the customer confirmation. */
+    recipientUserId: uuid().references(() => users.id, { onDelete: 'set null' }),
+    /** Email address or E.164 number the message goes to. */
+    recipientAddress: text().notNull(),
+    status: text().$type<NotificationStatus>().notNull().default('queued'),
+    /** Not sent before this time (quiet hours for SMS). */
+    scheduledFor: timestamp({ withTimezone: true }).notNull().defaultNow(),
+    attempts: integer().notNull().default(0),
+    lastError: text(),
+    providerMessageId: text(),
+    sentAt: timestamp({ withTimezone: true }),
+    /** SHA-256 of the acknowledge token in the message; a new token per send attempt. */
+    ackTokenHash: text().unique(),
+    ackTokenExpiresAt: timestamp({ withTimezone: true }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    index().on(t.leadId, t.createdAt),
+    index().on(t.tenantId, t.createdAt),
+    check(
+      'notifications_kind',
+      sql`${t.kind} in ('new_lead', 'escalation', 'customer_confirmation')`,
+    ),
+    check('notifications_channel', sql`${t.channel} in ('email', 'sms')`),
+    check('notifications_status', sql`${t.status} in ('queued', 'sent', 'failed', 'cancelled')`),
+  ],
 );

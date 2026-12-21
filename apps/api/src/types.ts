@@ -3,6 +3,7 @@ import type { Logger } from 'pino';
 
 import type { Database } from './db/client.js';
 import type { Env } from './env.js';
+import type { JobQueue } from './jobs/queue.js';
 import type { Mailer } from './mail/mailer.js';
 
 export interface AppDeps {
@@ -10,6 +11,7 @@ export interface AppDeps {
   db: Database;
   mailer: Mailer;
   logger: Logger;
+  jobs: JobQueue;
 }
 
 /** Set by the session middleware when a valid session cookie is present. */

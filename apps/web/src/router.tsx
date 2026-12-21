@@ -6,6 +6,7 @@ import { RequireAuth, RequirePermission } from './auth/guards';
 import { AppLayout } from './layout/AppLayout';
 import { navItem } from './navigation';
 import { AcceptInvite } from './routes/auth/AcceptInvite';
+import { Acknowledge } from './routes/auth/Acknowledge';
 import { ForgotPassword } from './routes/auth/ForgotPassword';
 import { Login } from './routes/auth/Login';
 import { ResetPassword } from './routes/auth/ResetPassword';
@@ -33,6 +34,7 @@ export const routes: RouteObject[] = [
   { path: '/forgot-password', element: <ForgotPassword /> },
   { path: '/reset-password', element: <ResetPassword /> },
   { path: '/invite', element: <AcceptInvite /> },
+  { path: '/ack', element: <Acknowledge /> },
   // Component gallery for development. import.meta.env.DEV is false in
   // production builds, so the route and its chunk are removed entirely.
   ...(import.meta.env.DEV

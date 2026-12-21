@@ -7,7 +7,7 @@
     "node": ">=26"
   },
   "scripts": {
-    "dev": "pnpm --parallel --filter @showflow/api --filter @showflow/web --filter @showflow/widget dev",
+    "dev": "pnpm --parallel --filter @showflow/api --filter @showflow/web --filter @showflow/widget run \"/^dev(:worker)?$/\"",
     "build": "pnpm -r build",
     "typecheck": "pnpm -r typecheck",
     "test": "pnpm -r test",
@@ -23,10 +23,12 @@
     "db:reset": "pnpm --filter @showflow/api db:reset",
     "tenant:create": "pnpm --filter @showflow/api tenant:create",
     "audit:purge": "pnpm --filter @showflow/api audit:purge",
-    "widget:demo": "pnpm --filter @showflow/widget demo"
+    "widget:demo": "pnpm --filter @showflow/widget demo",
+    "worker": "pnpm --filter @showflow/api worker"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "@opentelemetry/api": "^1.10.0",
     "@types/node": "^26.6.12",
     "eslint": "^10.17.0",
     "eslint-config-prettier": "^10.2.0",

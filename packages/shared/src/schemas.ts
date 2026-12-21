@@ -133,3 +133,17 @@ export const auditLogQuerySchema = z.object({
   /** Cursor: id of the last entry of the previous page. */
   before: z.coerce.number().int().positive().optional(),
 });
+
+// --- Profile and acknowledgements ---------------------------------------------------
+
+export const updateProfileBodySchema = z.object({
+  name: nameSchema.optional(),
+  /** Mobile number for SMS notifications; null removes it. Normalised to E.164 by the API. */
+  phone: z.string().trim().min(3).max(40).nullable().optional(),
+});
+export type UpdateProfileBody = z.infer<typeof updateProfileBodySchema>;
+
+/** Acknowledge links carry the token in the URL; the app posts it in the body. */
+export const ackBodySchema = z.object({
+  token: z.string().min(20).max(100),
+});

@@ -1,15 +1,25 @@
 import type { Logger } from 'pino';
 import nodemailer from 'nodemailer';
 
+import type { Env } from '../env.js';
+
+export interface MailAttachment {
+  filename: string;
+  content: string;
+  contentType: string;
+}
+
 export interface MailMessage {
   to: string;
   subject: string;
   text: string;
   html: string;
+  attachments?: MailAttachment[];
 }
 
 export interface Mailer {
-  send(message: MailMessage): Promise<void>;
+  /** Resolves with the message id when the transport reports one. */
+  send(message: MailMessage): Promise<{ id?: string } | void>;
 }
 
 export interface SmtpOptions {
@@ -30,7 +40,8 @@ export function createSmtpMailer(options: SmtpOptions): Mailer {
   });
   return {
     async send(message) {
-      await transport.sendMail({ from: options.from, ...message });
+      const info = await transport.sendMail({ from: options.from, ...message });
+      return { id: info.messageId };
     },
   };
 }
@@ -53,4 +64,18 @@ export function createMemoryMailer(): Mailer & { messages: MailMessage[] } {
       messages.push(message);
     },
   };
+}
+
+/** The configured transport: SMTP, or the console in development. */
+export function createMailer(env: Env, logger: Logger): Mailer {
+  return env.MAIL_TRANSPORT === 'console'
+    ? createConsoleMailer(logger)
+    : createSmtpMailer({
+        from: env.MAIL_FROM,
+        host: env.SMTP_HOST,
+        port: env.SMTP_PORT,
+        secure: env.SMTP_SECURE,
+        user: env.SMTP_USER,
+        password: env.SMTP_PASSWORD,
+      });
 }

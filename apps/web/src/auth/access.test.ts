@@ -5,7 +5,7 @@ import type { Me } from '../api/types';
 import { can, safeNextPath } from './access';
 
 const meWith = (key: keyof typeof SYSTEM_ROLES): Me => ({
-  user: { id: 'u', email: 'a@example.com', name: 'A', locale: 'de' },
+  user: { id: 'u', email: 'a@example.com', name: 'A', phone: null, locale: 'de' },
   tenant: { id: 't', name: 'T', slug: 't' },
   tenants: [],
   role: { id: 'r', key, name: key, ...SYSTEM_ROLES[key] },

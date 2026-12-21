@@ -10,6 +10,7 @@ import {
   notFoundHandler,
   originCheck,
 } from './middleware/request.js';
+import { ackRouter } from './modules/ack.js';
 import { auditLogRouter } from './modules/audit-log.js';
 import { authRouter } from './modules/auth.js';
 import { invitationsRouter } from './modules/invitations.js';
@@ -42,6 +43,7 @@ export function createApp(deps: AppDeps): Express {
   app.use(originCheck(env.ALLOWED_ORIGINS));
   app.use(sessionMiddleware(deps));
 
+  app.use(ackRouter(deps));
   app.use(authRouter(deps));
   app.use(invitationsRouter(deps));
   app.use(membersRouter(deps));

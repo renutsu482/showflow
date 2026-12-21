@@ -21,9 +21,9 @@ const ROLES = [
   makeRole('marketing'),
 ];
 const OPTIONS = [
-  { id: 'm-lars', name: 'Lars Petersen' },
-  { id: 'm-miriam', name: 'Miriam Schulz' },
-  { id: 'm-sabine', name: 'Sabine Krüger' },
+  { id: 'm-lars', name: 'Lars Petersen', hasPhone: false },
+  { id: 'm-miriam', name: 'Miriam Schulz', hasPhone: true },
+  { id: 'm-sabine', name: 'Sabine Krüger', hasPhone: true },
 ];
 
 describe('locations', () => {
