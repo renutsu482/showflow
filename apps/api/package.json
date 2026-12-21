@@ -14,7 +14,9 @@
     "db:seed": "tsx --conditions=@showflow/source --env-file-if-exists=../../.env src/cli/seed.ts",
     "db:reset": "tsx --conditions=@showflow/source --env-file-if-exists=../../.env src/cli/db-reset.ts",
     "tenant:create": "tsx --conditions=@showflow/source --env-file-if-exists=../../.env src/cli/tenant-create.ts",
-    "audit:purge": "tsx --conditions=@showflow/source --env-file-if-exists=../../.env src/cli/audit-purge.ts"
+    "audit:purge": "tsx --conditions=@showflow/source --env-file-if-exists=../../.env src/cli/audit-purge.ts",
+    "dev:worker": "tsx watch --conditions=@showflow/source --env-file-if-exists=../../.env src/worker.ts",
+    "worker": "node --env-file-if-exists=../../.env dist/worker.js"
   },
   "dependencies": {
     "@showflow/shared": "workspace:*",
@@ -27,6 +29,7 @@
     "libphonenumber-js": "^1.13.19",
     "nodemailer": "^10.6.8",
     "pg": "^8.23.1",
+    "pg-boss": "^12.43.0",
     "pino": "^10.4.0",
     "pino-http": "^11.0.0",
     "zod": "^4.6.7"

@@ -5,11 +5,17 @@ import {
   useQueryClient,
   type QueryClient,
 } from '@tanstack/react-query';
-import type { CreateInvitationBody, FormBody, LocationBody } from '@showflow/shared';
+import type {
+  CreateInvitationBody,
+  FormBody,
+  LocationBody,
+  UpdateProfileBody,
+} from '@showflow/shared';
 
 import { api, isApiError } from './client';
 import { meKey } from './queryClient';
 import type {
+  AckSummary,
   AuditPage,
   FormsResponse,
   Invitation,
@@ -257,5 +263,37 @@ export function useSaveForm() {
         ? api<FormsResponse>(`/forms/${id}`, { method: 'PATCH', body })
         : api<FormsResponse>('/forms', { method: 'POST', body }),
     onSuccess: () => client.invalidateQueries({ queryKey: keys.forms }),
+  });
+}
+
+// --- Profile and acknowledgements ------------------------------------------------------
+
+export function useUpdateProfile() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (body: UpdateProfileBody) => api<Me>('/auth/me', { method: 'PATCH', body }),
+    onSuccess: (me) => {
+      client.setQueryData(keys.me, me);
+      void client.invalidateQueries({ queryKey: keys.members });
+    },
+  });
+}
+
+/** Looks up an acknowledge link. A POST keeps the token out of URLs and logs. */
+export function useAckSummary(token: string) {
+  return useQuery({
+    queryKey: ['ack', token],
+    queryFn: () => api<AckSummary>('/ack/lookup', { method: 'POST', body: { token } }),
+    enabled: token.length > 0,
+    retry: false,
+    staleTime: Infinity,
+  });
+}
+
+export function useAcknowledge(token: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: () => api<AckSummary>('/ack', { method: 'POST', body: { token } }),
+    onSuccess: (summary) => client.setQueryData(['ack', token], summary),
   });
 }

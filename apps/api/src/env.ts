@@ -71,8 +71,30 @@ const envSchema = z
     INTAKE_RATE_LIMIT_PER_FORM: z.coerce.number().int().min(1).default(300),
     /** A request with the same email or phone within this window is a duplicate. */
     DUPLICATE_WINDOW_DAYS: z.coerce.number().int().min(1).max(3650).default(90),
+
+    /** SMS delivery. Only the console provider exists so far; a real one follows with hosting. */
+    SMS_PROVIDER: z.enum(['console']).default('console'),
+    /** Sender name or number shown on the recipient's phone. */
+    SMS_SENDER: z.string().min(1).max(11).default('Showflow'),
+    /**
+     * Active hours in each branch's time zone, [from, to). SMS and the escalation timer only
+     * run inside them; email is always sent at once.
+     */
+    NOTIFY_ACTIVE_FROM_HOUR: z.coerce.number().int().min(0).max(23).default(8),
+    NOTIFY_ACTIVE_TO_HOUR: z.coerce.number().int().min(1).max(24).default(20),
+    /** How long an acknowledge link in a notification stays valid. */
+    ACK_TOKEN_TTL_HOURS: z.coerce.number().int().min(1).max(720).default(168),
+    /** Jobs handled in parallel per queue by one worker process. */
+    WORKER_CONCURRENCY: z.coerce.number().int().min(1).max(50).default(5),
   })
   .superRefine((env, ctx) => {
+    if (env.NOTIFY_ACTIVE_FROM_HOUR >= env.NOTIFY_ACTIVE_TO_HOUR) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['NOTIFY_ACTIVE_TO_HOUR'],
+        message: 'Must be later than NOTIFY_ACTIVE_FROM_HOUR',
+      });
+    }
     if (env.NODE_ENV === 'production' && !env.FORM_TOKEN_SECRET) {
       ctx.addIssue({
         code: 'custom',

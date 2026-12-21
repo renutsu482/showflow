@@ -9,7 +9,13 @@ import { loadTenantContext } from './context.js';
 export async function buildMe(db: Database, userId: string, activeTenantId: string | null) {
   return withContext(db, { tenantId: activeTenantId, userId }, async (tx) => {
     const [user] = await tx
-      .select({ id: users.id, email: users.email, name: users.name, locale: users.locale })
+      .select({
+        id: users.id,
+        email: users.email,
+        name: users.name,
+        phone: users.phone,
+        locale: users.locale,
+      })
       .from(users)
       .where(eq(users.id, userId))
       .limit(1);

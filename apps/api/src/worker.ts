@@ -1,0 +1,79 @@
+/**
+ * Worker process: runs the lead notification jobs. Start it next to the API
+ * (`pnpm worker`, or `pnpm dev` in development); several instances can run in parallel.
+ */
+import { createDb } from './db/client.js';
+import { parseEnv } from './env.js';
+import {
+  dispatchLead,
+  escalateLead,
+  sendNotification,
+  sweep,
+  type WorkerDeps,
+} from './jobs/handlers.js';
+import {
+  createBoss,
+  createPgBossQueue,
+  QUEUES,
+  type JobPayloads,
+  type QueueName,
+} from './jobs/queue.js';
+import { createLogger } from './lib/logger.js';
+import { createMailer } from './mail/mailer.js';
+import { createConsoleSms } from './sms/provider.js';
+
+const env = parseEnv();
+const logger = createLogger({ level: env.LOG_LEVEL, pretty: env.NODE_ENV === 'development' });
+const dbHandle = createDb(env.DATABASE_URL, { max: env.WORKER_CONCURRENCY + 2 });
+const boss = createBoss(env.DATABASE_URL, { worker: true });
+boss.on('error', (err) => logger.error({ err }, 'job queue error'));
+await boss.start();
+
+const deps: WorkerDeps = {
+  env,
+  db: dbHandle.db,
+  mailer: createMailer(env, logger),
+  sms: createConsoleSms(logger, env.SMS_SENDER),
+  jobs: createPgBossQueue(boss),
+  logger,
+};
+
+async function work<N extends QueueName>(
+  name: N,
+  handler: (data: JobPayloads[N]) => Promise<unknown>,
+): Promise<void> {
+  await boss.work<JobPayloads[N]>(
+    name,
+    { batchSize: 1, localConcurrency: env.WORKER_CONCURRENCY },
+    async ([job]) => {
+      if (!job) return;
+      try {
+        await handler(job.data);
+      } catch (err) {
+        logger.error({ err, queue: name, jobId: job.id }, 'job failed');
+        throw err;
+      }
+    },
+  );
+}
+
+await work(QUEUES.dispatch, (data) => dispatchLead(deps, data));
+await work(QUEUES.escalate, (data) => escalateLead(deps, data));
+await work(QUEUES.send, (data) => sendNotification(deps, data));
+await work(QUEUES.sweep, async () => {
+  const queued = await sweep(deps);
+  if (queued > 0) logger.warn({ queued }, 'sweep queued overdue jobs');
+});
+await boss.schedule(QUEUES.sweep, '* * * * *');
+
+logger.info(`worker started (${env.NODE_ENV}), concurrency ${env.WORKER_CONCURRENCY}`);
+
+async function shutdown(signal: NodeJS.Signals): Promise<void> {
+  logger.info(`received ${signal}, stopping worker`);
+  await boss.stop({ graceful: true, timeout: 20_000 }).catch(() => undefined);
+  await dbHandle.close();
+  process.exit(0);
+}
+
+process.on('SIGINT', (signal) => void shutdown(signal));
+process.on('SIGTERM', (signal) => void shutdown(signal));

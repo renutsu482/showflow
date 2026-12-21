@@ -200,6 +200,8 @@ function LocationDrawer({
   };
 
   const contactOptions = members.map((m) => ({ value: m.id, label: m.name }));
+  const withoutPhone = (id: string | null) =>
+    id !== null && members.some((m) => m.id === id && !m.hasPhone);
   const formId = 'location-form';
 
   return (
@@ -283,7 +285,14 @@ function LocationDrawer({
                 />
               </Field>
             </FormRow>
-            <Field label={t('locations.leadContact')} hint={t('locations.contactHint')}>
+            <Field
+              label={t('locations.leadContact')}
+              hint={
+                withoutPhone(form.leadContactMembershipId)
+                  ? t('locations.noPhone')
+                  : t('locations.contactHint')
+              }
+            >
               <Select
                 value={form.leadContactMembershipId ?? ''}
                 onChange={(e) => set('leadContactMembershipId', e.target.value || null)}
@@ -291,7 +300,14 @@ function LocationDrawer({
                 options={contactOptions}
               />
             </Field>
-            <Field label={t('locations.backupContact')} hint={t('locations.backupHint')}>
+            <Field
+              label={t('locations.backupContact')}
+              hint={
+                withoutPhone(form.backupContactMembershipId)
+                  ? t('locations.noPhone')
+                  : t('locations.backupHint')
+              }
+            >
               <Select
                 value={form.backupContactMembershipId ?? ''}
                 onChange={(e) => set('backupContactMembershipId', e.target.value || null)}

@@ -6,6 +6,7 @@ import { createDb } from '../db/client.js';
 import { parseEnv } from '../env.js';
 import { createLogger } from '../lib/logger.js';
 import { createMemoryMailer } from '../mail/mailer.js';
+import { createMemoryQueue } from '../jobs/queue.js';
 
 // The pool connects lazily; these routes never query the database except /ready,
 // which is expected to report the unreachable database.
@@ -19,6 +20,7 @@ const app = createApp({
   db: unreachable.db,
   mailer: createMemoryMailer(),
   logger: createLogger({ level: 'silent' }),
+  jobs: createMemoryQueue(),
 });
 
 afterAll(() => unreachable.close());
