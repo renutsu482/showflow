@@ -40,6 +40,14 @@
   border-color: var(--color-danger);
 }
 
+.textarea {
+  height: auto;
+  min-height: calc(var(--size-control) * 2);
+  padding: var(--space-1) var(--space-2);
+  line-height: 1.4;
+  resize: vertical;
+}
+
 .withIcon {
   padding-left: 28px;
 }
@@ -101,7 +109,10 @@
    comfortable touch target. */
 @media (max-width: 767px) {
   .control {
-    height: var(--size-control-touch);
     font-size: var(--font-size-input-touch);
+  }
+
+  .control:not(.textarea) {
+    height: var(--size-control-touch);
   }
 }

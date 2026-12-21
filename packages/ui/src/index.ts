@@ -35,10 +35,12 @@ export {
   Checkbox,
   Input,
   Select,
+  Textarea,
   type CheckboxProps,
   type InputProps,
   type SelectOption,
   type SelectProps,
+  type TextareaProps,
 } from './components/Input/Input';
 export { Menu, type MenuItem, type MenuProps, type MenuTriggerProps } from './components/Menu/Menu';
 export { PageHeader, type PageHeaderProps } from './components/PageHeader/PageHeader';

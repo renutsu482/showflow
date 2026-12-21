@@ -1,0 +1,95 @@
+/**
+ * Form page inside the iframe. The URL is /widget/f/<key>?origin=<page>&lang=<de|en>;
+ * config and submission use paths relative to it.
+ */
+import '@showflow/ui/tokens.css';
+import './frame.css';
+
+import { WIDGET_MESSAGE, type Attribution } from '@showflow/shared/constants';
+
+import { el } from './dom';
+import { renderForm } from './form';
+import { MESSAGES } from './i18n';
+import type { FormConfig, Locale, SubmitResult } from './types';
+
+const params = new URLSearchParams(location.search);
+const parentOrigin = params.get('origin') ?? '';
+const locale: Locale = params.get('lang') === 'en' ? 'en' : 'de';
+const t = MESSAGES[locale];
+const basePath = location.pathname.replace(/\/+$/, '');
+const root = document.getElementById('app')!;
+const embedded = window.parent !== window;
+
+let attribution: Attribution = {};
+
+function post(message: Record<string, unknown>): void {
+  if (embedded && parentOrigin) window.parent.postMessage(message, parentOrigin);
+}
+
+window.addEventListener('message', (event: MessageEvent) => {
+  if (event.source !== window.parent || event.origin !== parentOrigin) return;
+  const data = event.data as { type?: string; attribution?: Attribution } | null;
+  if (data?.type === WIDGET_MESSAGE.attribution && data.attribution) {
+    attribution = data.attribution;
+  }
+});
+
+new ResizeObserver(() => {
+  post({ type: WIDGET_MESSAGE.resize, height: document.documentElement.scrollHeight });
+}).observe(document.body);
+
+const message = (text: string, role: 'status' | 'alert' = 'status') =>
+  root.replaceChildren(el('p', { class: 'notice', role, text }));
+
+async function loadConfig(): Promise<FormConfig> {
+  const query = new URLSearchParams({ origin: parentOrigin, lang: locale });
+  const res = await fetch(`${basePath}/config?${query}`, { credentials: 'omit' });
+  if (!res.ok) throw Object.assign(new Error('config failed'), { status: res.status });
+  return (await res.json()) as FormConfig;
+}
+
+async function submit(body: unknown): Promise<SubmitResult> {
+  const res = await fetch(`${basePath}/leads`, {
+    method: 'POST',
+    credentials: 'omit',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  if (res.ok) return { ok: true };
+  const payload = (await res.json().catch(() => null)) as {
+    error?: { code?: string; details?: Array<{ path: string }> };
+  } | null;
+  return {
+    ok: false,
+    status: res.status,
+    code: payload?.error?.code,
+    fields: Array.isArray(payload?.error?.details) ? payload.error.details : undefined,
+  };
+}
+
+async function start(): Promise<void> {
+  message(t.loading);
+  let config: FormConfig;
+  try {
+    config = await loadConfig();
+  } catch (err) {
+    message((err as { status?: number }).status === 403 ? t.notAllowed : t.unavailable, 'alert');
+    return;
+  }
+  if (config.locations.length === 0) {
+    message(t.noLocations, 'alert');
+    return;
+  }
+  renderForm(root, {
+    config,
+    t,
+    parentOrigin,
+    attribution: () => attribution,
+    submit,
+    refreshToken: async () => (await loadConfig()).token,
+    onSubmitted: () => post({ type: WIDGET_MESSAGE.submitted }),
+  });
+}
+
+post({ type: WIDGET_MESSAGE.ready });
+void start();

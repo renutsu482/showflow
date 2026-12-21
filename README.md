@@ -8,7 +8,7 @@ Lead and appointment platform for multi-location showrooms: capture, route and f
 apps/
   api/        Express API (Node.js, TypeScript)
   web/        React + Vite back-office app
-  widget/     Embeddable loader script (vanilla TypeScript, single IIFE file)
+  widget/     Embeddable widget: loader script and the form page shown in an iframe
 packages/
   shared/     Shared types and zod schemas
   ui/         Design tokens and base components
@@ -50,12 +50,15 @@ cp .env.example .env        # PowerShell: Copy-Item .env.example .env
 pnpm db:up                  # Postgres on :5432, Mailpit on :1025 / UI on :8025
 pnpm db:migrate             # apply migrations
 pnpm db:seed                # fictional demo tenants and users
-pnpm dev                    # API on :3001, web on :5173
+pnpm dev                    # API on :3001, web on :5173, widget rebuilt on change
+pnpm widget:demo            # fictional customer website with the widget on :5174
 ```
 
 - API health check: <http://localhost:3001/health>, readiness (database): <http://localhost:3001/ready>
 - Web app: <http://localhost:5173> (requests to `/api/*` are proxied to the API)
 - Mailpit inbox: <http://localhost:8025> (invitation and password reset emails)
+- Widget demo: <http://localhost:5174> (seeded form `demo-kuechenstudio-weber`; add
+  `?utm_source=google&utm_medium=cpc&gclid=demo` to test attribution)
 
 > **Note:** Docker has not been run on the development machine yet, so `docker-compose.yml` and the
 > local database setup are unverified locally. CI runs all database tests against Postgres 16.
@@ -116,16 +119,61 @@ invitation link. Everyone else joins through invitations sent from within the te
 | `GET /locations`, `GET /locations/:id`       | signed in (own scope)   |
 | `POST /locations`, `PATCH, DELETE …/:id`     | settings: edit          |
 | `GET /audit-log`                             | settings: view          |
+| `GET /forms`                                 | forms: view             |
+| `POST /forms`, `PATCH /forms/:id`            | forms: edit             |
+| `GET /widget.js`, `GET /widget/f/:key`       | public (widget)         |
+| `GET /widget/f/:key/config`                  | public (allowed origin) |
+| `POST /widget/f/:key/leads`                  | public (signed token)   |
 
 Errors have the shape `{ "error": { "code", "message", "details"? } }`.
+
+## Website widget
+
+A business embeds the request form with one line on its website. The embed code is shown in
+**Einrichtung → Formulare**:
+
+```html
+<script src="https://<api host>/widget.js" data-form="<form key>" async></script>
+```
+
+Optional attributes: `data-target="#element-id"` (where to place the form; default: right after
+the script tag) and `data-lang="en"` (default `de`). `ShowflowWidget.mount({ form, target, lang })`
+mounts it from code.
+
+- **How it works.** `widget.js` (about 1.4 KB gzip) inserts an iframe that loads the form page from
+  the API. The page receives the campaign data of the host page (`utm_*`, `gclid`, `fbclid`,
+  referrer, landing page without query string) through `postMessage`; both sides check the origin.
+- **Allowed domains.** Every form lists the websites allowed to embed it. The form page sends a
+  `Content-Security-Policy: frame-ancestors` header with exactly these origins, and the config and
+  submit endpoints reject other origins.
+- **Storage in the visitor's browser.** By default the widget stores **nothing** (no cookies, no
+  localStorage) and uses only the source of the current page view. Storing it would need consent
+  under TTDSG §25. When the website's consent banner (CMP) gets consent, it calls
+  `ShowflowWidget.grantConsent()`; the widget then keeps the first visit's source for 30 days in
+  `localStorage` (key `showflow_first_touch`), so a request made later is attributed to the first
+  visit. `ShowflowWidget.revokeConsent()` deletes the entry. The same text is shown next to the
+  embed code in the app.
+- **Spam protection.** Per-IP and per-form rate limits, a hidden honeypot field, a signed load token
+  with a minimum fill time (`INTAKE_MIN_SUBMIT_SECONDS`) and a maximum form age
+  (`INTAKE_MAX_FORM_AGE_HOURS`). Suspected bots get a normal success response and nothing is stored.
+- **Consent.** Privacy consent is required; marketing and SMS consent are optional and separate.
+  For every lead the API stores each decision with the exact text shown, its version, the privacy
+  policy URL, source, time, truncated IP and user agent. The consent texts are versioned templates
+  in `consent_texts`. **The current German and English texts are drafts and must be reviewed by a
+  lawyer ("rechtlich prüfen")**; approved wording goes in as a new version through a migration.
+- **Channel.** Each lead gets a channel name and type (paid, organic, direct) by the rule in
+  `packages/shared/src/channel.ts`.
+- **Duplicates.** A request with the same email or phone as an earlier one of the same tenant within
+  `DUPLICATE_WINDOW_DAYS` (default 90) is stored as its own lead, linked to the first one
+  (`duplicate_of_lead_id`). Overview and report counts will leave these out.
 
 ## Web app
 
 Routes: `/login`, `/forgot-password`, `/reset-password?token=`, `/invite?token=` (public) and,
 behind sign-in, the workspace modules (`/overview`, `/leads`, `/appointments`, `/followups`,
 `/reports`, empty states for now) and setup pages under `/settings`: locations, users and
-invitations, roles (read-only permission matrix), forms and ad accounts (empty states) and the
-audit log. Navigation and routes are filtered by the role's permissions; the API enforces the same
+invitations, roles (read-only permission matrix), widget forms (domains, fields, embed code), ad
+accounts (empty state) and the audit log. Navigation and routes are filtered by the role's permissions; the API enforces the same
 rules on every request.
 
 - **Design system.** `packages/ui` holds the tokens (`src/styles/tokens.css`) and the base
@@ -146,23 +194,24 @@ rules on every request.
 
 ## Scripts (root)
 
-| Script               | Description                                           |
-| -------------------- | ----------------------------------------------------- |
-| `pnpm dev`           | Run API (tsx watch) and web (Vite) together           |
-| `pnpm build`         | Build all workspaces                                  |
-| `pnpm typecheck`     | Type-check all workspaces                             |
-| `pnpm test`          | Run Vitest in all workspaces                          |
-| `pnpm lint`          | ESLint over the repository                            |
-| `pnpm format`        | Format with Prettier                                  |
-| `pnpm format:check`  | Check formatting                                      |
-| `pnpm db:up`         | Start Postgres and Mailpit                            |
-| `pnpm db:down`       | Stop them                                             |
-| `pnpm db:generate`   | Generate a migration from the Drizzle schema          |
-| `pnpm db:migrate`    | Apply migrations                                      |
-| `pnpm db:seed`       | Insert fictional demo data (not in production)        |
-| `pnpm db:reset`      | Drop everything and migrate again (not in production) |
-| `pnpm tenant:create` | Create a tenant and invite its first owner            |
-| `pnpm audit:purge`   | Delete audit entries past the retention period        |
+| Script               | Description                                            |
+| -------------------- | ------------------------------------------------------ |
+| `pnpm dev`           | Run API (tsx watch), web (Vite) and widget build watch |
+| `pnpm widget:demo`   | Serve the fictional widget demo page on :5174          |
+| `pnpm build`         | Build all workspaces                                   |
+| `pnpm typecheck`     | Type-check all workspaces                              |
+| `pnpm test`          | Run Vitest in all workspaces                           |
+| `pnpm lint`          | ESLint over the repository                             |
+| `pnpm format`        | Format with Prettier                                   |
+| `pnpm format:check`  | Check formatting                                       |
+| `pnpm db:up`         | Start Postgres and Mailpit                             |
+| `pnpm db:down`       | Stop them                                              |
+| `pnpm db:generate`   | Generate a migration from the Drizzle schema           |
+| `pnpm db:migrate`    | Apply migrations                                       |
+| `pnpm db:seed`       | Insert fictional demo data (not in production)         |
+| `pnpm db:reset`      | Drop everything and migrate again (not in production)  |
+| `pnpm tenant:create` | Create a tenant and invite its first owner             |
+| `pnpm audit:purge`   | Delete audit entries past the retention period         |
 
 ## Tests
 

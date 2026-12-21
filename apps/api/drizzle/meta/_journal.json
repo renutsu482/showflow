@@ -15,6 +15,20 @@
       "when": 1797876451585,
       "tag": "0001_rls_and_grants",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797879743487,
+      "tag": "0002_widget_and_leads",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1797879772538,
+      "tag": "0003_widget_rls_and_consent_texts",
+      "breakpoints": true
     }
   ]
 }

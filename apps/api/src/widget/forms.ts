@@ -1,0 +1,91 @@
+import type { ConsentKind, FormFields, Locale } from '@showflow/shared';
+import { CONSENT_KINDS } from '@showflow/shared';
+import { desc, eq, inArray, sql } from 'drizzle-orm';
+
+import type { Database, Executor } from '../db/client.js';
+import { consentTexts } from '../db/schema.js';
+
+export interface WidgetForm {
+  id: string;
+  tenantId: string;
+  tenantName: string;
+  active: boolean;
+  allowedOrigins: string[];
+  privacyPolicyUrl: string;
+  fields: FormFields;
+  interestOptions: string[];
+}
+
+/** Looks up a form by its public key, across tenants (security definer function). */
+export async function findWidgetForm(db: Database, publicKey: string): Promise<WidgetForm | null> {
+  if (publicKey.length > 100) return null;
+  const result = await db.execute<{
+    id: string;
+    tenant_id: string;
+    tenant_name: string;
+    active: boolean;
+    allowed_origins: string[];
+    privacy_policy_url: string;
+    fields: FormFields;
+    interest_options: string[];
+  }>(sql`select * from find_widget_form(${publicKey})`);
+  const row = result.rows[0];
+  if (!row) return null;
+  return {
+    id: row.id,
+    tenantId: row.tenant_id,
+    tenantName: row.tenant_name,
+    active: row.active,
+    allowedOrigins: row.allowed_origins,
+    privacyPolicyUrl: row.privacy_policy_url,
+    fields: row.fields,
+    interestOptions: row.interest_options,
+  };
+}
+
+export interface ConsentText {
+  id: string;
+  kind: ConsentKind;
+  body: string;
+}
+
+export const renderConsent = (body: string, company: string) =>
+  body.replaceAll('{company}', company);
+
+/** The newest version of each consent text in a language. */
+export async function currentConsentTexts(
+  tx: Executor,
+  locale: Locale,
+): Promise<Record<ConsentKind, ConsentText>> {
+  const rows = await tx
+    .selectDistinctOn([consentTexts.kind], {
+      id: consentTexts.id,
+      kind: consentTexts.kind,
+      body: consentTexts.body,
+    })
+    .from(consentTexts)
+    .where(eq(consentTexts.locale, locale))
+    .orderBy(consentTexts.kind, desc(consentTexts.version));
+  const byKind = Object.fromEntries(rows.map((row) => [row.kind, row]));
+  for (const kind of CONSENT_KINDS) {
+    if (!byKind[kind]) throw new Error(`Missing consent text ${kind}/${locale}`);
+  }
+  return byKind as Record<ConsentKind, ConsentText>;
+}
+
+/** Consent texts by id; only ids whose kind matches are returned. */
+export async function consentTextsByIds(
+  tx: Executor,
+  ids: Record<ConsentKind, string>,
+): Promise<Partial<Record<ConsentKind, ConsentText>>> {
+  const rows = await tx
+    .select({ id: consentTexts.id, kind: consentTexts.kind, body: consentTexts.body })
+    .from(consentTexts)
+    .where(inArray(consentTexts.id, Object.values(ids)));
+  const result: Partial<Record<ConsentKind, ConsentText>> = {};
+  for (const kind of CONSENT_KINDS) {
+    const row = rows.find((r) => r.id === ids[kind] && r.kind === kind);
+    if (row) result[kind] = row;
+  }
+  return result;
+}

@@ -6,12 +6,22 @@
  * Tenant-scoped tables carry tenant_id and are protected by row level security;
  * the policies live in the hand-written SQL migration in ./drizzle.
  */
-import type { Locale, Permissions, SystemRoleKey } from '@showflow/shared';
+import type {
+  ChannelType,
+  ConsentKind,
+  FormFields,
+  LeadStatus,
+  Locale,
+  Permissions,
+  SystemRoleKey,
+  TimeWindow,
+} from '@showflow/shared';
 import { sql } from 'drizzle-orm';
 import {
   bigint,
   boolean,
   check,
+  date,
   index,
   integer,
   jsonb,
@@ -21,6 +31,7 @@ import {
   timestamp,
   uniqueIndex,
   uuid,
+  type AnyPgColumn,
 } from 'drizzle-orm/pg-core';
 
 const createdAt = () => timestamp({ withTimezone: true }).notNull().defaultNow();
@@ -228,4 +239,164 @@ export const auditLogs = pgTable(
     createdAt: createdAt(),
   },
   (t) => [index().on(t.tenantId, t.createdAt), index().on(t.createdAt)],
+);
+
+// --- Widget and leads ----------------------------------------------------------
+
+/**
+ * Versioned consent texts shown in the widget. Global (no tenant): the
+ * placeholder {company} is filled with the tenant name, and every lead consent
+ * stores the exact rendered text. Rows are never changed; a new wording is a
+ * new version.
+ */
+export const consentTexts = pgTable(
+  'consent_texts',
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    kind: text().$type<ConsentKind>().notNull(),
+    locale: text().$type<Locale>().notNull(),
+    version: integer().notNull(),
+    body: text().notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    uniqueIndex().on(t.kind, t.locale, t.version),
+    check('consent_texts_kind', sql`${t.kind} in ('privacy', 'marketing', 'sms')`),
+  ],
+);
+
+/** Widget configuration; one tenant can embed several forms (e.g. per website). */
+export const forms = pgTable(
+  'forms',
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    tenantId: uuid()
+      .notNull()
+      .references(() => tenants.id, { onDelete: 'cascade' }),
+    /** Public identifier used in the embed code. Not a secret. */
+    publicKey: text().notNull().unique(),
+    name: text().notNull(),
+    active: boolean().notNull().default(true),
+    /** Origins (scheme, host, port) allowed to embed the form. */
+    allowedOrigins: text()
+      .array()
+      .notNull()
+      .default(sql`'{}'::text[]`),
+    privacyPolicyUrl: text().notNull(),
+    fields: jsonb().$type<FormFields>().notNull(),
+    interestOptions: text()
+      .array()
+      .notNull()
+      .default(sql`'{}'::text[]`),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [uniqueIndex().on(t.tenantId, t.name)],
+);
+
+export const leads = pgTable(
+  'leads',
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    tenantId: uuid()
+      .notNull()
+      .references(() => tenants.id, { onDelete: 'cascade' }),
+    formId: uuid().references(() => forms.id, { onDelete: 'set null' }),
+    locationId: uuid().references(() => locations.id, { onDelete: 'set null' }),
+    name: text().notNull(),
+    /** Lower-cased. */
+    email: text().notNull(),
+    /** E.164, e.g. +4940123456. */
+    phone: text().notNull(),
+    preferredDate: date({ mode: 'string' }),
+    timeWindow: text().$type<TimeWindow>(),
+    interest: text(),
+    locale: text().$type<Locale>().notNull().default('de'),
+    utmSource: text(),
+    utmMedium: text(),
+    utmCampaign: text(),
+    utmContent: text(),
+    utmTerm: text(),
+    gclid: text(),
+    fbclid: text(),
+    referrer: text(),
+    landingPage: text(),
+    channel: text().notNull(),
+    channelType: text().$type<ChannelType>().notNull(),
+    status: text().$type<LeadStatus>().notNull().default('new'),
+    /**
+     * Earlier lead of the same customer (same email or phone within the
+     * duplicate window). Duplicates are kept but not counted as new requests.
+     */
+    duplicateOfLeadId: uuid().references((): AnyPgColumn => leads.id, { onDelete: 'set null' }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    index().on(t.tenantId, t.createdAt),
+    index().on(t.tenantId, t.email, t.createdAt),
+    index().on(t.tenantId, t.phone, t.createdAt),
+    index().on(t.tenantId, t.locationId, t.createdAt),
+    check(
+      'leads_status',
+      sql`${t.status} in ('new', 'contacted', 'appointment', 'visited', 'sale', 'cancelled')`,
+    ),
+    check('leads_channel_type', sql`${t.channelType} in ('paid', 'organic', 'direct')`),
+    check(
+      'leads_time_window',
+      sql`${t.timeWindow} is null or ${t.timeWindow} in ('morning', 'midday', 'afternoon', 'evening')`,
+    ),
+    check('leads_email_lowercase', sql`${t.email} = lower(${t.email})`),
+  ],
+);
+
+/** One row per consent kind and lead, granted or not (DSGVO proof). */
+export const leadConsents = pgTable(
+  'lead_consents',
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    tenantId: uuid()
+      .notNull()
+      .references(() => tenants.id, { onDelete: 'cascade' }),
+    leadId: uuid()
+      .notNull()
+      .references(() => leads.id, { onDelete: 'cascade' }),
+    kind: text().$type<ConsentKind>().notNull(),
+    granted: boolean().notNull(),
+    consentTextId: uuid()
+      .notNull()
+      .references(() => consentTexts.id, { onDelete: 'restrict' }),
+    /** The text exactly as shown, with the tenant name filled in. */
+    text: text().notNull(),
+    /** Privacy policy linked next to the consent, if any. */
+    documentUrl: text(),
+    source: text().notNull(),
+    /** Truncated like audit log IPs. */
+    ip: text(),
+    userAgent: text(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    uniqueIndex().on(t.leadId, t.kind),
+    index().on(t.tenantId),
+    check('lead_consents_kind', sql`${t.kind} in ('privacy', 'marketing', 'sms')`),
+  ],
+);
+
+export const leadEvents = pgTable(
+  'lead_events',
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    tenantId: uuid()
+      .notNull()
+      .references(() => tenants.id, { onDelete: 'cascade' }),
+    leadId: uuid()
+      .notNull()
+      .references(() => leads.id, { onDelete: 'cascade' }),
+    type: text().notNull(),
+    data: jsonb().$type<Record<string, unknown>>().notNull().default({}),
+    actorUserId: uuid().references(() => users.id, { onDelete: 'set null' }),
+    createdAt: createdAt(),
+  },
+  (t) => [index().on(t.leadId, t.createdAt), index().on(t.tenantId)],
 );

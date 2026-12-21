@@ -16,6 +16,8 @@ import { invitationsRouter } from './modules/invitations.js';
 import { locationsRouter } from './modules/locations.js';
 import { membersRouter } from './modules/members.js';
 import { rolesRouter } from './modules/roles.js';
+import { formsRouter } from './modules/forms.js';
+import { widgetRouter } from './modules/widget.js';
 import { healthRouter, readyRouter } from './routes/health.js';
 import type { AppDeps } from './types.js';
 
@@ -34,6 +36,8 @@ export function createApp(deps: AppDeps): Express {
 
   app.use(healthRouter({ version: env.APP_VERSION }));
   app.use(readyRouter(deps.db));
+  // Public widget endpoints: called from customer websites, without a session.
+  app.use(widgetRouter(deps));
 
   app.use(originCheck(env.ALLOWED_ORIGINS));
   app.use(sessionMiddleware(deps));
@@ -43,6 +47,7 @@ export function createApp(deps: AppDeps): Express {
   app.use(membersRouter(deps));
   app.use(rolesRouter(deps));
   app.use(locationsRouter(deps));
+  app.use(formsRouter(deps));
   app.use(auditLogRouter(deps));
 
   app.use(notFoundHandler);

@@ -1,14 +1,21 @@
-import { defineConfig } from 'vite';
+/// <reference types="vitest/config" />
+import { defaultClientConditions, defineConfig } from 'vite';
 
-// Builds the embeddable loader as a single self-contained IIFE script.
+// Loader script embedded by customer websites: one small, self-contained IIFE.
+// The form itself is a separate build (vite.frame.config.ts).
 export default defineConfig({
+  resolve: { conditions: ['@showflow/source', ...defaultClientConditions] },
   build: {
     target: 'es2020',
+    emptyOutDir: true,
     lib: {
-      entry: 'src/index.ts',
-      name: 'ShowflowWidget',
+      entry: 'src/loader/index.ts',
+      name: 'ShowflowWidgetLoader',
       formats: ['iife'],
       fileName: () => 'widget.js',
     },
+  },
+  test: {
+    environment: 'jsdom',
   },
 });

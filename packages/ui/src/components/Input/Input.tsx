@@ -3,6 +3,7 @@ import {
   type InputHTMLAttributes,
   type ReactNode,
   type SelectHTMLAttributes,
+  type TextareaHTMLAttributes,
 } from 'react';
 import { IconChevronDown } from '@tabler/icons-react';
 
@@ -35,6 +36,25 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
       </span>
       {input}
     </span>
+  );
+});
+
+export interface TextareaProps extends TextareaHTMLAttributes<HTMLTextAreaElement> {
+  invalid?: boolean;
+}
+
+export const Textarea = forwardRef<HTMLTextAreaElement, TextareaProps>(function Textarea(
+  { invalid, className, rows = 3, ...rest },
+  ref,
+) {
+  return (
+    <textarea
+      ref={ref}
+      rows={rows}
+      className={cx(styles.control, styles.textarea, className)}
+      aria-invalid={invalid || undefined}
+      {...rest}
+    />
   );
 });
 

@@ -7,7 +7,7 @@
     "node": ">=26"
   },
   "scripts": {
-    "dev": "pnpm --parallel --filter @showflow/api --filter @showflow/web dev",
+    "dev": "pnpm --parallel --filter @showflow/api --filter @showflow/web --filter @showflow/widget dev",
     "build": "pnpm -r build",
     "typecheck": "pnpm -r typecheck",
     "test": "pnpm -r test",
@@ -22,7 +22,8 @@
     "db:seed": "pnpm --filter @showflow/api db:seed",
     "db:reset": "pnpm --filter @showflow/api db:reset",
     "tenant:create": "pnpm --filter @showflow/api tenant:create",
-    "audit:purge": "pnpm --filter @showflow/api audit:purge"
+    "audit:purge": "pnpm --filter @showflow/api audit:purge",
+    "widget:demo": "pnpm --filter @showflow/widget demo"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

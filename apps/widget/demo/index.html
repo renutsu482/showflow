@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Küchenstudio Weber – Beratungstermin (Demo)</title>
+    <style>
+      body {
+        margin: 0;
+        font-family: Georgia, serif;
+        background: #faf7f2;
+        color: #2b2b2b;
+      }
+      header,
+      main {
+        max-width: 720px;
+        margin: 0 auto;
+        padding: 24px;
+      }
+      .banner {
+        position: fixed;
+        inset: auto 16px 16px;
+        max-width: 480px;
+        padding: 16px;
+        border: 1px solid #ddd;
+        background: #fff;
+        font-family: system-ui, sans-serif;
+        font-size: 14px;
+      }
+      .banner button {
+        margin-right: 8px;
+      }
+    </style>
+  </head>
+  <body>
+    <!-- Fictional customer website for local testing only. Open with
+         ?utm_source=google&utm_medium=cpc&gclid=demo to test attribution. -->
+    <header>
+      <h1>Küchenstudio Weber</h1>
+      <p>Ihre Traumküche in Hamburg, Berlin, München und Köln.</p>
+    </header>
+    <main>
+      <h2>Beratungstermin vereinbaren</h2>
+      <script
+        src="http://localhost:3001/widget.js"
+        data-form="demo-kuechenstudio-weber"
+        async
+      ></script>
+    </main>
+
+    <div class="banner" id="banner">
+      <p>
+        Demo-Cookie-Banner: Erst nach Zustimmung speichert das Widget die Herkunft Ihres ersten
+        Besuchs (30 Tage, localStorage).
+      </p>
+      <button type="button" id="accept">Zustimmen</button>
+      <button type="button" id="decline">Ablehnen</button>
+    </div>
+    <script>
+      const banner = document.getElementById('banner');
+      document.getElementById('accept').addEventListener('click', () => {
+        window.ShowflowWidget?.grantConsent();
+        banner.remove();
+      });
+      document.getElementById('decline').addEventListener('click', () => {
+        window.ShowflowWidget?.revokeConsent();
+        banner.remove();
+      });
+      window.addEventListener('showflow:submitted', () => console.log('Widget: request sent'));
+    </script>
+  </body>
+</html>

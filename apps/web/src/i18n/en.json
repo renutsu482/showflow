@@ -294,13 +294,55 @@
       "member.updated": "Member changed",
       "role.created": "Role created",
       "role.deleted": "Role deleted",
-      "role.updated": "Role changed"
+      "role.updated": "Role changed",
+      "form.created": "Form created",
+      "form.updated": "Form updated"
     },
     "entities": {
       "invitation": "Invitation",
       "location": "Location",
       "membership": "Member",
-      "role": "Role"
+      "role": "Role",
+      "form": "Form"
     }
+  },
+  "forms": {
+    "title": "Forms",
+    "create": "Create form",
+    "createTitle": "New form",
+    "table": "Forms",
+    "name": "Name",
+    "nameHint": "Only visible internally, e.g. “Website” or “Autumn landing page”.",
+    "nameTaken": "A form with this name already exists.",
+    "domains": "Allowed domains",
+    "noDomains": "None – the form is not shown anywhere",
+    "domainsHint": "One domain per line, e.g. www.your-website.com. The form can only be embedded on these websites.",
+    "invalidDomain": "“{{value}}” is not a valid domain.",
+    "status": "Status",
+    "active": "Active",
+    "inactive": "Inactive",
+    "createdAt": "Created",
+    "activeLabel": "Form is active",
+    "activeHint": "Inactive forms do not accept requests.",
+    "privacyUrl": "Privacy policy (URL)",
+    "privacyUrlHint": "Linked next to the consent.",
+    "invalidUrl": "Please enter a full address starting with https://.",
+    "fieldsTitle": "Fields",
+    "fieldsHint": "Name, email, phone, branch and the privacy consent are always required.",
+    "fields": {
+      "preferredDate": "Preferred date with time of day",
+      "interest": "Interested in"
+    },
+    "requiredLabel": "Required",
+    "interestOptions": "Options for “Interested in”",
+    "interestOptionsHint": "One option per line, at most 20.",
+    "emptyTitle": "No forms yet",
+    "emptyDescription": "Create a form and embed it on your website with one line of code.",
+    "embedTitle": "Embedding",
+    "embedHint": "Add this line to your website where the form should appear.",
+    "copy": "Copy code",
+    "copied": "Copied.",
+    "storageTitle": "Storage in the browser",
+    "storageText": "By default the widget stores nothing in your visitors’ browsers and only uses the source of the current page view. When a visitor consents in your cookie banner, call grantConsent(): the widget then remembers the source of the first visit for 30 days in localStorage. When consent is withdrawn, call revokeConsent(); the entry is deleted."
   }
 }

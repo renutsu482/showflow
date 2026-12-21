@@ -7,8 +7,11 @@ There is no "first to respond wins" mechanism.
 ## How we work
 - Talk to the user in Turkish. Code, comments, commit messages and docs in English. UI copy goes through i18n: German (default) and English.
 - Work strictly phase by phase (see Roadmap). At the start of each phase, plan first (file tree, packages, decisions, open questions) and wait for the user's approval. Never start the next phase without an explicit go-ahead.
-- End of a phase: lint, typecheck, tests and build must pass. Commit on a branch `phase-<n>-<slug>`, push it and open a PR to main. Then summarize: what was built, how to run it, what is left or open.
-- If something is unclear or a decision is costly to reverse, ask instead of guessing.
+- End of a phase: lint, typecheck, tests and build must pass. Commit on a branch `phase-<n>-<slug>`, push it and open a PR to main. When CI is green, squash-merge the PR yourself; the next phase branches from the updated main. Then summarize: what was built, how to run it, what is left or open.
+- Ask only when a decision is hard to reverse, has legal or privacy impact, changes cost, or changes what the customer sees in a way the roadmap doesn't settle. Everything else: pick the sensible default yourself.
+- Put every decision you made yourself in an "Assumptions" list at the top of the phase plan and again in the PR description. The user will object if they disagree.
+- Ask at most 3 questions per phase, in one message, each with your recommended answer.
+- Don't ask about things already answered in CLAUDE.md or earlier phases.
 
 ## Hard rules
 - Never copy code, components, styles or assets from Twenty CRM (twentyhq/twenty, AGPL-3.0). Twenty is a visual reference only; every component is written from scratch.

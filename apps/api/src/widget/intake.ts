@@ -1,0 +1,162 @@
+import {
+  classifyChannel,
+  CONSENT_KINDS,
+  MAX_PREFERRED_DATE_DAYS,
+  type LeadIntakeBody,
+} from '@showflow/shared';
+import { and, asc, eq, gte, isNull, or } from 'drizzle-orm';
+import { parsePhoneNumberFromString, type CountryCode } from 'libphonenumber-js';
+
+import { withContext, type Database } from '../db/client.js';
+import { leadConsents, leadEvents, leads, locations } from '../db/schema.js';
+import { badRequest } from '../lib/errors.js';
+import { addDays, isCalendarDate, todayIn } from './dates.js';
+import { consentTextsByIds, renderConsent, type WidgetForm } from './forms.js';
+
+const invalid = (path: string, message: string) =>
+  badRequest('validation_error', 'Invalid request', [{ path, message }]);
+
+/** E.164 number, or null if it is not a valid number for the country. */
+export function toE164(input: string, country: string): string | null {
+  const parsed = parsePhoneNumberFromString(input, country as CountryCode);
+  return parsed?.isValid() ? parsed.number : null;
+}
+
+export interface IntakeMeta {
+  ip: string | null;
+  userAgent: string | null;
+  duplicateWindowDays: number;
+  now?: Date;
+}
+
+export interface IntakeResult {
+  leadId: string;
+  duplicateOfLeadId: string | null;
+}
+
+/**
+ * Stores a widget request as a lead with its consents and first events, in the
+ * form's tenant. Field rules follow the form settings; values of switched-off
+ * fields are dropped.
+ */
+export async function createLeadFromWidget(
+  db: Database,
+  form: WidgetForm,
+  body: LeadIntakeBody,
+  meta: IntakeMeta,
+): Promise<IntakeResult> {
+  const now = meta.now ?? new Date();
+  const { fields } = form;
+
+  const preferredDate = fields.preferredDate.enabled ? body.preferredDate : null;
+  const timeWindow = fields.preferredDate.enabled ? body.timeWindow : null;
+  const interest = fields.interest.enabled ? body.interest : null;
+  if (fields.preferredDate.required && !preferredDate) throw invalid('preferredDate', 'Required');
+  if (fields.interest.required && !interest) throw invalid('interest', 'Required');
+  if (interest && !form.interestOptions.includes(interest)) {
+    throw invalid('interest', 'Unknown option');
+  }
+
+  return withContext(db, { tenantId: form.tenantId }, async (tx) => {
+    const [location] = await tx
+      .select({ id: locations.id, country: locations.country, timezone: locations.timezone })
+      .from(locations)
+      .where(and(eq(locations.tenantId, form.tenantId), eq(locations.id, body.locationId)))
+      .limit(1);
+    if (!location) throw invalid('locationId', 'Unknown location');
+
+    if (preferredDate) {
+      const today = todayIn(location.timezone, now);
+      if (
+        !isCalendarDate(preferredDate) ||
+        preferredDate < today ||
+        preferredDate > addDays(today, MAX_PREFERRED_DATE_DAYS)
+      ) {
+        throw invalid('preferredDate', 'Date out of range');
+      }
+    }
+
+    const phone = toE164(body.phone, location.country);
+    if (!phone) throw invalid('phone', 'Invalid phone number');
+
+    const texts = await consentTextsByIds(tx, body.consentTextIds);
+    for (const kind of CONSENT_KINDS) {
+      if (!texts[kind]) throw invalid(`consentTextIds.${kind}`, 'Unknown consent text');
+    }
+
+    // The earliest original request of this customer within the window.
+    const since = new Date(now.getTime() - meta.duplicateWindowDays * 86_400_000);
+    const [original] = await tx
+      .select({ id: leads.id })
+      .from(leads)
+      .where(
+        and(
+          eq(leads.tenantId, form.tenantId),
+          isNull(leads.duplicateOfLeadId),
+          gte(leads.createdAt, since),
+          or(eq(leads.email, body.email), eq(leads.phone, phone)),
+        ),
+      )
+      .orderBy(asc(leads.createdAt))
+      .limit(1);
+
+    const { channel, channelType } = classifyChannel(body.attribution);
+
+    const [lead] = await tx
+      .insert(leads)
+      .values({
+        tenantId: form.tenantId,
+        formId: form.id,
+        locationId: location.id,
+        name: body.name,
+        email: body.email,
+        phone,
+        preferredDate,
+        timeWindow,
+        interest,
+        locale: body.locale,
+        ...body.attribution,
+        channel,
+        channelType,
+        duplicateOfLeadId: original?.id ?? null,
+      })
+      .returning({ id: leads.id });
+    if (!lead) throw new Error('Failed to create lead');
+
+    await tx.insert(leadConsents).values(
+      CONSENT_KINDS.map((kind) => ({
+        tenantId: form.tenantId,
+        leadId: lead.id,
+        kind,
+        granted: body.consents[kind],
+        consentTextId: texts[kind]!.id,
+        text: renderConsent(texts[kind]!.body, form.tenantName),
+        documentUrl: kind === 'privacy' ? form.privacyPolicyUrl : null,
+        source: 'widget',
+        ip: meta.ip,
+        userAgent: meta.userAgent,
+      })),
+    );
+
+    await tx.insert(leadEvents).values([
+      {
+        tenantId: form.tenantId,
+        leadId: lead.id,
+        type: 'created',
+        data: { source: 'widget', formId: form.id },
+      },
+      ...(original
+        ? [
+            {
+              tenantId: form.tenantId,
+              leadId: lead.id,
+              type: 'duplicate_detected',
+              data: { duplicateOfLeadId: original.id },
+            },
+          ]
+        : []),
+    ]);
+
+    return { leadId: lead.id, duplicateOfLeadId: original?.id ?? null };
+  });
+}
