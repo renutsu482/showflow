@@ -20,7 +20,7 @@ There is no "first to respond wins" mechanism.
 
 ## Stack
 - pnpm workspaces monorepo, TypeScript strict everywhere, current Node LTS.
-- `apps/api`: Node.js + Express, zod validation, Drizzle ORM + node-postgres, pg-boss for background jobs, session in an httpOnly secure cookie (no JWT in localStorage), argon2 for passwords.
+- `apps/api`: Node.js + Express, zod validation, Drizzle ORM + node-postgres, pg-boss for background jobs, session in an httpOnly secure cookie (no JWT in localStorage), argon2 for passwords, pino + pino-http for structured logging (request id on every request log line; password, cookie, authorization, email and phone redacted).
 - `apps/web`: React + Vite, React Router, TanStack Query, TanStack Table, Tabler Icons (@tabler/icons-react), i18next. Styling with CSS Modules + CSS variables from `packages/ui`. No UI kit.
 - `apps/widget`: vanilla TypeScript, built as one small script that mounts an iframe.
 - `packages/shared`: shared types, zod schemas, channel classification.

@@ -1,15 +1,52 @@
+import cookieParser from 'cookie-parser';
 import express, { type Express } from 'express';
+import helmet from 'helmet';
 
-import type { Env } from './env.js';
-import { healthRouter } from './routes/health.js';
+import { createHttpLogger } from './lib/logger.js';
+import { sessionMiddleware } from './middleware/auth.js';
+import {
+  auditContextMiddleware,
+  errorHandler,
+  notFoundHandler,
+  originCheck,
+} from './middleware/request.js';
+import { auditLogRouter } from './modules/audit-log.js';
+import { authRouter } from './modules/auth.js';
+import { invitationsRouter } from './modules/invitations.js';
+import { locationsRouter } from './modules/locations.js';
+import { membersRouter } from './modules/members.js';
+import { rolesRouter } from './modules/roles.js';
+import { healthRouter, readyRouter } from './routes/health.js';
+import type { AppDeps } from './types.js';
 
-export function createApp(env: Pick<Env, 'APP_VERSION'>): Express {
+export function createApp(deps: AppDeps): Express {
+  const { env } = deps;
   const app = express();
 
   app.disable('x-powered-by');
+  app.set('trust proxy', env.TRUST_PROXY);
+
+  app.use(createHttpLogger(deps.logger));
+  app.use(helmet());
   app.use(express.json({ limit: '100kb' }));
+  app.use(cookieParser());
+  app.use(auditContextMiddleware);
 
   app.use(healthRouter({ version: env.APP_VERSION }));
+  app.use(readyRouter(deps.db));
+
+  app.use(originCheck(env.ALLOWED_ORIGINS));
+  app.use(sessionMiddleware(deps));
+
+  app.use(authRouter(deps));
+  app.use(invitationsRouter(deps));
+  app.use(membersRouter(deps));
+  app.use(rolesRouter(deps));
+  app.use(locationsRouter(deps));
+  app.use(auditLogRouter(deps));
+
+  app.use(notFoundHandler);
+  app.use(errorHandler);
 
   return app;
 }
