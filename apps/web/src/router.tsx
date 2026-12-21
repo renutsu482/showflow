@@ -1,0 +1,70 @@
+import type { ReactNode } from 'react';
+import { createBrowserRouter, type RouteObject } from 'react-router';
+
+import type { AccessRule } from './auth/access';
+import { RequireAuth, RequirePermission } from './auth/guards';
+import { AppLayout } from './layout/AppLayout';
+import { navItem } from './navigation';
+import { AcceptInvite } from './routes/auth/AcceptInvite';
+import { ForgotPassword } from './routes/auth/ForgotPassword';
+import { Login } from './routes/auth/Login';
+import { ResetPassword } from './routes/auth/ResetPassword';
+import { AuditLog } from './routes/settings/AuditLog';
+import { Locations } from './routes/settings/Locations';
+import { Roles } from './routes/settings/Roles';
+import { Users } from './routes/settings/Users';
+import { NotFound } from './routes/status';
+import { Home } from './routes/workspace/Home';
+import { ModulePlaceholder } from './routes/workspace/ModulePlaceholder';
+
+/** A route guarded by the same access rules as its navigation entry. */
+function guarded(id: string, element: ReactNode): RouteObject {
+  const item = navItem(id);
+  const anyOf: AccessRule[] = item.access;
+  return {
+    path: item.path.slice(1),
+    element: <RequirePermission anyOf={anyOf}>{element}</RequirePermission>,
+  };
+}
+
+export const routes: RouteObject[] = [
+  { path: '/login', element: <Login /> },
+  { path: '/forgot-password', element: <ForgotPassword /> },
+  { path: '/reset-password', element: <ResetPassword /> },
+  { path: '/invite', element: <AcceptInvite /> },
+  // Component gallery for development. import.meta.env.DEV is false in
+  // production builds, so the route and its chunk are removed entirely.
+  ...(import.meta.env.DEV
+    ? [
+        {
+          path: '/dev/ui',
+          lazy: () => import('./routes/dev/UiGallery').then((m) => ({ Component: m.UiGallery })),
+        },
+      ]
+    : []),
+  {
+    element: <RequireAuth />,
+    children: [
+      {
+        element: <AppLayout />,
+        children: [
+          { index: true, element: <Home /> },
+          guarded('overview', <ModulePlaceholder id="overview" />),
+          guarded('leads', <ModulePlaceholder id="leads" />),
+          guarded('appointments', <ModulePlaceholder id="appointments" />),
+          guarded('followups', <ModulePlaceholder id="followups" />),
+          guarded('reports', <ModulePlaceholder id="reports" />),
+          guarded('locations', <Locations />),
+          guarded('users', <Users />),
+          guarded('roles', <Roles />),
+          guarded('forms', <ModulePlaceholder id="forms" />),
+          guarded('adAccounts', <ModulePlaceholder id="adAccounts" />),
+          guarded('auditLog', <AuditLog />),
+          { path: '*', element: <NotFound /> },
+        ],
+      },
+    ],
+  },
+];
+
+export const createRouter = () => createBrowserRouter(routes);

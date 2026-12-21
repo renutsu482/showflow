@@ -1,0 +1,104 @@
+.chip {
+  display: inline-flex;
+  align-items: center;
+  height: var(--size-control-sm);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-control);
+  background: var(--color-bg-surface);
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-sm);
+}
+
+.chip:hover {
+  background: var(--color-bg-hover);
+}
+
+.active {
+  border-color: var(--color-accent-tint);
+  background: var(--color-accent-tint);
+  color: var(--color-accent);
+}
+
+.active:hover {
+  background: var(--color-accent-tint);
+}
+
+.main,
+.remove {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  height: 100%;
+  padding: 0 var(--space-2);
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font-size: inherit;
+  cursor: pointer;
+}
+
+.remove {
+  padding: 0 var(--space-1);
+  border-left: var(--border-width) solid currentColor;
+  border-left-color: color-mix(in srgb, currentColor 20%, transparent);
+}
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: var(--radius-control);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.status {
+  border-radius: var(--radius-control);
+}
+
+.tone-neutral,
+.tone-new {
+  background: var(--color-status-new-bg);
+  color: var(--color-status-new-text);
+}
+
+.tone-contacted,
+.tone-info {
+  background: var(--color-status-contacted-bg);
+  color: var(--color-status-contacted-text);
+}
+
+.tone-appointment {
+  background: var(--color-status-appointment-bg);
+  color: var(--color-status-appointment-text);
+}
+
+.tone-visited {
+  background: var(--color-status-visited-bg);
+  color: var(--color-status-visited-text);
+}
+
+.tone-sale,
+.tone-accent {
+  background: var(--color-status-sale-bg);
+  color: var(--color-status-sale-text);
+}
+
+.tone-cancelled,
+.tone-danger {
+  background: var(--color-status-cancelled-bg);
+  color: var(--color-status-cancelled-text);
+}
+
+.tone-warning {
+  background: var(--color-warning-bg);
+  color: var(--color-warning-text);
+  box-shadow: none;
+  outline: var(--border-width) solid var(--color-warning-border);
+  outline-offset: -1px;
+}

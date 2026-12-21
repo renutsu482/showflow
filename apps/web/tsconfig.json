@@ -4,8 +4,12 @@
     "lib": ["ES2023", "DOM", "DOM.Iterable"],
     "module": "ESNext",
     "moduleResolution": "Bundler",
+    "customConditions": ["@showflow/source"],
     "jsx": "react-jsx",
     "noEmit": true,
+    "declaration": false,
+    "allowImportingTsExtensions": true,
+    "sourceMap": false,
     "types": ["vite/client", "node"]
   },
   "include": ["src", "vite.config.ts"]

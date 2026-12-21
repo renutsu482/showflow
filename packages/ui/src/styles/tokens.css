@@ -1,0 +1,129 @@
+/*
+ * Design tokens. Two layers:
+ * 1. Palette: raw values, named after what they are. Never used by components.
+ * 2. Semantic: named after what they are for. Components use only these.
+ * A dark theme only has to redefine the semantic layer, e.g. under
+ * [data-theme='dark'].
+ */
+
+:root {
+  /* --- Palette ------------------------------------------------------------ */
+  --palette-white: #ffffff;
+  --palette-gray-25: #fcfcfc;
+  --palette-gray-50: #f7f7f7;
+  --palette-gray-100: #f1f1f1;
+  --palette-gray-150: #ebebeb;
+  --palette-gray-300: #b3b3b3;
+  --palette-gray-500: #8c8c8c;
+  --palette-gray-600: #666666;
+  --palette-gray-800: #333333;
+  --palette-green-50: #e2efe7;
+  --palette-green-400: #6e9f89;
+  --palette-green-700: #1e5a47;
+  --palette-green-800: #174739;
+  --palette-blue-50: #e3f0fa;
+  --palette-blue-800: #0b4f7c;
+  --palette-violet-50: #eee8fb;
+  --palette-violet-800: #4b3399;
+  --palette-amber-25: #fdf8ec;
+  --palette-amber-50: #fcf1dc;
+  --palette-amber-200: #f2dfb5;
+  --palette-amber-800: #7a4f08;
+  --palette-red-50: #fbe6e6;
+  --palette-red-800: #8f2424;
+
+  /* --- Surfaces and text -------------------------------------------------- */
+  --color-bg-app: var(--palette-gray-50);
+  --color-bg-surface: var(--palette-white);
+  --color-bg-hover: var(--palette-gray-25);
+  --color-bg-muted: var(--palette-gray-100);
+  --color-bg-overlay: rgb(51 51 51 / 0.24);
+  --color-border: var(--palette-gray-150);
+  --color-border-light: var(--palette-gray-100);
+  --color-text: var(--palette-gray-800);
+  --color-text-secondary: var(--palette-gray-600);
+  --color-text-tertiary: var(--palette-gray-500);
+  --color-text-inverse: var(--palette-white);
+
+  /* --- Accent and feedback ------------------------------------------------ */
+  --color-accent: var(--palette-green-700);
+  --color-accent-hover: var(--palette-green-800);
+  --color-accent-tint: var(--palette-green-50);
+  --color-danger: var(--palette-red-800);
+  --color-danger-tint: var(--palette-red-50);
+  --color-warning-bg: var(--palette-amber-25);
+  --color-warning-border: var(--palette-amber-200);
+  --color-warning-text: var(--palette-amber-800);
+  --color-info-bg: var(--palette-blue-50);
+  --color-info-text: var(--palette-blue-800);
+  --color-focus: var(--palette-green-700);
+
+  /* --- Channel types ------------------------------------------------------ */
+  --color-channel-paid: var(--palette-green-700);
+  --color-channel-organic: var(--palette-green-400);
+  --color-channel-direct: var(--palette-gray-300);
+
+  /* --- Lead status chips (background / text) ------------------------------ */
+  --color-status-new-bg: var(--palette-gray-100);
+  --color-status-new-text: var(--palette-gray-800);
+  --color-status-contacted-bg: var(--palette-blue-50);
+  --color-status-contacted-text: var(--palette-blue-800);
+  --color-status-appointment-bg: var(--palette-violet-50);
+  --color-status-appointment-text: var(--palette-violet-800);
+  --color-status-visited-bg: var(--palette-amber-50);
+  --color-status-visited-text: var(--palette-amber-800);
+  --color-status-sale-bg: var(--palette-green-50);
+  --color-status-sale-text: var(--palette-green-700);
+  --color-status-cancelled-bg: var(--palette-red-50);
+  --color-status-cancelled-text: var(--palette-red-800);
+
+  /* --- Typography --------------------------------------------------------- */
+  --font-family: 'Inter Variable', Inter, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-size-xs: 11px;
+  --font-size-sm: 12px;
+  --font-size-base: 13px;
+  --font-size-md: 14px;
+  --font-size-lg: 16px;
+  --font-size-xl: 20px;
+  --font-weight-regular: 400;
+  --font-weight-medium: 500;
+  --font-weight-semibold: 600;
+  --line-height: 1.4;
+
+  /* --- Spacing (4px grid) ------------------------------------------------- */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+
+  /* --- Shape -------------------------------------------------------------- */
+  --radius-control: 4px;
+  --radius-panel: 8px;
+  --radius-pill: 999px;
+  --border-width: 1px;
+
+  /* --- Layout ------------------------------------------------------------- */
+  --size-header: 44px;
+  --size-toolbar: 40px;
+  --size-row: 32px;
+  --size-control: 32px;
+  --size-control-sm: 24px;
+  --size-control-touch: 40px;
+  --font-size-input-touch: 16px;
+  --size-sidebar: 224px;
+  --size-sidebar-collapsed: 56px;
+  --size-drawer: 480px;
+
+  /* --- Stacking ----------------------------------------------------------- */
+  --z-sticky: 10;
+  --z-nav: 30;
+  --z-overlay: 40;
+  --z-menu: 50;
+
+  /* --- Motion ------------------------------------------------------------- */
+  --duration-fast: 120ms;
+  --easing: cubic-bezier(0.2, 0, 0, 1);
+}

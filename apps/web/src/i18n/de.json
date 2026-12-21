@@ -1,0 +1,306 @@
+{
+  "common": {
+    "save": "Speichern",
+    "cancel": "Abbrechen",
+    "delete": "Löschen",
+    "close": "Schließen",
+    "loading": "Wird geladen …",
+    "retry": "Erneut versuchen",
+    "notSet": "—",
+    "optional": "optional",
+    "saved": "Änderungen gespeichert.",
+    "loadMore": "Mehr laden",
+    "readOnly": "Sie haben hier nur Leserechte."
+  },
+  "errors": {
+    "generic": "Etwas ist schiefgelaufen. Bitte versuchen Sie es erneut.",
+    "network": "Keine Verbindung zum Server. Bitte prüfen Sie Ihre Internetverbindung.",
+    "rateLimited": "Zu viele Versuche. Bitte warten Sie einige Minuten.",
+    "forbidden": "Dafür fehlt Ihnen die Berechtigung.",
+    "notFound": "Der Eintrag wurde nicht gefunden.",
+    "loadFailed": "Die Daten konnten nicht geladen werden."
+  },
+  "validation": {
+    "required": "Pflichtfeld.",
+    "email": "Bitte geben Sie eine gültige E-Mail-Adresse ein.",
+    "passwordLength": "Mindestens {{min}} Zeichen.",
+    "passwordMismatch": "Die Passwörter stimmen nicht überein.",
+    "range": "Bitte einen Wert zwischen {{min}} und {{max}} eingeben."
+  },
+  "app": {
+    "openNavigation": "Navigation öffnen",
+    "closeNavigation": "Navigation schließen",
+    "navigation": "Hauptnavigation",
+    "sections": {
+      "workspace": "Arbeitsbereich",
+      "setup": "Einrichtung"
+    },
+    "loadingSession": "{{product}} wird geladen …"
+  },
+  "nav": {
+    "overview": "Übersicht",
+    "leads": "Anfragen",
+    "appointments": "Termine",
+    "followups": "Wiedervorlagen",
+    "reports": "Berichte",
+    "locations": "Standorte",
+    "users": "Benutzer",
+    "roles": "Rollen",
+    "forms": "Formulare",
+    "adAccounts": "Werbekonten",
+    "auditLog": "Audit-Log"
+  },
+  "search": {
+    "button": "Suchen",
+    "title": "Suchen und springen",
+    "placeholder": "Seite suchen …",
+    "empty": "Keine Treffer.",
+    "results": "Ergebnisse"
+  },
+  "workspace": {
+    "switch": "Arbeitsbereich wechseln",
+    "list": "Arbeitsbereiche"
+  },
+  "user": {
+    "menu": "Benutzermenü",
+    "language": "Sprache",
+    "logout": "Abmelden"
+  },
+  "languages": {
+    "de": "Deutsch",
+    "en": "English"
+  },
+  "roles": {
+    "keys": {
+      "owner": "Inhaber",
+      "manager": "Manager",
+      "store_lead": "Filialleitung",
+      "marketing": "Marketing"
+    },
+    "title": "Rollen",
+    "matrix": "Berechtigungen nach Rolle",
+    "module": "Modul",
+    "piiAccess": "Personenbezogene Daten",
+    "piiVisible": "Sichtbar",
+    "piiMasked": "Maskiert",
+    "locationScope": "Standorte",
+    "scopeAssigned": "Nur zugewiesene",
+    "scopeAll": "Alle",
+    "readOnlyNotice": "Rollen können in einer späteren Version bearbeitet und neu angelegt werden.",
+    "custom": "Eigene Rolle"
+  },
+  "modules": {
+    "overview": "Übersicht",
+    "leads": "Anfragen",
+    "appointments": "Termine",
+    "followups": "Wiedervorlagen",
+    "reports": "Berichte",
+    "forms": "Formulare",
+    "ad_accounts": "Werbekonten",
+    "settings": "Einstellungen",
+    "users": "Benutzer"
+  },
+  "access": {
+    "none": "Kein Zugriff",
+    "view": "Ansehen",
+    "edit": "Bearbeiten"
+  },
+  "auth": {
+    "email": "E-Mail",
+    "password": "Passwort",
+    "backToLogin": "Zurück zur Anmeldung",
+    "login": {
+      "title": "Anmelden",
+      "subtitle": "Melden Sie sich bei {{product}} an.",
+      "submit": "Anmelden",
+      "forgot": "Passwort vergessen?",
+      "invalid": "E-Mail-Adresse oder Passwort ist falsch.",
+      "noMembership": "Ihr Konto gehört zu keinem Arbeitsbereich."
+    },
+    "forgot": {
+      "title": "Passwort zurücksetzen",
+      "subtitle": "Wir senden Ihnen einen Link, mit dem Sie ein neues Passwort festlegen.",
+      "submit": "Link senden",
+      "sent": "Falls ein Konto zu dieser E-Mail-Adresse existiert, ist ein Link unterwegs. Er ist eine Stunde gültig."
+    },
+    "reset": {
+      "title": "Neues Passwort festlegen",
+      "password": "Neues Passwort",
+      "confirm": "Passwort wiederholen",
+      "submit": "Passwort speichern",
+      "done": "Ihr Passwort wurde geändert. Aus Sicherheitsgründen wurden Sie auf allen Geräten abgemeldet.",
+      "invalid": "Der Link ist ungültig oder abgelaufen.",
+      "requestNew": "Neuen Link anfordern"
+    },
+    "invite": {
+      "title": "Einladung annehmen",
+      "intro": "Sie wurden eingeladen, {{tenant}} als {{role}} beizutreten.",
+      "validUntil": "Gültig bis {{date}}.",
+      "name": "Ihr Name",
+      "newPassword": "Passwort festlegen",
+      "confirm": "Passwort wiederholen",
+      "currentPassword": "Ihr aktuelles Passwort",
+      "existingAccount": "Für {{email}} gibt es bereits ein Konto. Bestätigen Sie mit Ihrem Passwort.",
+      "submit": "Einladung annehmen",
+      "invalid": "Diese Einladung ist ungültig, abgelaufen oder wurde bereits angenommen.",
+      "wrongPassword": "Das Passwort ist falsch.",
+      "alreadyMember": "Sie sind bereits Mitglied dieses Arbeitsbereichs."
+    }
+  },
+  "empty": {
+    "overview": {
+      "title": "Noch keine Kennzahlen",
+      "description": "Hier sehen Sie bald Anfragen, Termine und Verkäufe je Kanal und Standort."
+    },
+    "leads": {
+      "title": "Noch keine Anfragen",
+      "description": "Terminanfragen aus dem Website-Widget erscheinen hier, sobald es eingebunden ist."
+    },
+    "appointments": {
+      "title": "Noch keine Termine",
+      "description": "Vereinbarte Beratungstermine erscheinen hier im Kalender je Standort."
+    },
+    "followups": {
+      "title": "Keine Wiedervorlagen",
+      "description": "Anfragen, bei denen eine Rückmeldung fällig ist, erscheinen hier."
+    },
+    "reports": {
+      "title": "Noch keine Berichte",
+      "description": "Auswertungen nach Kanal, Kampagne und Standort folgen in einer späteren Version."
+    },
+    "forms": {
+      "title": "Noch keine Formulare",
+      "description": "Hier richten Sie das Website-Widget ein: Felder, Texte und erlaubte Domains."
+    },
+    "adAccounts": {
+      "title": "Keine Werbekonten verbunden",
+      "description": "Verbinden Sie später Google Ads und Meta, um Verkäufe an die Kampagnen zurückzumelden."
+    }
+  },
+  "status": {
+    "forbidden": {
+      "title": "Kein Zugriff",
+      "description": "Ihre Rolle erlaubt diese Seite nicht. Wenden Sie sich an den Inhaber Ihres Arbeitsbereichs."
+    },
+    "notFound": {
+      "title": "Seite nicht gefunden",
+      "description": "Die Adresse ist falsch oder die Seite wurde verschoben."
+    },
+    "noAccess": {
+      "title": "Keine freigegebenen Bereiche",
+      "description": "Ihrer Rolle ist noch kein Bereich freigegeben."
+    },
+    "home": "Zur Startseite"
+  },
+  "locations": {
+    "title": "Standorte",
+    "create": "Standort anlegen",
+    "createTitle": "Neuer Standort",
+    "table": "Standorte",
+    "name": "Name",
+    "address": "Adresse",
+    "street": "Straße und Hausnummer",
+    "postalCode": "PLZ",
+    "city": "Ort",
+    "country": "Land",
+    "timezone": "Zeitzone",
+    "leadContact": "Filialleitung",
+    "backupContact": "Vertretung",
+    "contactHint": "Erhält neue Anfragen sofort per E-Mail und SMS.",
+    "backupHint": "Wird benachrichtigt, wenn die Filialleitung nicht rechtzeitig bestätigt.",
+    "noContact": "Nicht festgelegt",
+    "escalation": "Eskalation",
+    "escalationMinutes": "Eskalation nach (Minuten)",
+    "escalationValue": "{{count}} Min.",
+    "countries": {
+      "DE": "Deutschland",
+      "AT": "Österreich",
+      "CH": "Schweiz"
+    },
+    "emptyTitle": "Noch keine Standorte",
+    "emptyDescription": "Legen Sie Ihre Filialen an. Jede Anfrage wird dem gewählten Standort zugeordnet.",
+    "deleteTitle": "Standort löschen?",
+    "deleteDescription": "„{{name}}“ wird dauerhaft gelöscht. Zugewiesene Benutzer verlieren den Zugriff darauf.",
+    "nameTaken": "Ein Standort mit diesem Namen existiert bereits.",
+    "invalidContact": "Die gewählte Person gehört nicht zu diesem Arbeitsbereich."
+  },
+  "users": {
+    "title": "Benutzer",
+    "invite": "Einladen",
+    "views": "Ansicht",
+    "members": "Mitglieder",
+    "invitations": "Offene Einladungen",
+    "membersTable": "Mitglieder",
+    "invitationsTable": "Offene Einladungen",
+    "name": "Name",
+    "email": "E-Mail",
+    "role": "Rolle",
+    "locations": "Standorte",
+    "memberSince": "Mitglied seit",
+    "expires": "Gültig bis",
+    "allLocations": "Alle Standorte",
+    "noLocations": "Keine Standorte",
+    "you": "Sie",
+    "inviteTitle": "Benutzer einladen",
+    "inviteLanguage": "Sprache der Einladung",
+    "locationsHint": "Diese Rolle sieht nur Anfragen der ausgewählten Standorte.",
+    "send": "Einladung senden",
+    "sent": "Die Einladung an {{email}} wurde gesendet.",
+    "selfHint": "Ihre eigene Rolle und Mitgliedschaft können Sie nicht ändern.",
+    "ownerHint": "Nur Inhaber können die Inhaberrolle vergeben oder entziehen.",
+    "remove": "Entfernen",
+    "removeTitle": "{{name}} entfernen?",
+    "removeDescription": "{{name}} verliert sofort den Zugriff auf diesen Arbeitsbereich.",
+    "revoke": "Zurückziehen",
+    "revokeLabel": "Einladung an {{email}} zurückziehen",
+    "revokeTitle": "Einladung zurückziehen?",
+    "revokeDescription": "Der Einladungslink an {{email}} wird ungültig.",
+    "alreadyMember": "Diese Person ist bereits Mitglied.",
+    "locationsRequired": "Wählen Sie mindestens einen Standort.",
+    "lastOwner": "Ein Arbeitsbereich braucht mindestens einen Inhaber.",
+    "noInvitations": "Keine offenen Einladungen",
+    "noInvitationsDescription": "Neue Einladungen sind sieben Tage gültig."
+  },
+  "audit": {
+    "title": "Audit-Log",
+    "table": "Audit-Log",
+    "time": "Zeitpunkt",
+    "actor": "Benutzer",
+    "action": "Aktion",
+    "entity": "Objekt",
+    "ip": "IP-Adresse",
+    "system": "System",
+    "details": "Eintrag",
+    "requestId": "Request-ID",
+    "userAgent": "Browser",
+    "metadata": "Details",
+    "retention": "Einträge werden nach Ablauf der Aufbewahrungsfrist automatisch gelöscht. IP-Adressen sind gekürzt gespeichert.",
+    "emptyTitle": "Noch keine Einträge",
+    "emptyDescription": "Änderungen und Anmeldungen werden hier protokolliert.",
+    "actions": {
+      "auth.login": "Anmeldung",
+      "auth.login_failed": "Fehlgeschlagene Anmeldung",
+      "auth.logout": "Abmeldung",
+      "auth.password_reset": "Passwort zurückgesetzt",
+      "auth.password_reset_requested": "Passwort-Reset angefordert",
+      "auth.switch_tenant": "Arbeitsbereich gewechselt",
+      "invitation.accepted": "Einladung angenommen",
+      "invitation.created": "Einladung gesendet",
+      "invitation.revoked": "Einladung zurückgezogen",
+      "location.created": "Standort angelegt",
+      "location.deleted": "Standort gelöscht",
+      "location.updated": "Standort geändert",
+      "member.removed": "Mitglied entfernt",
+      "member.updated": "Mitglied geändert",
+      "role.created": "Rolle angelegt",
+      "role.deleted": "Rolle gelöscht",
+      "role.updated": "Rolle geändert"
+    },
+    "entities": {
+      "invitation": "Einladung",
+      "location": "Standort",
+      "membership": "Mitglied",
+      "role": "Rolle"
+    }
+  }
+}

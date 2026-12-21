@@ -70,6 +70,26 @@ export function membersRouter(deps: AppDeps): Router {
     res.json({ members: result });
   });
 
+  // Names only, for contact pickers (e.g. location lead and backup contacts).
+  // Open to settings managers who may not see the full member list.
+  router.get(
+    '/members/options',
+    auth,
+    requirePermission(['users', 'view'], ['settings', 'view']),
+    async (req, res) => {
+      const ctx = tenantContext(req);
+      const rows = await withContext(db, dbContext(ctx), (tx) =>
+        tx
+          .select({ id: memberships.id, name: users.name })
+          .from(memberships)
+          .innerJoin(users, eq(users.id, memberships.userId))
+          .where(eq(memberships.tenantId, ctx.tenantId))
+          .orderBy(asc(users.name)),
+      );
+      res.json({ members: rows });
+    },
+  );
+
   router.patch('/members/:id', auth, requirePermission(['users', 'edit']), async (req, res) => {
     const ctx = tenantContext(req);
     const id = parseId(req.params.id);

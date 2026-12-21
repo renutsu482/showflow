@@ -1,0 +1,14 @@
+.center {
+  display: flex;
+  justify-content: center;
+  padding: var(--space-8);
+  color: var(--color-text-secondary);
+}
+
+.padded {
+  padding: var(--space-4);
+}
+
+.retry {
+  margin-top: var(--space-2);
+}
