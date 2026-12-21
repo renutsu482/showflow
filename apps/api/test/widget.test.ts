@@ -248,8 +248,10 @@ describeDb('widget and lead intake', () => {
     const other = await createTenant(ctx, 'Möbelhaus Brandt', 'brandt');
     const bremen = await createLocation(ctx, other.tenant.id, 'Bremen');
 
+    // A valid date 30 days ahead, so each case fails only on the value it changes.
+    const validDate = new Date(Date.now() + 30 * 86_400_000).toISOString().slice(0, 10);
     const errorPath = async (overrides: Record<string, unknown>) => {
-      const res = await submit(lead(s, { preferredDate: '2099-01-01', ...overrides }));
+      const res = await submit(lead(s, { preferredDate: validDate, ...overrides }));
       expect(res.status).toBe(400);
       return (res.body.error.details as Array<{ path: string }>)[0]!.path;
     };
@@ -258,6 +260,7 @@ describeDb('widget and lead intake', () => {
     expect(await errorPath({ preferredDate: null })).toBe('preferredDate');
     expect(await errorPath({ preferredDate: '2020-01-01' })).toBe('preferredDate');
     expect(await errorPath({ preferredDate: '2027-02-30' })).toBe('preferredDate');
+    expect(await errorPath({ preferredDate: '2099-01-01' })).toBe('preferredDate');
     expect(await errorPath({ interest: 'Garage' })).toBe('interest');
     expect(await errorPath({ phone: '123' })).toBe('phone');
     expect(
