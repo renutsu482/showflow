@@ -216,7 +216,8 @@ describeDb('members, roles, locations and audit log', () => {
       const options = await api(ctx, setup).get('/members/options');
       expect(options.status).toBe(200);
       expect(options.body.members).toHaveLength(5);
-      expect(Object.keys(options.body.members[0]).sort()).toEqual(['id', 'name']);
+      // No email or phone number, only whether one is set (for the SMS hint).
+      expect(Object.keys(options.body.members[0]).sort()).toEqual(['hasPhone', 'id', 'name']);
 
       const marketing = await login(ctx, 'tobias@weber.example');
       expect((await api(ctx, marketing).get('/members/options')).status).toBe(403);
