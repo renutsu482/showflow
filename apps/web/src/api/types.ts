@@ -1,5 +1,6 @@
+import type { FormFields, Permissions, SystemRoleKey } from '@showflow/shared';
+
 import type { Language } from '../i18n';
-import type { Permissions, SystemRoleKey } from '@showflow/shared';
 
 export interface Me {
   user: { id: string; email: string; name: string; locale: Language };
@@ -94,4 +95,23 @@ export interface AuditEntry {
 export interface AuditPage {
   entries: AuditEntry[];
   nextBefore: number | null;
+}
+
+export interface WidgetForm {
+  id: string;
+  publicKey: string;
+  name: string;
+  active: boolean;
+  allowedOrigins: string[];
+  privacyPolicyUrl: string;
+  fields: FormFields;
+  interestOptions: string[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface FormsResponse {
+  forms?: WidgetForm[];
+  form?: WidgetForm;
+  embed: { scriptUrl: string };
 }

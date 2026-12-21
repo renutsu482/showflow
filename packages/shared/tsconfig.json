@@ -2,7 +2,9 @@
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
     "rootDir": "src",
-    "outDir": "dist"
+    "outDir": "dist",
+    // Runs in Node and in browsers; DOM provides the URL global both have.
+    "lib": ["ES2023", "DOM"]
   },
   "include": ["src"]
 }

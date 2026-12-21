@@ -1,4 +1,5 @@
 import { uuidSchema } from '@showflow/shared';
+import type { Request } from 'express';
 import { rateLimit, type RateLimitRequestHandler } from 'express-rate-limit';
 
 import { notFound } from './errors.js';
@@ -31,10 +32,13 @@ export const isForeignKeyViolation = (err: unknown) => pgErrorCode(err) === '235
 export function limiter(options: {
   windowMinutes: number;
   limit: number;
+  /** Groups requests by something other than the client IP. */
+  keyGenerator?: (req: Request) => string;
 }): RateLimitRequestHandler {
   return rateLimit({
     windowMs: options.windowMinutes * 60 * 1000,
     limit: options.limit,
+    ...(options.keyGenerator ? { keyGenerator: options.keyGenerator } : {}),
     standardHeaders: 'draft-8',
     legacyHeaders: false,
     handler: (_req, res) => {

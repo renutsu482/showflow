@@ -4,11 +4,19 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "vite build",
+    "dev": "vite build --watch",
+    "build": "vite build && vite build --config vite.frame.config.ts",
+    "demo": "vite --config vite.demo.config.ts",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run --passWithNoTests"
+    "test": "vitest run"
   },
   "devDependencies": {
-    "vite": "^8.4.4"
+    "jsdom": "^31.3.0",
+    "vite": "^8.4.4",
+    "vitest": "^5.1.2"
+  },
+  "dependencies": {
+    "@showflow/shared": "workspace:*",
+    "@showflow/ui": "workspace:*"
   }
 }

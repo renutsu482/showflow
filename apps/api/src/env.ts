@@ -1,3 +1,6 @@
+import { randomBytes } from 'node:crypto';
+import { fileURLToPath } from 'node:url';
+
 import { z } from 'zod';
 
 const booleanString = z
@@ -48,10 +51,42 @@ const envSchema = z
     SMTP_SECURE: booleanString.default(false),
     SMTP_USER: z.string().optional(),
     SMTP_PASSWORD: z.string().optional(),
+
+    /** Public base URL of this API as browsers reach it; used in the embed code. */
+    PUBLIC_API_URL: z.url().default('http://localhost:3001'),
+    /** Built widget files (loader and form); see apps/widget. */
+    WIDGET_ASSETS_DIR: z
+      .string()
+      .min(1)
+      .default(fileURLToPath(new URL('../../widget/dist', import.meta.url))),
+    /** Signs the load time of widget forms. Required in production. */
+    FORM_TOKEN_SECRET: z.string().min(32).optional(),
+    /** Submissions faster than this after loading the form are treated as bots. */
+    INTAKE_MIN_SUBMIT_SECONDS: z.coerce.number().int().min(0).max(60).default(3),
+    /** A loaded form expires after this many hours. */
+    INTAKE_MAX_FORM_AGE_HOURS: z.coerce.number().int().min(1).max(168).default(24),
+    /** Lead submissions per client IP and 10 minutes. */
+    INTAKE_RATE_LIMIT_PER_IP: z.coerce.number().int().min(1).default(10),
+    /** Lead submissions per form and hour. */
+    INTAKE_RATE_LIMIT_PER_FORM: z.coerce.number().int().min(1).default(300),
+    /** A request with the same email or phone within this window is a duplicate. */
+    DUPLICATE_WINDOW_DAYS: z.coerce.number().int().min(1).max(3650).default(90),
+  })
+  .superRefine((env, ctx) => {
+    if (env.NODE_ENV === 'production' && !env.FORM_TOKEN_SECRET) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['FORM_TOKEN_SECRET'],
+        message: 'Required in production (at least 32 characters)',
+      });
+    }
   })
   .transform((env) => ({
     ...env,
     ALLOWED_ORIGINS: env.ALLOWED_ORIGINS ?? [new URL(env.APP_BASE_URL).origin],
+    PUBLIC_API_URL: env.PUBLIC_API_URL.replace(/\/+$/, ''),
+    // Outside production a random secret is fine: open forms just expire on restart.
+    FORM_TOKEN_SECRET: env.FORM_TOKEN_SECRET ?? randomBytes(32).toString('hex'),
   }));
 
 export type Env = z.infer<typeof envSchema>;

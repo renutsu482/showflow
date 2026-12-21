@@ -5,12 +5,13 @@ import {
   useQueryClient,
   type QueryClient,
 } from '@tanstack/react-query';
-import type { CreateInvitationBody, LocationBody } from '@showflow/shared';
+import type { CreateInvitationBody, FormBody, LocationBody } from '@showflow/shared';
 
 import { api, isApiError } from './client';
 import { meKey } from './queryClient';
 import type {
   AuditPage,
+  FormsResponse,
   Invitation,
   InvitationPreview,
   Location,
@@ -23,6 +24,7 @@ import type {
 export const keys = {
   me: meKey,
   locations: ['locations'] as const,
+  forms: ['forms'] as const,
   members: ['members'] as const,
   memberOptions: ['members', 'options'] as const,
   invitations: ['invitations'] as const,
@@ -229,5 +231,25 @@ export function useAuditLog() {
         { signal },
       ),
     getNextPageParam: (page) => page.nextBefore,
+  });
+}
+
+// --- Widget forms ------------------------------------------------------------------------
+
+export function useForms() {
+  return useQuery({
+    queryKey: keys.forms,
+    queryFn: () => api<FormsResponse>('/forms'),
+  });
+}
+
+export function useSaveForm() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, body }: { id?: string; body: FormBody }) =>
+      id
+        ? api<FormsResponse>(`/forms/${id}`, { method: 'PATCH', body })
+        : api<FormsResponse>('/forms', { method: 'POST', body }),
+    onSuccess: () => client.invalidateQueries({ queryKey: keys.forms }),
   });
 }

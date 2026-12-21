@@ -1,0 +1,360 @@
+import { DEFAULT_FORM_FIELDS, DEFAULT_INTEREST_OPTIONS, type ConsentKind } from '@showflow/shared';
+import { asc, eq } from 'drizzle-orm';
+import request from 'supertest';
+import { expect, it } from 'vitest';
+
+import { withContext } from '../src/db/client.js';
+import {
+  auditLogs,
+  consentTexts,
+  forms,
+  leadConsents,
+  leadEvents,
+  leads,
+} from '../src/db/schema.js';
+import { signFormToken } from '../src/widget/token.js';
+import {
+  api,
+  createLocation,
+  createMember,
+  createTenant,
+  describeDb,
+  login,
+  useTestContext,
+} from './helpers.js';
+
+const SITE = 'https://www.kuechenstudio-weber.example';
+const KEY = 'test-form-weber';
+
+describeDb('widget and lead intake', () => {
+  const ctx = useTestContext();
+
+  async function setup(formOverrides: Partial<typeof forms.$inferInsert> = {}) {
+    const weber = await createTenant(ctx, 'Küchenstudio Weber', 'weber');
+    const hamburg = await createLocation(ctx, weber.tenant.id, 'Hamburg');
+    const berlin = await createLocation(ctx, weber.tenant.id, 'Berlin');
+    const [form] = await ctx.owner.db
+      .insert(forms)
+      .values({
+        tenantId: weber.tenant.id,
+        publicKey: KEY,
+        name: 'Website',
+        allowedOrigins: [SITE],
+        privacyPolicyUrl: `${SITE}/datenschutz`,
+        fields: DEFAULT_FORM_FIELDS,
+        interestOptions: [...DEFAULT_INTEREST_OPTIONS],
+        ...formOverrides,
+      })
+      .returning();
+    const texts = await ctx.owner.db
+      .select()
+      .from(consentTexts)
+      .where(eq(consentTexts.locale, 'de'))
+      .orderBy(asc(consentTexts.version));
+    const textIds = Object.fromEntries(texts.map((t) => [t.kind, t.id])) as Record<
+      ConsentKind,
+      string
+    >;
+    return { weber, hamburg, berlin, form: form!, textIds };
+  }
+
+  const token = (ageMs = 10_000) =>
+    signFormToken(ctx.env.FORM_TOKEN_SECRET, KEY, Date.now() - ageMs);
+
+  function lead(
+    s: Awaited<ReturnType<typeof setup>>,
+    overrides: Record<string, unknown> = {},
+  ): Record<string, unknown> {
+    return {
+      token: token(),
+      website: '',
+      parentOrigin: SITE,
+      locale: 'de',
+      locationId: s.hamburg.id,
+      preferredDate: null,
+      timeWindow: 'afternoon',
+      interest: 'Küche',
+      name: 'Anna Schmidt',
+      email: 'Anna.Schmidt@example.com',
+      phone: '+49 30 12345678',
+      consents: { privacy: true, marketing: true, sms: false },
+      consentTextIds: s.textIds,
+      attribution: {
+        gclid: 'abc123',
+        utmCampaign: 'herbst',
+        landingPage: `${SITE}/kuechen`,
+        referrer: 'https://www.google.de/',
+      },
+      ...overrides,
+    };
+  }
+
+  const submit = (body: Record<string, unknown>) =>
+    request(ctx.app).post(`/widget/f/${KEY}/leads`).send(body);
+
+  const storedLeads = () =>
+    ctx.owner.db.select().from(leads).orderBy(asc(leads.createdAt), asc(leads.id));
+
+  it('serves the form page only to the allowed websites', async () => {
+    await setup();
+    const res = await request(ctx.app).get(`/widget/f/${KEY}?lang=en`);
+    expect(res.status).toBe(200);
+    expect(res.headers['content-type']).toMatch(/text\/html/);
+    expect(res.headers['content-security-policy']).toContain(`frame-ancestors ${SITE}`);
+    expect(res.headers['x-frame-options']).toBeUndefined();
+    expect(res.text).toContain('<html lang="en">');
+    expect(res.text).toContain('src="../assets/frame.js"');
+
+    expect((await request(ctx.app).get('/widget/f/unknown')).status).toBe(404);
+  });
+
+  it('hides inactive forms', async () => {
+    await setup({ active: false });
+    expect((await request(ctx.app).get(`/widget/f/${KEY}`)).status).toBe(404);
+    expect((await request(ctx.app).get(`/widget/f/${KEY}/config?origin=${SITE}`)).status).toBe(404);
+  });
+
+  it('returns the config with locations and consent texts for an allowed origin', async () => {
+    const s = await setup();
+    const res = await request(ctx.app).get(
+      `/widget/f/${KEY}/config?origin=${encodeURIComponent(`${SITE}/`)}&lang=de`,
+    );
+    expect(res.status).toBe(200);
+    expect(res.body.company).toBe('Küchenstudio Weber');
+    expect(res.body.locations.map((l: { name: string }) => l.name)).toEqual(['Berlin', 'Hamburg']);
+    expect(res.body.consents.privacy.id).toBe(s.textIds.privacy);
+    expect(res.body.consents.privacy.text).toContain('Küchenstudio Weber');
+    expect(res.body.consents.privacy.text).not.toContain('{company}');
+    expect(res.body.token).toMatch(/^\d+\./);
+    expect(res.body.timeWindows).toEqual(['morning', 'midday', 'afternoon', 'evening']);
+
+    const other = await request(ctx.app).get(
+      `/widget/f/${KEY}/config?origin=${encodeURIComponent('https://evil.example')}`,
+    );
+    expect(other.status).toBe(403);
+    expect(other.body.error.code).toBe('origin_not_allowed');
+  });
+
+  it('stores a lead with consents, channel and first event', async () => {
+    const s = await setup();
+    const res = await submit(lead(s));
+    expect(res.status).toBe(201);
+    expect(res.body).toEqual({ status: 'received' });
+
+    const [stored] = await storedLeads();
+    expect(stored).toMatchObject({
+      tenantId: s.weber.tenant.id,
+      formId: s.form.id,
+      locationId: s.hamburg.id,
+      name: 'Anna Schmidt',
+      email: 'anna.schmidt@example.com',
+      phone: '+493012345678',
+      timeWindow: 'afternoon',
+      interest: 'Küche',
+      gclid: 'abc123',
+      utmCampaign: 'herbst',
+      channel: 'google',
+      channelType: 'paid',
+      status: 'new',
+      duplicateOfLeadId: null,
+    });
+
+    const consents = await ctx.owner.db
+      .select()
+      .from(leadConsents)
+      .where(eq(leadConsents.leadId, stored!.id))
+      .orderBy(asc(leadConsents.kind));
+    expect(consents.map((c) => [c.kind, c.granted])).toEqual([
+      ['marketing', true],
+      ['privacy', true],
+      ['sms', false],
+    ]);
+    const privacy = consents.find((c) => c.kind === 'privacy')!;
+    expect(privacy.consentTextId).toBe(s.textIds.privacy);
+    expect(privacy.text).toContain('Küchenstudio Weber');
+    expect(privacy.documentUrl).toBe(`${SITE}/datenschutz`);
+    expect(privacy.source).toBe('widget');
+    expect(privacy.ip).toMatch(/\.0$|::$/);
+
+    const events = await ctx.owner.db
+      .select()
+      .from(leadEvents)
+      .where(eq(leadEvents.leadId, stored!.id));
+    expect(events.map((e) => e.type)).toEqual(['created']);
+  });
+
+  it('links repeat requests to the first one by email or phone', async () => {
+    const s = await setup();
+    expect((await submit(lead(s))).status).toBe(201);
+    expect((await submit(lead(s, { locationId: s.berlin.id }))).status).toBe(201);
+    expect(
+      (await submit(lead(s, { email: 'anna.privat@example.com', phone: '030 12345678' }))).status,
+    ).toBe(201);
+    expect(
+      (await submit(lead(s, { email: 'tom@example.com', phone: '+49 40 7654321' }))).status,
+    ).toBe(201);
+
+    const [first, second, third, other] = await storedLeads();
+    expect(first!.duplicateOfLeadId).toBeNull();
+    expect(second!.duplicateOfLeadId).toBe(first!.id);
+    // Same phone, different email: still linked to the original request.
+    expect(third!.duplicateOfLeadId).toBe(first!.id);
+    expect(other!.duplicateOfLeadId).toBeNull();
+
+    const events = await ctx.owner.db
+      .select()
+      .from(leadEvents)
+      .where(eq(leadEvents.leadId, second!.id));
+    expect(events.map((e) => e.type).sort()).toEqual(['created', 'duplicate_detected']);
+  });
+
+  it('silently drops bot submissions', async () => {
+    const s = await setup();
+    const honeypot = await submit(lead(s, { website: 'https://spam.example' }));
+    expect(honeypot.status).toBe(201);
+    const tooFast = await submit(lead(s, { token: token(500) }));
+    expect(tooFast.status).toBe(201);
+    expect(await storedLeads()).toHaveLength(0);
+  });
+
+  it('rejects expired, invalid and foreign tokens', async () => {
+    const s = await setup();
+    const expired = await submit(lead(s, { token: token(25 * 3_600_000) }));
+    expect(expired.status).toBe(400);
+    expect(expired.body.error.code).toBe('form_expired');
+
+    const tampered = await submit(lead(s, { token: `${Date.now() - 60_000}.abc` }));
+    expect(tampered.body.error.code).toBe('invalid_token');
+
+    const otherForm = signFormToken(ctx.env.FORM_TOKEN_SECRET, 'other-form', Date.now() - 10_000);
+    expect((await submit(lead(s, { token: otherForm }))).body.error.code).toBe('invalid_token');
+    expect(await storedLeads()).toHaveLength(0);
+  });
+
+  it('only accepts requests from allowed websites', async () => {
+    const s = await setup();
+    const res = await submit(lead(s, { parentOrigin: 'https://evil.example' }));
+    expect(res.status).toBe(403);
+    expect(res.body.error.code).toBe('origin_not_allowed');
+  });
+
+  it('validates location, phone, consent texts and form field rules', async () => {
+    const s = await setup({
+      fields: {
+        preferredDate: { enabled: true, required: true },
+        interest: { enabled: true, required: false },
+      },
+    });
+    const other = await createTenant(ctx, 'Möbelhaus Brandt', 'brandt');
+    const bremen = await createLocation(ctx, other.tenant.id, 'Bremen');
+
+    const errorPath = async (overrides: Record<string, unknown>) => {
+      const res = await submit(lead(s, { preferredDate: '2099-01-01', ...overrides }));
+      expect(res.status).toBe(400);
+      return (res.body.error.details as Array<{ path: string }>)[0]!.path;
+    };
+
+    expect(await errorPath({ locationId: bremen.id })).toBe('locationId');
+    expect(await errorPath({ preferredDate: null })).toBe('preferredDate');
+    expect(await errorPath({ preferredDate: '2020-01-01' })).toBe('preferredDate');
+    expect(await errorPath({ preferredDate: '2027-02-30' })).toBe('preferredDate');
+    expect(await errorPath({ interest: 'Garage' })).toBe('interest');
+    expect(await errorPath({ phone: '123' })).toBe('phone');
+    expect(
+      await errorPath({ consentTextIds: { ...s.textIds, privacy: s.textIds.marketing } }),
+    ).toBe('consentTextIds.privacy');
+    expect(await errorPath({ consents: { privacy: false } })).toBe('consents.privacy');
+    expect(await storedLeads()).toHaveLength(0);
+  });
+
+  it('drops values of switched-off fields', async () => {
+    const s = await setup({
+      fields: {
+        preferredDate: { enabled: false, required: false },
+        interest: { enabled: false, required: false },
+      },
+    });
+    expect((await submit(lead(s))).status).toBe(201);
+    const [stored] = await storedLeads();
+    expect(stored).toMatchObject({ preferredDate: null, timeWindow: null, interest: null });
+  });
+
+  it('keeps leads of one tenant invisible to another', async () => {
+    const s = await setup();
+    await submit(lead(s));
+    const other = await createTenant(ctx, 'Möbelhaus Brandt', 'brandt');
+    const visible = (tenantId: string) =>
+      withContext(ctx.appDb.db, { tenantId }, async (tx) => ({
+        leads: await tx.select().from(leads),
+        consents: await tx.select().from(leadConsents),
+        events: await tx.select().from(leadEvents),
+        forms: await tx.select().from(forms),
+      }));
+
+    const own = await visible(s.weber.tenant.id);
+    expect(own.leads).toHaveLength(1);
+    expect(own.consents).toHaveLength(3);
+    const foreign = await visible(other.tenant.id);
+    expect(foreign).toEqual({ leads: [], consents: [], events: [], forms: [] });
+  });
+
+  it('rate limits submissions per IP', async () => {
+    const s = await setup();
+    const statuses: number[] = [];
+    for (let i = 0; i < ctx.env.INTAKE_RATE_LIMIT_PER_IP + 1; i++) {
+      // Honeypot submissions are cheap and still count.
+      statuses.push((await submit(lead(s, { website: 'x' }))).status);
+    }
+    expect(statuses.at(-1)).toBe(429);
+    expect(statuses.slice(0, -1).every((status) => status === 201)).toBe(true);
+  });
+});
+
+describeDb('forms API', () => {
+  const ctx = useTestContext();
+
+  it('lets form editors manage forms and logs changes', async () => {
+    const weber = await createTenant(ctx, 'Küchenstudio Weber', 'weber');
+    await createMember(ctx, weber, 'tobias@weber.example', 'marketing');
+    const hamburg = await createLocation(ctx, weber.tenant.id, 'Hamburg');
+    await createMember(ctx, weber, 'lars@weber.example', 'store_lead', [hamburg.id]);
+    const marketing = await login(ctx, 'tobias@weber.example');
+    const storeLead = await login(ctx, 'lars@weber.example');
+
+    const created = await api(ctx, marketing)
+      .post('/forms')
+      .send({
+        name: 'Website',
+        allowedOrigins: ['www.kuechenstudio-weber.example/kontakt'],
+        privacyPolicyUrl: `${SITE}/datenschutz`,
+      });
+    expect(created.status).toBe(201);
+    expect(created.body.form.allowedOrigins).toEqual([SITE]);
+    expect(created.body.form.publicKey).toMatch(/^[A-Za-z0-9_-]{16}$/);
+    expect(created.body.embed.scriptUrl).toBe(`${ctx.env.PUBLIC_API_URL}/widget.js`);
+
+    const duplicate = await api(ctx, marketing)
+      .post('/forms')
+      .send({ name: 'Website', privacyPolicyUrl: `${SITE}/datenschutz` });
+    expect(duplicate.status).toBe(409);
+
+    const updated = await api(ctx, marketing)
+      .patch(`/forms/${created.body.form.id}`)
+      .send({ active: false });
+    expect(updated.status).toBe(200);
+    expect(updated.body.form.active).toBe(false);
+
+    expect((await api(ctx, marketing).get('/forms')).body.forms).toHaveLength(1);
+    expect((await api(ctx, storeLead).get('/forms')).status).toBe(403);
+    expect(
+      (await api(ctx, storeLead).post('/forms').send({ name: 'X', privacyPolicyUrl: SITE })).status,
+    ).toBe(403);
+
+    const actions = await ctx.owner.db
+      .select({ action: auditLogs.action })
+      .from(auditLogs)
+      .where(eq(auditLogs.entityType, 'form'))
+      .orderBy(asc(auditLogs.id));
+    expect(actions.map((a) => a.action)).toEqual(['form.created', 'form.updated']);
+  });
+});

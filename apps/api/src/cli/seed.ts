@@ -4,11 +4,16 @@
  * Every seeded user gets the password from SEED_USER_PASSWORD.
  * Tenants that already exist (by slug) are skipped.
  */
-import { PASSWORD_MIN_LENGTH, type SystemRoleKey } from '@showflow/shared';
+import {
+  DEFAULT_FORM_FIELDS,
+  DEFAULT_INTEREST_OPTIONS,
+  PASSWORD_MIN_LENGTH,
+  type SystemRoleKey,
+} from '@showflow/shared';
 import { eq } from 'drizzle-orm';
 
 import type { Transaction } from '../db/client.js';
-import { locations, memberships, tenants, userLocationScopes, users } from '../db/schema.js';
+import { forms, locations, memberships, tenants, userLocationScopes, users } from '../db/schema.js';
 import { requireVar } from '../env.js';
 import { hashPassword } from '../lib/password.js';
 import { provisionTenant } from '../tenants/provision.js';
@@ -30,7 +35,12 @@ interface SeedTenant {
   /** Location name -> lead contact email; the manager is the backup contact. */
   leadContacts: Record<string, string>;
   backupContact: string;
+  /** Widget form with a fixed key, embedded by the local demo page (apps/widget/demo). */
+  form: { publicKey: string; privacyPolicyUrl: string };
 }
+
+/** Origin of the widget demo page (pnpm --filter @showflow/widget demo). */
+export const DEMO_SITE_ORIGIN = 'http://localhost:5174';
 
 const WEBER = 'kuechenstudio-weber.example';
 const BRANDT = 'moebelhaus-brandt.example';
@@ -81,6 +91,10 @@ export const SEED_TENANTS: SeedTenant[] = [
       Köln: `aylin.demir@${WEBER}`,
     },
     backupContact: `miriam.schulz@${WEBER}`,
+    form: {
+      publicKey: 'demo-kuechenstudio-weber',
+      privacyPolicyUrl: `https://www.${WEBER}/datenschutz`,
+    },
   },
   {
     name: 'Möbelhaus Brandt',
@@ -100,6 +114,10 @@ export const SEED_TENANTS: SeedTenant[] = [
     ],
     leadContacts: { Bremen: `henrik.vogel@${BRANDT}` },
     backupContact: `katrin.brandt@${BRANDT}`,
+    form: {
+      publicKey: 'demo-moebelhaus-brandt',
+      privacyPolicyUrl: `https://www.${BRANDT}/datenschutz`,
+    },
   },
 ];
 
@@ -153,6 +171,15 @@ async function seedTenant(tx: Transaction, data: SeedTenant, passwordHash: strin
       })
       .where(eq(locations.id, location.id));
   }
+  await tx.insert(forms).values({
+    tenantId: tenant.id,
+    name: 'Website',
+    publicKey: data.form.publicKey,
+    allowedOrigins: [DEMO_SITE_ORIGIN],
+    privacyPolicyUrl: data.form.privacyPolicyUrl,
+    fields: DEFAULT_FORM_FIELDS,
+    interestOptions: [...DEFAULT_INTEREST_OPTIONS],
+  });
   return tenant;
 }
 

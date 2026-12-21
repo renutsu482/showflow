@@ -294,13 +294,55 @@
       "member.updated": "Mitglied geändert",
       "role.created": "Rolle angelegt",
       "role.deleted": "Rolle gelöscht",
-      "role.updated": "Rolle geändert"
+      "role.updated": "Rolle geändert",
+      "form.created": "Formular angelegt",
+      "form.updated": "Formular geändert"
     },
     "entities": {
       "invitation": "Einladung",
       "location": "Standort",
       "membership": "Mitglied",
-      "role": "Rolle"
+      "role": "Rolle",
+      "form": "Formular"
     }
+  },
+  "forms": {
+    "title": "Formulare",
+    "create": "Formular anlegen",
+    "createTitle": "Neues Formular",
+    "table": "Formulare",
+    "name": "Name",
+    "nameHint": "Nur intern sichtbar, z. B. „Website“ oder „Landingpage Herbst“.",
+    "nameTaken": "Ein Formular mit diesem Namen existiert bereits.",
+    "domains": "Erlaubte Domains",
+    "noDomains": "Keine – Formular wird nirgends angezeigt",
+    "domainsHint": "Eine Domain pro Zeile, z. B. www.ihre-website.de. Nur auf diesen Websites lässt sich das Formular einbinden.",
+    "invalidDomain": "„{{value}}“ ist keine gültige Domain.",
+    "status": "Status",
+    "active": "Aktiv",
+    "inactive": "Inaktiv",
+    "createdAt": "Angelegt",
+    "activeLabel": "Formular ist aktiv",
+    "activeHint": "Inaktive Formulare nehmen keine Anfragen an.",
+    "privacyUrl": "Datenschutzerklärung (URL)",
+    "privacyUrlHint": "Wird neben der Einwilligung verlinkt.",
+    "invalidUrl": "Bitte eine vollständige Adresse mit https:// eingeben.",
+    "fieldsTitle": "Felder",
+    "fieldsHint": "Name, E-Mail, Telefon, Filiale und die Datenschutz-Einwilligung sind immer Pflichtfelder.",
+    "fields": {
+      "preferredDate": "Wunschtermin mit Tageszeit",
+      "interest": "Interesse"
+    },
+    "requiredLabel": "Pflichtfeld",
+    "interestOptions": "Auswahl für „Interesse“",
+    "interestOptionsHint": "Eine Option pro Zeile, höchstens 20.",
+    "emptyTitle": "Noch keine Formulare",
+    "emptyDescription": "Legen Sie ein Formular an und binden Sie es mit einer Zeile Code auf Ihrer Website ein.",
+    "embedTitle": "Einbindung",
+    "embedHint": "Fügen Sie diese Zeile an der Stelle Ihrer Website ein, an der das Formular erscheinen soll.",
+    "copy": "Code kopieren",
+    "copied": "Kopiert.",
+    "storageTitle": "Datenspeicherung im Browser",
+    "storageText": "Das Widget speichert standardmäßig nichts im Browser Ihrer Besucher und nutzt nur die Herkunft des aktuellen Seitenaufrufs. Erteilt ein Besucher in Ihrem Cookie-Banner seine Einwilligung, rufen Sie grantConsent() auf: Dann merkt sich das Widget die Herkunft des ersten Besuchs 30 Tage lang im localStorage. Bei Widerruf rufen Sie revokeConsent() auf; der Eintrag wird gelöscht."
   }
 }
