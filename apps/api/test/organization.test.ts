@@ -198,6 +198,30 @@ describeDb('members, roles, locations and audit log', () => {
       expect((await api(ctx, anna).delete(`/members/${owner.membership.id}`)).status).toBe(204);
     });
 
+    it('lists member names for contact pickers to settings managers only', async () => {
+      const { weber } = await weberSetup();
+      const jonas = await login(ctx, 'jonas@weber.example');
+      const setupRole = await api(ctx, jonas)
+        .post('/roles')
+        .send({
+          name: 'Einrichtung',
+          permissions: permissionsWith('none', { settings: 'edit' }),
+          piiAccess: false,
+          locationScoped: false,
+        });
+      await createMember(ctx, weber, 'setup@weber.example', setupRole.body.role.id);
+      const setup = await login(ctx, 'setup@weber.example');
+
+      expect((await api(ctx, setup).get('/members')).status).toBe(403);
+      const options = await api(ctx, setup).get('/members/options');
+      expect(options.status).toBe(200);
+      expect(options.body.members).toHaveLength(5);
+      expect(Object.keys(options.body.members[0]).sort()).toEqual(['id', 'name']);
+
+      const marketing = await login(ctx, 'tobias@weber.example');
+      expect((await api(ctx, marketing).get('/members/options')).status).toBe(403);
+    });
+
     it('does not let non-owners with user management touch owners', async () => {
       const { weber, owner, manager } = await weberSetup();
       const jonas = await login(ctx, 'jonas@weber.example');

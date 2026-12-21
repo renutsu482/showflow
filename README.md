@@ -110,6 +110,7 @@ invitation link. Everyone else joins through invitations sent from within the te
 | `GET /invitations/token/:token`, `…/accept`  | public (token)          |
 | `GET, POST /invitations`, `DELETE /:id`      | users: view / edit      |
 | `GET /members`, `PATCH, DELETE /members/:id` | users: view / edit      |
+| `GET /members/options` (id and name only)    | users or settings: view |
 | `GET /roles`                                 | settings or users: view |
 | `POST /roles`, `PATCH, DELETE /roles/:id`    | settings: edit          |
 | `GET /locations`, `GET /locations/:id`       | signed in (own scope)   |
@@ -117,6 +118,31 @@ invitation link. Everyone else joins through invitations sent from within the te
 | `GET /audit-log`                             | settings: view          |
 
 Errors have the shape `{ "error": { "code", "message", "details"? } }`.
+
+## Web app
+
+Routes: `/login`, `/forgot-password`, `/reset-password?token=`, `/invite?token=` (public) and,
+behind sign-in, the workspace modules (`/overview`, `/leads`, `/appointments`, `/followups`,
+`/reports`, empty states for now) and setup pages under `/settings`: locations, users and
+invitations, roles (read-only permission matrix), forms and ad accounts (empty states) and the
+audit log. Navigation and routes are filtered by the role's permissions; the API enforces the same
+rules on every request.
+
+- **Design system.** `packages/ui` holds the tokens (`src/styles/tokens.css`) and the base
+  components. It ships TypeScript and CSS Modules sources; the web app compiles them.
+- **Component gallery.** <http://localhost:5173/dev/ui> in development only; production builds
+  leave it out.
+- **Responsive.** Full sidebar from 1024px, icon sidebar from 768px, and below that a menu button
+  opens the navigation as a drawer. Tables scroll horizontally, forms use one column, and record
+  drawers fill the screen on phones.
+- **Languages.** German (default) and English with i18next, in `apps/web/src/i18n`. A language
+  picked in the user menu is kept in the browser; otherwise the user's locale applies. Dates,
+  numbers and currency always use German formats in Europe/Berlin time.
+- **Product name.** Set once in `apps/web/src/config/product.ts` (`PRODUCT_NAME`); the page title
+  and all copy read it from there.
+- **API access.** The app calls `/api/*` on its own origin with the session cookie. Vite proxies
+  these calls to the API in development; production needs the same reverse proxy, so the API's
+  origin check (`ALLOWED_ORIGINS`) sees the app's origin.
 
 ## Scripts (root)
 

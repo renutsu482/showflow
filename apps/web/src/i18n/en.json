@@ -1,0 +1,306 @@
+{
+  "common": {
+    "save": "Save",
+    "cancel": "Cancel",
+    "delete": "Delete",
+    "close": "Close",
+    "loading": "Loading …",
+    "retry": "Try again",
+    "notSet": "—",
+    "optional": "optional",
+    "saved": "Changes saved.",
+    "loadMore": "Load more",
+    "readOnly": "You have read-only access here."
+  },
+  "errors": {
+    "generic": "Something went wrong. Please try again.",
+    "network": "Cannot reach the server. Please check your internet connection.",
+    "rateLimited": "Too many attempts. Please wait a few minutes.",
+    "forbidden": "You do not have permission to do this.",
+    "notFound": "The record was not found.",
+    "loadFailed": "The data could not be loaded."
+  },
+  "validation": {
+    "required": "Required.",
+    "email": "Please enter a valid email address.",
+    "passwordLength": "At least {{min}} characters.",
+    "passwordMismatch": "The passwords do not match.",
+    "range": "Please enter a value between {{min}} and {{max}}."
+  },
+  "app": {
+    "openNavigation": "Open navigation",
+    "closeNavigation": "Close navigation",
+    "navigation": "Main navigation",
+    "sections": {
+      "workspace": "Workspace",
+      "setup": "Setup"
+    },
+    "loadingSession": "Loading {{product}} …"
+  },
+  "nav": {
+    "overview": "Overview",
+    "leads": "Requests",
+    "appointments": "Appointments",
+    "followups": "Follow-ups",
+    "reports": "Reports",
+    "locations": "Locations",
+    "users": "Users",
+    "roles": "Roles",
+    "forms": "Forms",
+    "adAccounts": "Ad accounts",
+    "auditLog": "Audit log"
+  },
+  "search": {
+    "button": "Search",
+    "title": "Search and jump",
+    "placeholder": "Search pages …",
+    "empty": "No results.",
+    "results": "Results"
+  },
+  "workspace": {
+    "switch": "Switch workspace",
+    "list": "Workspaces"
+  },
+  "user": {
+    "menu": "User menu",
+    "language": "Language",
+    "logout": "Sign out"
+  },
+  "languages": {
+    "de": "Deutsch",
+    "en": "English"
+  },
+  "roles": {
+    "keys": {
+      "owner": "Owner",
+      "manager": "Manager",
+      "store_lead": "Store lead",
+      "marketing": "Marketing"
+    },
+    "title": "Roles",
+    "matrix": "Permissions by role",
+    "module": "Module",
+    "piiAccess": "Personal data",
+    "piiVisible": "Visible",
+    "piiMasked": "Masked",
+    "locationScope": "Locations",
+    "scopeAssigned": "Assigned only",
+    "scopeAll": "All",
+    "readOnlyNotice": "Editing roles and creating new ones will come in a later version.",
+    "custom": "Custom role"
+  },
+  "modules": {
+    "overview": "Overview",
+    "leads": "Requests",
+    "appointments": "Appointments",
+    "followups": "Follow-ups",
+    "reports": "Reports",
+    "forms": "Forms",
+    "ad_accounts": "Ad accounts",
+    "settings": "Settings",
+    "users": "Users"
+  },
+  "access": {
+    "none": "No access",
+    "view": "View",
+    "edit": "Edit"
+  },
+  "auth": {
+    "email": "Email",
+    "password": "Password",
+    "backToLogin": "Back to sign in",
+    "login": {
+      "title": "Sign in",
+      "subtitle": "Sign in to {{product}}.",
+      "submit": "Sign in",
+      "forgot": "Forgot password?",
+      "invalid": "Email address or password is incorrect.",
+      "noMembership": "Your account does not belong to any workspace."
+    },
+    "forgot": {
+      "title": "Reset password",
+      "subtitle": "We will send you a link to set a new password.",
+      "submit": "Send link",
+      "sent": "If an account exists for this email address, a link is on its way. It is valid for one hour."
+    },
+    "reset": {
+      "title": "Set a new password",
+      "password": "New password",
+      "confirm": "Repeat password",
+      "submit": "Save password",
+      "done": "Your password has been changed. For your security you have been signed out on all devices.",
+      "invalid": "The link is invalid or has expired.",
+      "requestNew": "Request a new link"
+    },
+    "invite": {
+      "title": "Accept invitation",
+      "intro": "You have been invited to join {{tenant}} as {{role}}.",
+      "validUntil": "Valid until {{date}}.",
+      "name": "Your name",
+      "newPassword": "Choose a password",
+      "confirm": "Repeat password",
+      "currentPassword": "Your current password",
+      "existingAccount": "An account already exists for {{email}}. Confirm with your password.",
+      "submit": "Accept invitation",
+      "invalid": "This invitation is invalid, has expired or has already been accepted.",
+      "wrongPassword": "The password is incorrect.",
+      "alreadyMember": "You are already a member of this workspace."
+    }
+  },
+  "empty": {
+    "overview": {
+      "title": "No figures yet",
+      "description": "Requests, appointments and sales by channel and location will appear here."
+    },
+    "leads": {
+      "title": "No requests yet",
+      "description": "Appointment requests from the website widget appear here once it is embedded."
+    },
+    "appointments": {
+      "title": "No appointments yet",
+      "description": "Booked consultations appear here in a calendar per location."
+    },
+    "followups": {
+      "title": "No follow-ups",
+      "description": "Requests that need a follow-up appear here."
+    },
+    "reports": {
+      "title": "No reports yet",
+      "description": "Reports by channel, campaign and location will follow in a later version."
+    },
+    "forms": {
+      "title": "No forms yet",
+      "description": "Set up the website widget here: fields, texts and allowed domains."
+    },
+    "adAccounts": {
+      "title": "No ad accounts connected",
+      "description": "Later you can connect Google Ads and Meta to report sales back to your campaigns."
+    }
+  },
+  "status": {
+    "forbidden": {
+      "title": "No access",
+      "description": "Your role does not allow this page. Please contact the owner of your workspace."
+    },
+    "notFound": {
+      "title": "Page not found",
+      "description": "The address is wrong or the page has moved."
+    },
+    "noAccess": {
+      "title": "Nothing shared with you yet",
+      "description": "Your role has no areas enabled yet."
+    },
+    "home": "Go to start page"
+  },
+  "locations": {
+    "title": "Locations",
+    "create": "Add location",
+    "createTitle": "New location",
+    "table": "Locations",
+    "name": "Name",
+    "address": "Address",
+    "street": "Street and number",
+    "postalCode": "Postal code",
+    "city": "City",
+    "country": "Country",
+    "timezone": "Time zone",
+    "leadContact": "Store lead",
+    "backupContact": "Backup contact",
+    "contactHint": "Gets new requests instantly by email and SMS.",
+    "backupHint": "Is notified when the store lead does not acknowledge in time.",
+    "noContact": "Not set",
+    "escalation": "Escalation",
+    "escalationMinutes": "Escalate after (minutes)",
+    "escalationValue": "{{count}} min",
+    "countries": {
+      "DE": "Germany",
+      "AT": "Austria",
+      "CH": "Switzerland"
+    },
+    "emptyTitle": "No locations yet",
+    "emptyDescription": "Add your stores. Every request is assigned to the location the customer chose.",
+    "deleteTitle": "Delete location?",
+    "deleteDescription": "“{{name}}” will be deleted permanently. Assigned users lose access to it.",
+    "nameTaken": "A location with this name already exists.",
+    "invalidContact": "The selected person is not a member of this workspace."
+  },
+  "users": {
+    "title": "Users",
+    "invite": "Invite",
+    "views": "View",
+    "members": "Members",
+    "invitations": "Open invitations",
+    "membersTable": "Members",
+    "invitationsTable": "Open invitations",
+    "name": "Name",
+    "email": "Email",
+    "role": "Role",
+    "locations": "Locations",
+    "memberSince": "Member since",
+    "expires": "Valid until",
+    "allLocations": "All locations",
+    "noLocations": "No locations",
+    "you": "You",
+    "inviteTitle": "Invite user",
+    "inviteLanguage": "Invitation language",
+    "locationsHint": "This role only sees requests of the selected locations.",
+    "send": "Send invitation",
+    "sent": "The invitation to {{email}} has been sent.",
+    "selfHint": "You cannot change your own role or membership.",
+    "ownerHint": "Only owners can grant or remove the owner role.",
+    "remove": "Remove",
+    "removeTitle": "Remove {{name}}?",
+    "removeDescription": "{{name}} loses access to this workspace immediately.",
+    "revoke": "Revoke",
+    "revokeLabel": "Revoke invitation to {{email}}",
+    "revokeTitle": "Revoke invitation?",
+    "revokeDescription": "The invitation link sent to {{email}} stops working.",
+    "alreadyMember": "This person is already a member.",
+    "locationsRequired": "Select at least one location.",
+    "lastOwner": "A workspace needs at least one owner.",
+    "noInvitations": "No open invitations",
+    "noInvitationsDescription": "New invitations are valid for seven days."
+  },
+  "audit": {
+    "title": "Audit log",
+    "table": "Audit log",
+    "time": "Time",
+    "actor": "User",
+    "action": "Action",
+    "entity": "Object",
+    "ip": "IP address",
+    "system": "System",
+    "details": "Entry",
+    "requestId": "Request ID",
+    "userAgent": "Browser",
+    "metadata": "Details",
+    "retention": "Entries are deleted automatically after the retention period. IP addresses are stored truncated.",
+    "emptyTitle": "No entries yet",
+    "emptyDescription": "Changes and sign-ins are recorded here.",
+    "actions": {
+      "auth.login": "Sign-in",
+      "auth.login_failed": "Failed sign-in",
+      "auth.logout": "Sign-out",
+      "auth.password_reset": "Password reset",
+      "auth.password_reset_requested": "Password reset requested",
+      "auth.switch_tenant": "Switched workspace",
+      "invitation.accepted": "Invitation accepted",
+      "invitation.created": "Invitation sent",
+      "invitation.revoked": "Invitation revoked",
+      "location.created": "Location added",
+      "location.deleted": "Location deleted",
+      "location.updated": "Location changed",
+      "member.removed": "Member removed",
+      "member.updated": "Member changed",
+      "role.created": "Role created",
+      "role.deleted": "Role deleted",
+      "role.updated": "Role changed"
+    },
+    "entities": {
+      "invitation": "Invitation",
+      "location": "Location",
+      "membership": "Member",
+      "role": "Role"
+    }
+  }
+}

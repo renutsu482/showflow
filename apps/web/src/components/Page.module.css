@@ -1,0 +1,29 @@
+.panel {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+
+.menuButton {
+  display: none;
+}
+
+@media (max-width: 767px) {
+  .panel {
+    border: 0;
+    border-radius: 0;
+  }
+
+  .menuButton {
+    display: inline-flex;
+    margin-left: calc(-1 * var(--space-2));
+  }
+}

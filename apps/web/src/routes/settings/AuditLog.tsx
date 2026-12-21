@@ -1,0 +1,149 @@
+import { useMemo, useState } from 'react';
+import type { TFunction } from 'i18next';
+import { useTranslation } from 'react-i18next';
+import {
+  IconActivity,
+  IconBox,
+  IconClock,
+  IconHistory,
+  IconNetwork,
+  IconUser,
+} from '@tabler/icons-react';
+import { Alert, Button, Drawer, EmptyState } from '@showflow/ui';
+
+import { useAuditLog } from '../../api/hooks';
+import type { AuditEntry } from '../../api/types';
+import { DataTable, type Column } from '../../components/DataTable';
+import { Page } from '../../components/Page';
+import { QueryState } from '../../components/QueryState';
+import { formatDateTime } from '../../i18n/format';
+import styles from './settings.module.css';
+
+const actionLabel = (t: TFunction, action: string) =>
+  t(`audit.actions.${action}`, { defaultValue: action });
+
+const entityLabel = (t: TFunction, entry: AuditEntry) =>
+  entry.entityType
+    ? `${t(`audit.entities.${entry.entityType}`, { defaultValue: entry.entityType })}${
+        entry.entityId ? ` · ${entry.entityId.slice(0, 8)}` : ''
+      }`
+    : t('common.notSet');
+
+export function AuditLog() {
+  const { t } = useTranslation();
+  const log = useAuditLog();
+  const [selected, setSelected] = useState<AuditEntry | null>(null);
+  const entries = useMemo(() => log.data?.pages.flatMap((p) => p.entries) ?? [], [log.data]);
+
+  const columns = useMemo<Column<AuditEntry>[]>(
+    () => [
+      {
+        id: 'time',
+        header: t('audit.time'),
+        icon: <IconClock size={14} />,
+        cell: (e) => formatDateTime(e.createdAt),
+      },
+      {
+        id: 'actor',
+        header: t('audit.actor'),
+        icon: <IconUser size={14} />,
+        cell: (e) => e.actor?.name ?? t('audit.system'),
+      },
+      {
+        id: 'action',
+        header: t('audit.action'),
+        icon: <IconActivity size={14} />,
+        cell: (e) => actionLabel(t, e.action),
+      },
+      {
+        id: 'entity',
+        header: t('audit.entity'),
+        icon: <IconBox size={14} />,
+        muted: true,
+        cell: (e) => entityLabel(t, e),
+      },
+      {
+        id: 'ip',
+        header: t('audit.ip'),
+        icon: <IconNetwork size={14} />,
+        muted: true,
+        cell: (e) => e.ip ?? t('common.notSet'),
+      },
+    ],
+    [t],
+  );
+
+  return (
+    <Page title={t('audit.title')} icon={<IconHistory size={16} stroke={1.75} />}>
+      <div className={styles.notice}>
+        <Alert tone="info">{t('audit.retention')}</Alert>
+      </div>
+      <QueryState query={log}>
+        {() =>
+          entries.length === 0 ? (
+            <EmptyState
+              icon={<IconHistory size={18} />}
+              title={t('audit.emptyTitle')}
+              description={t('audit.emptyDescription')}
+            />
+          ) : (
+            <>
+              <DataTable
+                label={t('audit.table')}
+                data={entries}
+                columns={columns}
+                getRowId={(e) => String(e.id)}
+                selectedId={selected ? String(selected.id) : null}
+                onRowActivate={setSelected}
+              />
+              {log.hasNextPage && (
+                <div className={styles.loadMore}>
+                  <Button loading={log.isFetchingNextPage} onClick={() => void log.fetchNextPage()}>
+                    {t('common.loadMore')}
+                  </Button>
+                </div>
+              )}
+            </>
+          )
+        }
+      </QueryState>
+
+      {selected && (
+        <Drawer
+          open
+          onClose={() => setSelected(null)}
+          title={actionLabel(t, selected.action)}
+          closeLabel={t('common.close')}
+        >
+          <dl className={styles.details}>
+            <dt>{t('audit.time')}</dt>
+            <dd>{formatDateTime(selected.createdAt)}</dd>
+            <dt>{t('audit.actor')}</dt>
+            <dd>{selected.actor?.name ?? t('audit.system')}</dd>
+            <dt>{t('audit.entity')}</dt>
+            <dd>
+              {selected.entityType
+                ? t(`audit.entities.${selected.entityType}`, { defaultValue: selected.entityType })
+                : t('common.notSet')}
+              {selected.entityId && <div className={styles.code}>{selected.entityId}</div>}
+            </dd>
+            <dt>{t('audit.ip')}</dt>
+            <dd>{selected.ip ?? t('common.notSet')}</dd>
+            <dt>{t('audit.userAgent')}</dt>
+            <dd>{selected.userAgent ?? t('common.notSet')}</dd>
+            <dt>{t('audit.requestId')}</dt>
+            <dd>{selected.requestId ?? t('common.notSet')}</dd>
+            {selected.metadata && Object.keys(selected.metadata).length > 0 && (
+              <>
+                <dt>{t('audit.metadata')}</dt>
+                <dd>
+                  <pre className={styles.code}>{JSON.stringify(selected.metadata, null, 2)}</pre>
+                </dd>
+              </>
+            )}
+          </dl>
+        </Drawer>
+      )}
+    </Page>
+  );
+}

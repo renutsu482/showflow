@@ -1,0 +1,57 @@
+.shell {
+  display: flex;
+  height: 100dvh;
+  overflow: hidden;
+}
+
+.sidebar {
+  flex: none;
+  height: 100%;
+}
+
+.main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  padding: var(--space-2) var(--space-2) var(--space-2) 0;
+}
+
+.mobileNav {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-nav);
+}
+
+.overlay {
+  position: absolute;
+  inset: 0;
+  background: var(--color-bg-overlay);
+}
+
+.mobilePanel {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  max-width: calc(100vw - 48px);
+  border-right: var(--border-width) solid var(--color-border);
+  background: var(--color-bg-app);
+}
+
+.mobileClose {
+  position: absolute;
+  top: var(--space-2);
+  right: calc(-1 * (var(--size-control-sm) + var(--space-3)));
+  background: var(--color-bg-surface);
+}
+
+@media (max-width: 767px) {
+  .sidebar {
+    display: none;
+  }
+
+  .main {
+    padding: 0;
+  }
+}

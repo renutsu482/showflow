@@ -1,0 +1,107 @@
+.wrapper {
+  position: relative;
+  display: block;
+  width: 100%;
+}
+
+.control {
+  display: block;
+  width: 100%;
+  height: var(--size-control);
+  padding: 0 var(--space-2);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-control);
+  background: var(--color-bg-surface);
+  color: var(--color-text);
+  font-size: var(--font-size-base);
+  transition: border-color var(--duration-fast) var(--easing);
+}
+
+.control::placeholder {
+  color: var(--color-text-tertiary);
+}
+
+.control:hover:not(:disabled) {
+  border-color: var(--palette-gray-300);
+}
+
+.control:focus-visible {
+  outline: none;
+  border-color: var(--color-accent);
+}
+
+.control:disabled {
+  background: var(--color-bg-app);
+  color: var(--color-text-secondary);
+  cursor: not-allowed;
+}
+
+.control[aria-invalid='true'] {
+  border-color: var(--color-danger);
+}
+
+.withIcon {
+  padding-left: 28px;
+}
+
+.icon {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: var(--space-2);
+  display: flex;
+  align-items: center;
+  color: var(--color-text-tertiary);
+  pointer-events: none;
+}
+
+.select {
+  appearance: none;
+  padding-right: 28px;
+  cursor: pointer;
+}
+
+.chevron {
+  position: absolute;
+  top: 50%;
+  right: var(--space-2);
+  transform: translateY(-50%);
+  color: var(--color-text-secondary);
+  pointer-events: none;
+}
+
+.checkbox {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  min-height: var(--size-control-sm);
+  cursor: pointer;
+}
+
+.checkboxInput {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  margin: 2px 0 0;
+  accent-color: var(--color-accent);
+  cursor: pointer;
+}
+
+.checkboxLabel {
+  display: block;
+}
+
+.checkboxDescription {
+  display: block;
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-sm);
+}
+
+/* Phones: 16px text stops iOS from zooming into focused fields, and 40px is a
+   comfortable touch target. */
+@media (max-width: 767px) {
+  .control {
+    height: var(--size-control-touch);
+    font-size: var(--font-size-input-touch);
+  }
+}

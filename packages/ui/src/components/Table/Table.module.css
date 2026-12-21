@@ -1,0 +1,87 @@
+.scroll {
+  width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: auto;
+}
+
+.head {
+  position: sticky;
+  top: 0;
+  z-index: var(--z-sticky);
+  background: var(--color-bg-surface);
+}
+
+.th,
+.td {
+  height: var(--size-row);
+  padding: 0 var(--space-2);
+  border-right: var(--border-width) solid var(--color-border-light);
+  border-bottom: var(--border-width) solid var(--color-border-light);
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 320px;
+}
+
+.th:last-child,
+.td:last-child {
+  border-right: 0;
+}
+
+.th {
+  border-bottom-color: var(--color-border);
+  color: var(--color-text-secondary);
+  font-weight: var(--font-weight-regular);
+}
+
+.thInner {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.thIcon {
+  display: flex;
+  color: var(--color-text-tertiary);
+}
+
+.end {
+  text-align: right;
+}
+
+.end .thInner {
+  justify-content: flex-end;
+}
+
+.muted {
+  color: var(--color-text-secondary);
+}
+
+.row {
+  background: var(--color-bg-surface);
+}
+
+.clickable {
+  cursor: pointer;
+}
+
+.clickable:hover {
+  background: var(--color-bg-hover);
+}
+
+.clickable:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: -2px;
+}
+
+.selected,
+.selected:hover {
+  background: var(--color-accent-tint);
+}
