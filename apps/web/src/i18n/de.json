@@ -224,7 +224,8 @@
     "deleteDescription": "„{{name}}“ wird dauerhaft gelöscht. Zugewiesene Benutzer verlieren den Zugriff darauf.",
     "nameTaken": "Ein Standort mit diesem Namen existiert bereits.",
     "invalidContact": "Die gewählte Person gehört nicht zu diesem Arbeitsbereich.",
-    "noPhone": "Für diese Person ist keine Mobilnummer hinterlegt. Sie erhält nur E-Mails."
+    "noPhone": "Für diese Person ist keine Mobilnummer hinterlegt. Sie erhält nur E-Mails.",
+    "inUse": "Die Filiale hat noch Termine und kann nicht gelöscht werden."
   },
   "users": {
     "title": "Benutzer",
@@ -299,14 +300,21 @@
       "role.updated": "Rolle geändert",
       "form.created": "Formular angelegt",
       "form.updated": "Formular geändert",
-      "user.profile_updated": "Profil geändert"
+      "user.profile_updated": "Profil geändert",
+      "lead.updated": "Anfrage geändert",
+      "lead.exported": "Anfrage exportiert",
+      "lead.anonymized": "Personendaten gelöscht",
+      "appointment.created": "Termin geplant",
+      "appointment.updated": "Termin geändert"
     },
     "entities": {
       "invitation": "Einladung",
       "location": "Standort",
       "membership": "Mitglied",
       "role": "Rolle",
-      "form": "Formular"
+      "form": "Formular",
+      "lead": "Anfrage",
+      "appointment": "Termin"
     }
   },
   "forms": {
@@ -368,5 +376,197 @@
     "details": "Die Kontaktdaten der Kundin oder des Kunden stehen in der E-Mail zur Anfrage.",
     "invalid": "Dieser Link ist ungültig. Nutzen Sie den Link aus der neuesten Benachrichtigung.",
     "expired": "Dieser Link ist abgelaufen."
+  },
+  "leadStatus": {
+    "new": "Neu",
+    "contacted": "Kontaktiert",
+    "appointment": "Termin",
+    "visited": "Besucht",
+    "sale": "Verkauf",
+    "cancelled": "Abgesagt"
+  },
+  "channelType": {
+    "paid": "Bezahlt",
+    "organic": "Organisch",
+    "direct": "Direkt"
+  },
+  "timeWindow": {
+    "morning": "Vormittag",
+    "midday": "Mittag",
+    "afternoon": "Nachmittag",
+    "evening": "Abend"
+  },
+  "appointmentStatus": {
+    "scheduled": "Geplant",
+    "completed": "Erledigt",
+    "no_show": "Nicht erschienen",
+    "cancelled": "Abgesagt"
+  },
+  "notificationKind": {
+    "new_lead": "Neue Anfrage",
+    "escalation": "Eskalation",
+    "customer_confirmation": "Eingangsbestätigung",
+    "appointment_scheduled": "Terminbestätigung",
+    "appointment_updated": "Terminänderung",
+    "appointment_cancelled": "Terminabsage"
+  },
+  "notificationStatus": {
+    "queued": "Geplant",
+    "sent": "Gesendet",
+    "failed": "Fehlgeschlagen",
+    "cancelled": "Entfallen"
+  },
+  "channel": {
+    "email": "E-Mail",
+    "sms": "SMS"
+  },
+  "consentKind": {
+    "privacy": "Datenschutz",
+    "marketing": "Werbung",
+    "sms": "SMS"
+  },
+  "timeline": {
+    "created": "Anfrage eingegangen",
+    "status": "Status: {{from}} → {{to}}",
+    "statusAuto": "Status automatisch: {{from}} → {{to}}",
+    "location": "Filiale: {{from}} → {{to}}",
+    "acknowledged": "Bestätigt über den Link",
+    "acknowledgedApp": "In der App bestätigt",
+    "escalated": "Eskaliert an Vertretung und Inhaber",
+    "no_lead_contact": "Keine Filialleitung hinterlegt",
+    "appointment_scheduled": "Termin geplant: {{time}}",
+    "appointment_updated": "Termin geändert: {{time}}",
+    "appointment_completed": "Termin erledigt: {{time}}",
+    "appointment_no_show": "Nicht erschienen: {{time}}",
+    "appointment_cancelled": "Termin abgesagt: {{time}}",
+    "message": "{{kind}} per {{channel}} an {{who}}",
+    "customer": "Kundin/Kunde",
+    "noteHidden": "Notiz (ausgeblendet)"
+  },
+  "leads": {
+    "table": "Anfragen",
+    "view": "Ansicht",
+    "views": {
+      "table": "Tabelle",
+      "board": "Board"
+    },
+    "columns": {
+      "name": "Name",
+      "status": "Status",
+      "location": "Filiale",
+      "channel": "Kanal",
+      "preferred": "Wunschtermin",
+      "received": "Eingang",
+      "ack": "Bestätigung"
+    },
+    "fields": {
+      "email": "E-Mail",
+      "phone": "Telefon",
+      "language": "Sprache",
+      "interest": "Interesse",
+      "referrer": "Verweis",
+      "landingPage": "Einstiegsseite"
+    },
+    "filters": {
+      "search": "Name, E-Mail, Telefon",
+      "status": "Status",
+      "location": "Filiale",
+      "type": "Typ",
+      "period": "Zeitraum",
+      "hideRepeats": "Wiederholte ausblenden",
+      "clear": "Filter entfernen"
+    },
+    "periods": {
+      "all": "Gesamter Zeitraum",
+      "today": "Heute",
+      "7d": "Letzte 7 Tage",
+      "30d": "Letzte 30 Tage",
+      "month": "Dieser Monat"
+    },
+    "ack": {
+      "done": "Bestätigt",
+      "open": "Offen",
+      "escalated": "Eskaliert",
+      "openTitle": "Noch nicht bestätigt",
+      "escalatedTitle": "Eskaliert, noch nicht bestätigt",
+      "explain": "Bestätigen Sie, dass sich jemand um die Anfrage kümmert. Danach wird niemand weiter benachrichtigt.",
+      "action": "Anfrage bestätigen",
+      "by": "Bestätigt von {{name}} am {{time}}."
+    },
+    "repeat": "Wiederholt",
+    "repeatHint": "Dieselbe Person hat bereits angefragt.",
+    "repeatOf": "Wiederholte Anfrage. Erste Anfrage am {{time}}.",
+    "openFirst": "Öffnen",
+    "repeats_one": "Eine weitere Anfrage dieser Person.",
+    "repeats_other": "{{count}} weitere Anfragen dieser Person.",
+    "sortBy": "Sortieren nach {{column}}",
+    "range": "{{first}}–{{last}} von {{total}}",
+    "previous": "Zurück",
+    "next": "Weiter",
+    "emptyTitle": "Noch keine Anfragen",
+    "emptyDescription": "Anfragen aus dem Website-Widget erscheinen hier.",
+    "emptyFilteredTitle": "Keine Treffer",
+    "emptyFilteredDescription": "Passen Sie die Filter an.",
+    "drawerTitle": "Anfrage",
+    "locationHint": "Wechseln Sie die Filiale, solange niemand bestätigt hat, wird die neue Filiale benachrichtigt.",
+    "cancelReason": "Grund der Absage",
+    "cancelLead": "Als abgesagt markieren",
+    "sections": {
+      "contact": "Kontakt",
+      "appointments": "Termine",
+      "source": "Herkunft",
+      "consents": "Einwilligungen",
+      "timeline": "Verlauf",
+      "privacy": "Datenschutz"
+    },
+    "consentGiven": "Erteilt",
+    "consentNotGiven": "Nicht erteilt",
+    "consentDetails": "Text vom {{time}}",
+    "note": "Notiz",
+    "addNote": "Notiz speichern",
+    "privacyHint": "Auskunft: alle gespeicherten Daten dieser Anfrage als Datei. Löschen: personenbezogene Daten werden dauerhaft entfernt; Kanal, Status und Datum bleiben für Auswertungen.",
+    "export": "Daten exportieren",
+    "delete": "Personendaten löschen",
+    "deleteTitle": "Personendaten löschen?",
+    "deleteDescription": "Name, E-Mail, Telefon, Notizen und Klick-IDs dieser Anfrage werden dauerhaft gelöscht. Das lässt sich nicht rückgängig machen. Kanal, Status und Datum bleiben für Auswertungen erhalten.",
+    "deleteConfirm": "Endgültig löschen",
+    "board": {
+      "more_one": "Eine weitere Anfrage – nutzen Sie die Tabelle oder Filter.",
+      "more_other": "{{count}} weitere – nutzen Sie die Tabelle oder Filter.",
+      "instructions": "Leertaste nimmt die Karte auf, Pfeiltasten verschieben sie, Leertaste legt sie ab, Escape bricht ab. Enter öffnet die Anfrage.",
+      "picked": "{{name}} aufgenommen.",
+      "over": "{{name}} über {{status}}.",
+      "dropped": "{{name}} nach {{status}} verschoben.",
+      "cancelled": "Verschieben abgebrochen."
+    }
+  },
+  "appointments": {
+    "calendar": "Terminkalender",
+    "location": "Filiale",
+    "chooseLocation": "Filiale wählen",
+    "date": "Datum",
+    "start": "Beginn",
+    "duration": "Dauer",
+    "minutes_one": "{{count}} Minute",
+    "minutes_other": "{{count}} Minuten",
+    "note": "Notiz",
+    "noteHint": "Nur intern sichtbar.",
+    "notify": "Kundin/Kunden per E-Mail benachrichtigen (mit Kalendereintrag)",
+    "newTitle": "Termin planen",
+    "editTitle": "Termin ändern",
+    "book": "Termin planen",
+    "edit": "Ändern",
+    "actions": "Terminaktionen",
+    "markCompleted": "Als erledigt markieren",
+    "markNoShow": "Nicht erschienen",
+    "cancel": "Termin absagen",
+    "none": "Noch kein Termin.",
+    "invalid": "Bitte Datum und Uhrzeit prüfen.",
+    "previousWeek": "Vorherige Woche",
+    "nextWeek": "Nächste Woche",
+    "thisWeek": "Diese Woche",
+    "free": "Keine Termine",
+    "noLocationTitle": "Keine Filiale",
+    "noLocationDescription": "Ihnen ist noch keine Filiale zugeordnet."
   }
 }

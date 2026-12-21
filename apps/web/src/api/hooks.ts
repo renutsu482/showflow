@@ -1,4 +1,5 @@
 import {
+  keepPreviousData,
   useInfiniteQuery,
   useMutation,
   useQuery,
@@ -6,9 +7,13 @@ import {
   type QueryClient,
 } from '@tanstack/react-query';
 import type {
+  AppointmentBody,
   CreateInvitationBody,
   FormBody,
+  LeadStatus,
   LocationBody,
+  UpdateAppointmentBody,
+  UpdateLeadBody,
   UpdateProfileBody,
 } from '@showflow/shared';
 
@@ -16,6 +21,10 @@ import { api, isApiError } from './client';
 import { meKey } from './queryClient';
 import type {
   AckSummary,
+  CalendarAppointment,
+  LeadBoard,
+  LeadDetail,
+  LeadsPage,
   AuditPage,
   FormsResponse,
   Invitation,
@@ -37,6 +46,9 @@ export const keys = {
   roles: ['roles'] as const,
   audit: ['audit-log'] as const,
   invitation: (token: string) => ['invitation', token] as const,
+  leads: ['leads'] as const,
+  lead: (id: string) => ['leads', 'detail', id] as const,
+  appointments: ['appointments'] as const,
 };
 
 // --- Session -------------------------------------------------------------------
@@ -296,4 +308,185 @@ export function useAcknowledge(token: string) {
     mutationFn: () => api<AckSummary>('/ack', { method: 'POST', body: { token } }),
     onSuccess: (summary) => client.setQueryData(['ack', token], summary),
   });
+}
+
+// --- Leads and appointments --------------------------------------------------------------
+
+/** Query string for the leads API; empty values are left out. */
+export function leadsSearch(query: Record<string, string | number | string[] | undefined>) {
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(query)) {
+    if (value === undefined || value === '') continue;
+    if (Array.isArray(value)) {
+      if (value.length > 0) params.set(key, value.join(','));
+    } else {
+      params.set(key, String(value));
+    }
+  }
+  return params.toString();
+}
+
+/** New requests arrive all the time; lists refresh every 30 seconds. */
+const LIVE = 30_000;
+
+export function useLeads(search: string) {
+  return useQuery({
+    queryKey: [...keys.leads, 'list', search],
+    queryFn: ({ signal }) => api<LeadsPage>(`/leads?${search}`, { signal }),
+    placeholderData: keepPreviousData,
+    refetchInterval: LIVE,
+  });
+}
+
+export function useLeadBoard(search: string, enabled = true) {
+  return useQuery({
+    queryKey: [...keys.leads, 'board', search],
+    queryFn: ({ signal }) => api<LeadBoard>(`/leads/board?${search}`, { signal }),
+    placeholderData: keepPreviousData,
+    refetchInterval: LIVE,
+    enabled,
+  });
+}
+
+export function useLead(id: string | null) {
+  return useQuery({
+    queryKey: keys.lead(id ?? ''),
+    queryFn: ({ signal }) => api<LeadDetail>(`/leads/${id}`, { signal }),
+    enabled: Boolean(id),
+  });
+}
+
+/** Writes the fresh detail into the cache and refreshes lists and the calendar. */
+function useLeadMutation<V>(id: string, fn: (vars: V) => Promise<LeadDetail>) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: fn,
+    onSuccess: (detail) => {
+      client.setQueryData(keys.lead(id), detail);
+      void client.invalidateQueries({
+        queryKey: keys.leads,
+        predicate: (q) => q.queryKey[1] !== 'detail',
+      });
+      void client.invalidateQueries({ queryKey: keys.appointments });
+    },
+  });
+}
+
+export function useUpdateLead(id: string) {
+  return useLeadMutation(id, (body: UpdateLeadBody) =>
+    api<LeadDetail>(`/leads/${id}`, { method: 'PATCH', body }),
+  );
+}
+
+export function useAddNote(id: string) {
+  return useLeadMutation(id, (text: string) =>
+    api<LeadDetail>(`/leads/${id}/notes`, { method: 'POST', body: { text } }),
+  );
+}
+
+export function useAcknowledgeLead(id: string) {
+  return useLeadMutation(id, () => api<LeadDetail>(`/leads/${id}/acknowledge`, { method: 'POST' }));
+}
+
+/** Optimistic status change from the board; rolled back if the API refuses. */
+export function useMoveLead() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, status }: { id: string; status: LeadStatus }) =>
+      api<LeadDetail>(`/leads/${id}`, { method: 'PATCH', body: { status } }),
+    onMutate: async ({ id, status }) => {
+      await client.cancelQueries({ queryKey: [...keys.leads, 'board'] });
+      const boards = client.getQueriesData<LeadBoard>({ queryKey: [...keys.leads, 'board'] });
+      for (const [key, board] of boards) {
+        if (!board) continue;
+        const lead = board.columns.flatMap((c) => c.leads).find((l) => l.id === id);
+        if (!lead) continue;
+        client.setQueryData<LeadBoard>(key, {
+          columns: board.columns.map((column) => {
+            const without = column.leads.filter((l) => l.id !== id);
+            const had = without.length !== column.leads.length;
+            if (column.status === status) {
+              return {
+                ...column,
+                total: column.total + 1,
+                leads: [{ ...lead, status }, ...without],
+              };
+            }
+            return had ? { ...column, total: column.total - 1, leads: without } : column;
+          }),
+        });
+      }
+      return { boards };
+    },
+    onError: (_err, _vars, context) => {
+      for (const [key, board] of context?.boards ?? []) client.setQueryData(key, board);
+    },
+    onSettled: (detail, _err, { id }) => {
+      if (detail) client.setQueryData(keys.lead(id), detail);
+      void client.invalidateQueries({ queryKey: keys.leads });
+    },
+  });
+}
+
+export function useDeleteLead() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => api<void>(`/leads/${id}`, { method: 'DELETE' }),
+    onSuccess: (_data, id) => {
+      client.removeQueries({ queryKey: keys.lead(id) });
+      void client.invalidateQueries({ queryKey: keys.leads });
+      void client.invalidateQueries({ queryKey: keys.appointments });
+    },
+  });
+}
+
+/** Downloads the DSGVO export as a JSON file. */
+export async function downloadLeadExport(id: string) {
+  const data = await api<unknown>(`/leads/${id}/export`);
+  const url = URL.createObjectURL(
+    new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }),
+  );
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = `anfrage-${id}.json`;
+  link.click();
+  URL.revokeObjectURL(url);
+}
+
+export function useAppointments(
+  range: { from: string; to: string; locationId?: string },
+  enabled = true,
+) {
+  const search = leadsSearch(range);
+  return useQuery({
+    queryKey: [...keys.appointments, search],
+    enabled,
+    queryFn: ({ signal }) =>
+      api<{ appointments: CalendarAppointment[] }>(`/appointments?${search}`, { signal }),
+    placeholderData: keepPreviousData,
+    refetchInterval: LIVE,
+  });
+}
+
+function useAppointmentMutation<V>(fn: (vars: V) => Promise<unknown>) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: fn,
+    onSuccess: () => {
+      void client.invalidateQueries({ queryKey: keys.appointments });
+      void client.invalidateQueries({ queryKey: keys.leads });
+    },
+  });
+}
+
+export function useCreateAppointment() {
+  return useAppointmentMutation((body: AppointmentBody) =>
+    api('/appointments', { method: 'POST', body }),
+  );
+}
+
+export function useUpdateAppointment() {
+  return useAppointmentMutation(({ id, ...body }: UpdateAppointmentBody & { id: string }) =>
+    api(`/appointments/${id}`, { method: 'PATCH', body }),
+  );
 }

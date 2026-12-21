@@ -1,0 +1,171 @@
+.toolbar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.range {
+  margin-left: var(--space-2);
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-sm);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.week {
+  display: grid;
+  grid-template-columns: 52px repeat(7, minmax(110px, 1fr));
+  min-width: 820px;
+}
+
+.hours {
+  border-right: var(--border-width) solid var(--color-border-light);
+}
+
+.hour {
+  padding: 0 var(--space-1);
+  border-top: var(--border-width) solid var(--color-border-light);
+  color: var(--color-text-tertiary);
+  font-size: var(--font-size-xs);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.day {
+  border-right: var(--border-width) solid var(--color-border-light);
+}
+
+.day:last-child {
+  border-right: 0;
+}
+
+.dayHead {
+  position: sticky;
+  top: 0;
+  z-index: var(--z-sticky);
+  height: var(--size-row);
+  padding: 0 var(--space-2);
+  border-bottom: var(--border-width) solid var(--color-border);
+  background: var(--color-bg-surface);
+  color: var(--color-text-secondary);
+  line-height: var(--size-row);
+  white-space: nowrap;
+}
+
+.today {
+  color: var(--color-accent);
+  font-weight: var(--font-weight-semibold);
+}
+
+.dayBody {
+  position: relative;
+  background-image: linear-gradient(var(--color-border-light) 1px, transparent 1px);
+  background-size: 100% 48px;
+}
+
+.event {
+  position: absolute;
+  left: 2px;
+  right: 2px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
+  padding: 2px var(--space-1);
+  overflow: hidden;
+  border: var(--border-width) solid var(--color-status-appointment-text);
+  border-left-width: 3px;
+  border-radius: var(--radius-control);
+  background: var(--color-status-appointment-bg);
+  color: var(--color-status-appointment-text);
+  font-size: var(--font-size-sm);
+  text-align: left;
+  cursor: pointer;
+}
+
+.event:focus-visible,
+.agendaItem:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 1px;
+}
+
+.completed {
+  border-color: var(--color-status-sale-text);
+  background: var(--color-status-sale-bg);
+  color: var(--color-status-sale-text);
+}
+
+.cancelled {
+  border-color: var(--color-border);
+  background: var(--color-bg-app);
+  color: var(--color-text-tertiary);
+  text-decoration: line-through;
+}
+
+.eventTime {
+  font-variant-numeric: tabular-nums;
+  font-size: var(--font-size-xs);
+}
+
+.eventName {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.agenda {
+  display: none;
+  margin: 0;
+  padding: 0 var(--space-3) var(--space-3);
+  list-style: none;
+}
+
+.agendaDay {
+  margin: var(--space-3) 0 var(--space-1);
+  font-size: var(--font-size-md);
+  font-weight: var(--font-weight-semibold);
+}
+
+.agendaEmpty {
+  margin: 0;
+  color: var(--color-text-tertiary);
+}
+
+.agendaItem {
+  display: grid;
+  grid-template-columns: 96px 1fr auto;
+  gap: var(--space-2);
+  width: 100%;
+  padding: var(--space-2);
+  border: var(--border-width) solid var(--color-border-light);
+  border-radius: var(--radius-control);
+  background: var(--color-bg-surface);
+  color: var(--color-text);
+  text-align: left;
+  cursor: pointer;
+}
+
+.agendaItem + .agendaItem {
+  margin-top: var(--space-1);
+}
+
+.agendaStatus {
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-sm);
+}
+
+@media (max-width: 767px) {
+  .week {
+    display: none;
+  }
+
+  .agenda {
+    display: block;
+  }
+
+  .range {
+    display: none;
+  }
+}

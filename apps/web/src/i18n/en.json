@@ -224,7 +224,8 @@
     "deleteDescription": "“{{name}}” will be deleted permanently. Assigned users lose access to it.",
     "nameTaken": "A location with this name already exists.",
     "invalidContact": "The selected person is not a member of this workspace.",
-    "noPhone": "This person has no mobile number. They only get emails."
+    "noPhone": "This person has no mobile number. They only get emails.",
+    "inUse": "The branch still has appointments and cannot be deleted."
   },
   "users": {
     "title": "Users",
@@ -299,14 +300,21 @@
       "role.updated": "Role changed",
       "form.created": "Form created",
       "form.updated": "Form updated",
-      "user.profile_updated": "Profile updated"
+      "user.profile_updated": "Profile updated",
+      "lead.updated": "Request updated",
+      "lead.exported": "Request exported",
+      "lead.anonymized": "Personal data deleted",
+      "appointment.created": "Appointment booked",
+      "appointment.updated": "Appointment changed"
     },
     "entities": {
       "invitation": "Invitation",
       "location": "Location",
       "membership": "Member",
       "role": "Role",
-      "form": "Form"
+      "form": "Form",
+      "lead": "Request",
+      "appointment": "Appointment"
     }
   },
   "forms": {
@@ -368,5 +376,197 @@
     "details": "The customer’s contact details are in the email about the request.",
     "invalid": "This link is not valid. Use the link from the latest notification.",
     "expired": "This link has expired."
+  },
+  "leadStatus": {
+    "new": "New",
+    "contacted": "Contacted",
+    "appointment": "Appointment",
+    "visited": "Visited",
+    "sale": "Sale",
+    "cancelled": "Cancelled"
+  },
+  "channelType": {
+    "paid": "Paid",
+    "organic": "Organic",
+    "direct": "Direct"
+  },
+  "timeWindow": {
+    "morning": "Morning",
+    "midday": "Midday",
+    "afternoon": "Afternoon",
+    "evening": "Evening"
+  },
+  "appointmentStatus": {
+    "scheduled": "Scheduled",
+    "completed": "Completed",
+    "no_show": "No-show",
+    "cancelled": "Cancelled"
+  },
+  "notificationKind": {
+    "new_lead": "New request",
+    "escalation": "Escalation",
+    "customer_confirmation": "Receipt confirmation",
+    "appointment_scheduled": "Appointment confirmation",
+    "appointment_updated": "Appointment change",
+    "appointment_cancelled": "Appointment cancellation"
+  },
+  "notificationStatus": {
+    "queued": "Scheduled",
+    "sent": "Sent",
+    "failed": "Failed",
+    "cancelled": "Dropped"
+  },
+  "channel": {
+    "email": "email",
+    "sms": "SMS"
+  },
+  "consentKind": {
+    "privacy": "Privacy",
+    "marketing": "Marketing",
+    "sms": "SMS"
+  },
+  "timeline": {
+    "created": "Request received",
+    "status": "Status: {{from}} → {{to}}",
+    "statusAuto": "Status set automatically: {{from}} → {{to}}",
+    "location": "Branch: {{from}} → {{to}}",
+    "acknowledged": "Acknowledged via link",
+    "acknowledgedApp": "Acknowledged in the app",
+    "escalated": "Escalated to backup and owners",
+    "no_lead_contact": "No branch lead set",
+    "appointment_scheduled": "Appointment booked: {{time}}",
+    "appointment_updated": "Appointment changed: {{time}}",
+    "appointment_completed": "Appointment completed: {{time}}",
+    "appointment_no_show": "No-show: {{time}}",
+    "appointment_cancelled": "Appointment cancelled: {{time}}",
+    "message": "{{kind}} by {{channel}} to {{who}}",
+    "customer": "customer",
+    "noteHidden": "Note (hidden)"
+  },
+  "leads": {
+    "table": "Requests",
+    "view": "View",
+    "views": {
+      "table": "Table",
+      "board": "Board"
+    },
+    "columns": {
+      "name": "Name",
+      "status": "Status",
+      "location": "Branch",
+      "channel": "Channel",
+      "preferred": "Preferred time",
+      "received": "Received",
+      "ack": "Acknowledged"
+    },
+    "fields": {
+      "email": "Email",
+      "phone": "Phone",
+      "language": "Language",
+      "interest": "Interest",
+      "referrer": "Referrer",
+      "landingPage": "Landing page"
+    },
+    "filters": {
+      "search": "Name, email, phone",
+      "status": "Status",
+      "location": "Branch",
+      "type": "Type",
+      "period": "Period",
+      "hideRepeats": "Hide repeats",
+      "clear": "Remove filter"
+    },
+    "periods": {
+      "all": "All time",
+      "today": "Today",
+      "7d": "Last 7 days",
+      "30d": "Last 30 days",
+      "month": "This month"
+    },
+    "ack": {
+      "done": "Acknowledged",
+      "open": "Open",
+      "escalated": "Escalated",
+      "openTitle": "Not acknowledged yet",
+      "escalatedTitle": "Escalated, not acknowledged yet",
+      "explain": "Confirm that someone is taking care of this request. Nobody else is notified after that.",
+      "action": "Acknowledge request",
+      "by": "Acknowledged by {{name}} on {{time}}."
+    },
+    "repeat": "Repeat",
+    "repeatHint": "The same person asked before.",
+    "repeatOf": "Repeat request. First request on {{time}}.",
+    "openFirst": "Open",
+    "repeats_one": "One more request from this person.",
+    "repeats_other": "{{count}} more requests from this person.",
+    "sortBy": "Sort by {{column}}",
+    "range": "{{first}}–{{last}} of {{total}}",
+    "previous": "Previous",
+    "next": "Next",
+    "emptyTitle": "No requests yet",
+    "emptyDescription": "Requests from the website widget show up here.",
+    "emptyFilteredTitle": "No matches",
+    "emptyFilteredDescription": "Adjust the filters.",
+    "drawerTitle": "Request",
+    "locationHint": "If you change the branch before anyone acknowledged, the new branch is notified.",
+    "cancelReason": "Reason for cancelling",
+    "cancelLead": "Mark as cancelled",
+    "sections": {
+      "contact": "Contact",
+      "appointments": "Appointments",
+      "source": "Source",
+      "consents": "Consents",
+      "timeline": "History",
+      "privacy": "Privacy"
+    },
+    "consentGiven": "Given",
+    "consentNotGiven": "Not given",
+    "consentDetails": "Text from {{time}}",
+    "note": "Note",
+    "addNote": "Save note",
+    "privacyHint": "Access: all stored data of this request as a file. Delete: personal data is removed for good; channel, status and date stay for reports.",
+    "export": "Export data",
+    "delete": "Delete personal data",
+    "deleteTitle": "Delete personal data?",
+    "deleteDescription": "Name, email, phone, notes and click ids of this request are deleted for good. This cannot be undone. Channel, status and date stay for reports.",
+    "deleteConfirm": "Delete for good",
+    "board": {
+      "more_one": "One more – use the table or filters.",
+      "more_other": "{{count}} more – use the table or filters.",
+      "instructions": "Space picks the card up, arrow keys move it, space drops it, Escape cancels. Enter opens the request.",
+      "picked": "Picked up {{name}}.",
+      "over": "{{name}} over {{status}}.",
+      "dropped": "Moved {{name}} to {{status}}.",
+      "cancelled": "Move cancelled."
+    }
+  },
+  "appointments": {
+    "calendar": "Appointment calendar",
+    "location": "Branch",
+    "chooseLocation": "Choose a branch",
+    "date": "Date",
+    "start": "Start",
+    "duration": "Duration",
+    "minutes_one": "{{count}} minute",
+    "minutes_other": "{{count}} minutes",
+    "note": "Note",
+    "noteHint": "Internal only.",
+    "notify": "Email the customer (with calendar entry)",
+    "newTitle": "Book appointment",
+    "editTitle": "Change appointment",
+    "book": "Book appointment",
+    "edit": "Change",
+    "actions": "Appointment actions",
+    "markCompleted": "Mark as completed",
+    "markNoShow": "No-show",
+    "cancel": "Cancel appointment",
+    "none": "No appointment yet.",
+    "invalid": "Please check date and time.",
+    "previousWeek": "Previous week",
+    "nextWeek": "Next week",
+    "thisWeek": "This week",
+    "free": "No appointments",
+    "noLocationTitle": "No branch",
+    "noLocationDescription": "You have not been assigned a branch yet."
   }
 }

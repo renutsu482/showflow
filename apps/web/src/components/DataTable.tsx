@@ -1,6 +1,9 @@
 import { useMemo, type ReactNode } from 'react';
 import { createColumnHelper, tableFeatures, useTable, type RowData } from '@tanstack/react-table';
+import { IconArrowDown, IconArrowUp } from '@tabler/icons-react';
 import { TBody, THead, Table, Td, Th, Tr } from '@showflow/ui';
+
+import styles from './DataTable.module.css';
 
 export interface Column<T> {
   id: string;
@@ -10,6 +13,13 @@ export interface Column<T> {
   cell: (row: T) => ReactNode;
   align?: 'start' | 'end';
   muted?: boolean;
+  /** Sorted on the server; the header becomes a button. */
+  sortable?: boolean;
+}
+
+export interface SortState {
+  id: string;
+  dir: 'asc' | 'desc';
 }
 
 export interface DataTableProps<T extends RowData> {
@@ -21,6 +31,11 @@ export interface DataTableProps<T extends RowData> {
   onRowActivate?: (row: T) => void;
   selectedId?: string | null;
   minWidth?: number;
+  sort?: SortState;
+  /** Clicking the sorted column flips the direction; another column starts descending. */
+  onSortChange?: (sort: SortState) => void;
+  /** Accessible label for sort buttons, e.g. "Sortieren nach Name". */
+  sortLabel?: (header: string) => string;
 }
 
 const features = tableFeatures({});
@@ -37,6 +52,9 @@ export function DataTable<T extends RowData>({
   onRowActivate,
   selectedId,
   minWidth,
+  sort,
+  onSortChange,
+  sortLabel = (header) => header,
 }: DataTableProps<T>) {
   const tableColumns = useMemo(() => {
     const helper = createColumnHelper<typeof features, T>();
@@ -60,11 +78,39 @@ export function DataTable<T extends RowData>({
     <Table label={label} minWidth={minWidth}>
       <THead>
         <Tr>
-          {columns.map((column) => (
-            <Th key={column.id} icon={column.icon} align={column.align}>
-              {column.header}
-            </Th>
-          ))}
+          {columns.map((column) => {
+            const sorted = sort?.id === column.id ? sort.dir : null;
+            return (
+              <Th
+                key={column.id}
+                icon={column.icon}
+                align={column.align}
+                aria-sort={
+                  sorted === 'asc' ? 'ascending' : sorted === 'desc' ? 'descending' : undefined
+                }
+              >
+                {column.sortable && onSortChange ? (
+                  <button
+                    type="button"
+                    className={styles.sort}
+                    aria-label={sortLabel(column.header)}
+                    onClick={() =>
+                      onSortChange({
+                        id: column.id,
+                        dir: sorted === 'desc' ? 'asc' : 'desc',
+                      })
+                    }
+                  >
+                    {column.header}
+                    {sorted === 'asc' && <IconArrowUp size={12} aria-hidden />}
+                    {sorted === 'desc' && <IconArrowDown size={12} aria-hidden />}
+                  </button>
+                ) : (
+                  column.header
+                )}
+              </Th>
+            );
+          })}
         </Tr>
       </THead>
       <TBody>

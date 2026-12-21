@@ -72,8 +72,23 @@ export const WIDGET_MESSAGE = {
 } as const;
 
 /** What a notification is about. */
-export const NOTIFICATION_KINDS = ['new_lead', 'escalation', 'customer_confirmation'] as const;
+export const NOTIFICATION_KINDS = [
+  'new_lead',
+  'escalation',
+  'customer_confirmation',
+  'appointment_scheduled',
+  'appointment_updated',
+  'appointment_cancelled',
+] as const;
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];
+
+/** Notifications that go to the customer; all others go to staff. */
+export const CUSTOMER_NOTIFICATION_KINDS: readonly NotificationKind[] = [
+  'customer_confirmation',
+  'appointment_scheduled',
+  'appointment_updated',
+  'appointment_cancelled',
+];
 
 export const NOTIFICATION_CHANNELS = ['email', 'sms'] as const;
 export type NotificationChannel = (typeof NOTIFICATION_CHANNELS)[number];
@@ -89,3 +104,22 @@ export const TIME_WINDOW_HOURS: Record<TimeWindow, readonly [number, number]> = 
   afternoon: [14, 17],
   evening: [17, 20],
 };
+
+export const APPOINTMENT_STATUSES = ['scheduled', 'completed', 'no_show', 'cancelled'] as const;
+export type AppointmentStatus = (typeof APPOINTMENT_STATUSES)[number];
+
+/** Funnel position of each lead status; cancelled is outside the funnel. */
+export const LEAD_STATUS_RANK: Record<LeadStatus, number> = {
+  new: 0,
+  contacted: 1,
+  appointment: 2,
+  visited: 3,
+  sale: 4,
+  cancelled: -1,
+};
+
+/** Columns of the leads table that can be sorted. */
+export const LEAD_SORT_FIELDS = ['createdAt', 'name', 'status', 'preferredDate'] as const;
+export type LeadSortField = (typeof LEAD_SORT_FIELDS)[number];
+
+export const LEADS_PAGE_SIZE = 50;

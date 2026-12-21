@@ -6,7 +6,7 @@ import { writeAudit } from '../audit/audit.js';
 import { withContext, type Transaction } from '../db/client.js';
 import { locations, memberships } from '../db/schema.js';
 import { badRequest, conflict, notFound } from '../lib/errors.js';
-import { isUniqueViolation, parseId } from '../lib/http.js';
+import { isForeignKeyViolation, isUniqueViolation, parseId } from '../lib/http.js';
 import { dbContext, requireAuth, requirePermission, tenantContext } from '../middleware/auth.js';
 import type { AppDeps, TenantContext } from '../types.js';
 
@@ -154,6 +154,12 @@ export function locationsRouter(deps: AppDeps): Router {
           entityId: id,
           metadata: { name: deleted.name },
         });
+      }).catch((err: unknown) => {
+        // Appointments keep their branch; leads only lose it.
+        if (isForeignKeyViolation(err)) {
+          throw conflict('location_in_use', 'The branch still has appointments');
+        }
+        throw err;
       });
       res.status(204).end();
     },

@@ -105,27 +105,32 @@ invitation link. Everyone else joins through invitations sent from within the te
 
 ## API overview
 
-| Method and path                               | Access                  |
-| --------------------------------------------- | ----------------------- |
-| `POST /auth/login`, `POST /auth/logout`       | public / signed in      |
-| `GET /auth/me`, `POST /auth/switch-tenant`    | signed in               |
-| `POST /auth/password/forgot`, `/reset`        | public                  |
-| `GET /invitations/token/:token`, `…/accept`   | public (token)          |
-| `GET, POST /invitations`, `DELETE /:id`       | users: view / edit      |
-| `GET /members`, `PATCH, DELETE /members/:id`  | users: view / edit      |
-| `GET /members/options` (id and name only)     | users or settings: view |
-| `GET /roles`                                  | settings or users: view |
-| `POST /roles`, `PATCH, DELETE /roles/:id`     | settings: edit          |
-| `GET /locations`, `GET /locations/:id`        | signed in (own scope)   |
-| `POST /locations`, `PATCH, DELETE …/:id`      | settings: edit          |
-| `GET /audit-log`                              | settings: view          |
-| `PATCH /auth/me` (own name and mobile number) | signed in               |
-| `POST /ack/lookup`, `POST /ack`               | public (link token)     |
-| `GET /forms`                                  | forms: view             |
-| `POST /forms`, `PATCH /forms/:id`             | forms: edit             |
-| `GET /widget.js`, `GET /widget/f/:key`        | public (widget)         |
-| `GET /widget/f/:key/config`                   | public (allowed origin) |
-| `POST /widget/f/:key/leads`                   | public (signed token)   |
+| Method and path                                     | Access                      |
+| --------------------------------------------------- | --------------------------- |
+| `POST /auth/login`, `POST /auth/logout`             | public / signed in          |
+| `GET /auth/me`, `POST /auth/switch-tenant`          | signed in                   |
+| `POST /auth/password/forgot`, `/reset`              | public                      |
+| `GET /invitations/token/:token`, `…/accept`         | public (token)              |
+| `GET, POST /invitations`, `DELETE /:id`             | users: view / edit          |
+| `GET /members`, `PATCH, DELETE /members/:id`        | users: view / edit          |
+| `GET /members/options` (id and name only)           | users or settings: view     |
+| `GET /roles`                                        | settings or users: view     |
+| `POST /roles`, `PATCH, DELETE /roles/:id`           | settings: edit              |
+| `GET /locations`, `GET /locations/:id`              | signed in (own scope)       |
+| `POST /locations`, `PATCH, DELETE …/:id`            | settings: edit              |
+| `GET /audit-log`                                    | settings: view              |
+| `PATCH /auth/me` (own name and mobile number)       | signed in                   |
+| `POST /ack/lookup`, `POST /ack`                     | public (link token)         |
+| `GET /forms`                                        | forms: view                 |
+| `POST /forms`, `PATCH /forms/:id`                   | forms: edit                 |
+| `GET /widget.js`, `GET /widget/f/:key`              | public (widget)             |
+| `GET /widget/f/:key/config`                         | public (allowed origin)     |
+| `POST /widget/f/:key/leads`                         | public (signed token)       |
+| `GET /leads`, `GET /leads/board`, `GET /leads/:id`  | leads: view (own branches)  |
+| `PATCH /leads/:id`, `POST …/notes`, `…/acknowledge` | leads: edit (own branches)  |
+| `GET /leads/:id/export`, `DELETE /leads/:id`        | owner only                  |
+| `GET /appointments`                                 | appointments or leads: view |
+| `POST /appointments`, `PATCH /appointments/:id`     | appointments: edit          |
 
 Errors have the shape `{ "error": { "code", "message", "details"? } }`.
 
@@ -193,6 +198,15 @@ Each message is a row in `notifications` (status queued, sent, failed or cancell
 three times with backoff. A sweep job every minute re-queues anything overdue, so a lead is never
 lost when the queue was briefly unreachable. **SMS:** only a console provider exists so far (messages
 appear in the worker log); a real EU provider is chosen together with the hosting.
+
+## Leads workspace
+
+- **Table and board.** `/leads` lists requests with filters for status, branch, channel type, period and a search over name, email and phone. Filters live in the URL, so a link opens the same view. The board groups requests by status; dragging a card (or Space + arrow keys) changes the status. Lists refresh every 30 seconds.
+- **Branch scope.** Roles marked as location-scoped (store lead) only see requests and appointments of their branches. The API filters by scope, and a restrictive RLS policy (`location_scope`, function `app_allowed_location_ids()`) enforces the same rule in the database.
+- **Masking.** Roles without access to personal data get initials and masked email and phone numbers from the server; note texts are hidden.
+- **Record drawer.** Details, source (UTM, click ids), consents with their stored text, appointments and a timeline of events, notes and messages with delivery state. "Anfrage bestätigen" stops the escalation like the link in the email. Moving an unacknowledged request to another branch cancels the queued messages and notifies the new branch.
+- **Appointments.** Booking an appointment sets the request to "Termin"; marking it completed sets "Besucht". The status never moves backwards. If "Kunden benachrichtigen" is ticked, the customer gets an email with a calendar file (`METHOD:PUBLISH`, or `METHOD:CANCEL` when cancelled; `SEQUENCE` grows with each change). `/appointments` shows a week per branch in the branch's time zone (a list on phones).
+- **Data protection.** Owners can export a request as JSON (contact data, consents with IP, events, appointments, messages to the customer) and delete its personal data. Deletion clears name, email, phone, notes, click ids, referrer, consent IP and user agent for good; channel, status and dates stay for reports. Both actions are written to the audit log without personal data. A branch that still has appointments cannot be deleted.
 
 ## Web app
 

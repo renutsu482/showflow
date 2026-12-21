@@ -1,4 +1,16 @@
-import type { FormFields, Permissions, SystemRoleKey } from '@showflow/shared';
+import type {
+  AppointmentStatus,
+  ChannelType,
+  FormFields,
+  LeadStatus,
+  Locale,
+  NotificationChannel,
+  NotificationKind,
+  NotificationStatus,
+  Permissions,
+  SystemRoleKey,
+  TimeWindow,
+} from '@showflow/shared';
 
 import type { Language } from '../i18n';
 
@@ -125,4 +137,105 @@ export interface AckSummary {
   locationName: string | null;
   receivedAt: string;
   acknowledged: { at: string; by: string | null } | null;
+}
+
+// --- Leads workspace -----------------------------------------------------------------
+
+export interface LeadListItem {
+  id: string;
+  name: string;
+  email: string;
+  phone: string;
+  status: LeadStatus;
+  locationId: string | null;
+  locationName: string | null;
+  channel: string;
+  channelType: ChannelType;
+  interest: string | null;
+  preferredDate: string | null;
+  timeWindow: TimeWindow | null;
+  duplicateOfLeadId: string | null;
+  acknowledgedAt: string | null;
+  escalatedAt: string | null;
+  createdAt: string;
+}
+
+export interface LeadsPage {
+  leads: LeadListItem[];
+  total: number;
+  page: number;
+  pageSize: number;
+}
+
+export interface LeadBoard {
+  columns: Array<{ status: LeadStatus; total: number; leads: LeadListItem[] }>;
+}
+
+export interface LeadEvent {
+  id: string;
+  type: string;
+  data: Record<string, unknown>;
+  actorName: string | null;
+  createdAt: string;
+}
+
+export interface LeadNotification {
+  id: string;
+  kind: NotificationKind;
+  channel: NotificationChannel;
+  status: NotificationStatus;
+  recipient: 'customer' | 'staff';
+  recipientName: string | null;
+  scheduledFor: string;
+  sentAt: string | null;
+  createdAt: string;
+}
+
+export interface LeadAppointment {
+  id: string;
+  locationId: string;
+  locationName: string;
+  startsAt: string;
+  endsAt: string;
+  status: AppointmentStatus;
+  note: string | null;
+}
+
+export interface LeadDetail {
+  lead: LeadListItem & {
+    timezone: string;
+    locale: Locale;
+    utmSource: string | null;
+    utmMedium: string | null;
+    utmCampaign: string | null;
+    utmContent: string | null;
+    utmTerm: string | null;
+    gclid: string | null;
+    fbclid: string | null;
+    referrer: string | null;
+    landingPage: string | null;
+    duplicateOf: { id: string; createdAt: string } | null;
+    repeatCount: number;
+    acknowledgedBy: string | null;
+  };
+  consents: Array<{
+    kind: 'privacy' | 'marketing' | 'sms';
+    granted: boolean;
+    text: string;
+    documentUrl: string | null;
+    source: string;
+    createdAt: string;
+  }>;
+  events: LeadEvent[];
+  notifications: LeadNotification[];
+  appointments: LeadAppointment[];
+}
+
+export interface CalendarAppointment extends LeadAppointment {
+  leadId: string;
+  name: string;
+  email: string;
+  phone: string;
+  leadStatus: LeadStatus;
+  interest: string | null;
 }
