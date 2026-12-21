@@ -16,6 +16,7 @@ import {
   tenants,
   userLocationScopes,
 } from '../src/db/schema.js';
+import { pgErrorCode } from '../src/lib/http.js';
 import { hashToken } from '../src/lib/tokens.js';
 import {
   createLocation,
@@ -24,6 +25,19 @@ import {
   describeDb,
   useTestContext,
 } from './helpers.js';
+
+/** SQLSTATE of the Postgres error a promise rejects with (drizzle wraps it). */
+async function sqlState(promise: Promise<unknown>): Promise<string | undefined> {
+  try {
+    await promise;
+  } catch (err) {
+    return pgErrorCode(err);
+  }
+  throw new Error('expected the query to fail');
+}
+
+const INSUFFICIENT_PRIVILEGE = '42501'; // also raised for RLS WITH CHECK violations
+const FOREIGN_KEY_VIOLATION = '23503';
 
 describeDb('row level security', () => {
   const ctx = useTestContext();
@@ -120,11 +134,13 @@ describeDb('row level security', () => {
 
   it('rejects writes into another tenant', async () => {
     const { a, b } = await twoTenants();
-    await expect(
-      withContext(ctx.appDb.db, { tenantId: a.tenant.id }, (tx) =>
-        tx.insert(locations).values({ tenantId: b.tenant.id, name: 'Sneaky' }),
+    expect(
+      await sqlState(
+        withContext(ctx.appDb.db, { tenantId: a.tenant.id }, (tx) =>
+          tx.insert(locations).values({ tenantId: b.tenant.id, name: 'Sneaky' }),
+        ),
       ),
-    ).rejects.toThrow();
+    ).toBe(INSUFFICIENT_PRIVILEGE);
   });
 
   it('cannot update or delete rows of another tenant', async () => {
@@ -144,14 +160,22 @@ describeDb('row level security', () => {
 
   it('keeps the audit log append-only for the runtime role', async () => {
     const { a } = await twoTenants();
-    await expect(
-      withContext(ctx.appDb.db, { tenantId: a.tenant.id }, (tx) => tx.delete(auditLogs)),
-    ).rejects.toThrow(/permission denied/);
-    await expect(
-      withContext(ctx.appDb.db, { tenantId: a.tenant.id }, (tx) =>
-        tx.update(auditLogs).set({ action: 'tampered' }),
+    expect(
+      await sqlState(
+        withContext(ctx.appDb.db, { tenantId: a.tenant.id }, (tx) => tx.delete(auditLogs)),
       ),
-    ).rejects.toThrow(/permission denied/);
+    ).toBe(INSUFFICIENT_PRIVILEGE);
+    expect(
+      await sqlState(
+        withContext(ctx.appDb.db, { tenantId: a.tenant.id }, (tx) =>
+          tx.update(auditLogs).set({ action: 'tampered' }),
+        ),
+      ),
+    ).toBe(INSUFFICIENT_PRIVILEGE);
+    const [count] = await ctx.owner.db
+      .execute(sql`select count(*)::int as n from audit_logs`)
+      .then((r) => r.rows);
+    expect(count).toEqual({ n: 3 });
   });
 
   it('allows tenant-less audit entries but not entries for another tenant', async () => {
@@ -159,35 +183,41 @@ describeDb('row level security', () => {
     await withContext(ctx.appDb.db, {}, (tx) =>
       tx.insert(auditLogs).values({ tenantId: null, action: 'auth.login_failed' }),
     );
-    await expect(
-      withContext(ctx.appDb.db, { tenantId: a.tenant.id }, (tx) =>
-        tx.insert(auditLogs).values({ tenantId: b.tenant.id, action: 'forged' }),
+    expect(
+      await sqlState(
+        withContext(ctx.appDb.db, { tenantId: a.tenant.id }, (tx) =>
+          tx.insert(auditLogs).values({ tenantId: b.tenant.id, action: 'forged' }),
+        ),
       ),
-    ).rejects.toThrow();
+    ).toBe(INSUFFICIENT_PRIVILEGE);
   });
 
   it('does not let the runtime role create tenants', async () => {
-    await expect(
-      ctx.appDb.db.insert(tenants).values({ name: 'Rogue', slug: 'rogue' }),
-    ).rejects.toThrow(/permission denied/);
+    expect(
+      await sqlState(ctx.appDb.db.insert(tenants).values({ name: 'Rogue', slug: 'rogue' })),
+    ).toBe(INSUFFICIENT_PRIVILEGE);
   });
 
   it('blocks cross-tenant references with foreign keys, even for the table owner', async () => {
     const { a, b, userA } = await twoTenants();
-    await expect(
-      ctx.owner.db
-        .update(memberships)
-        .set({ roleId: b.roles.owner.id })
-        .where(eq(memberships.id, userA.membership.id)),
-    ).rejects.toThrow();
+    expect(
+      await sqlState(
+        ctx.owner.db
+          .update(memberships)
+          .set({ roleId: b.roles.owner.id })
+          .where(eq(memberships.id, userA.membership.id)),
+      ),
+    ).toBe(FOREIGN_KEY_VIOLATION);
     const locB = await createLocation(ctx, b.tenant.id, 'Hannover');
-    await expect(
-      ctx.owner.db.insert(userLocationScopes).values({
-        tenantId: a.tenant.id,
-        membershipId: userA.membership.id,
-        locationId: locB.id,
-      }),
-    ).rejects.toThrow();
+    expect(
+      await sqlState(
+        ctx.owner.db.insert(userLocationScopes).values({
+          tenantId: a.tenant.id,
+          membershipId: userA.membership.id,
+          locationId: locB.id,
+        }),
+      ),
+    ).toBe(FOREIGN_KEY_VIOLATION);
   });
 
   it('finds invitations by token hash only through the security definer function', async () => {
