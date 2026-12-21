@@ -1,0 +1,59 @@
+# Showflow
+
+## Product
+Multi-tenant SaaS for multi-location showroom businesses in Germany (DACH): kitchen studios, furniture stores and similar. An embeddable widget captures appointment requests on the business's website. Each request goes to the branch the customer chose; the branch lead is notified instantly by email and SMS and must acknowledge it; if nobody acknowledges within N minutes it escalates to a backup contact and the owner. The request is tracked through to a sale, and later sales are reported back to Google Ads and Meta.
+There is no "first to respond wins" mechanism.
+
+## How we work
+- Talk to the user in Turkish. Code, comments, commit messages and docs in English. UI copy goes through i18n: German (default) and English.
+- Work strictly phase by phase (see Roadmap). At the start of each phase, plan first (file tree, packages, decisions, open questions) and wait for the user's approval. Never start the next phase without an explicit go-ahead.
+- End of a phase: lint, typecheck, tests and build must pass. Commit on a branch `phase-<n>-<slug>`, push it and open a PR to main. Then summarize: what was built, how to run it, what is left or open.
+- If something is unclear or a decision is costly to reverse, ask instead of guessing.
+
+## Hard rules
+- Never copy code, components, styles or assets from Twenty CRM (twentyhq/twenty, AGPL-3.0). Twenty is a visual reference only; every component is written from scratch.
+- No code, data, names or branding from any real customer or employer. Demo and seed data are fictional German businesses, e.g. "Küchenstudio Weber" with branches Hamburg, Berlin, München, Köln.
+- Never commit secrets. Use `.env` (gitignored) and keep `.env.example` up to date.
+- Every tenant-scoped table has `tenant_id`. Isolation is enforced with PostgreSQL Row Level Security AND in the API layer. Permission checks happen in the API, never only in the UI.
+- DSGVO: store consent with each lead (consent text version + timestamp + source). Separate consent for marketing and SMS. Design for data export and deletion from day one.
+- Locale: timezone Europe/Berlin; German formats (1.234,56 €, 21.12.2026, 24h time).
+
+## Stack
+- pnpm workspaces monorepo, TypeScript strict everywhere, current Node LTS.
+- `apps/api`: Node.js + Express, zod validation, Drizzle ORM + node-postgres, pg-boss for background jobs, session in an httpOnly secure cookie (no JWT in localStorage), argon2 for passwords.
+- `apps/web`: React + Vite, React Router, TanStack Query, TanStack Table, Tabler Icons (@tabler/icons-react), i18next. Styling with CSS Modules + CSS variables from `packages/ui`. No UI kit.
+- `apps/widget`: vanilla TypeScript, built as one small script that mounts an iframe.
+- `packages/shared`: shared types, zod schemas, channel classification.
+- `packages/ui`: design tokens and base components.
+- Local dev: docker-compose with Postgres 16 and Mailpit. SMS behind a provider interface; a console provider in dev.
+- Tests: Vitest; Supertest for the API.
+- Hosting target: EU region (provider decided later). Keep config 12-factor.
+
+## Design language (Twenty-style look, our own code)
+- Font Inter, base 13px, line-height 1.4, tabular numbers.
+- Colors: app background #F7F7F7, surface #FFFFFF, border #EBEBEB, light border #F1F1F1, hover #FCFCFC, text #333333, secondary text #666666, accent #1E5A47, accent tint #E2EFE7.
+- Channel type colors: Paid #1E5A47, Organic #6E9F89, Direct #B3B3B3.
+- Status chips (background/text): New #F1F1F1/#333333, Contacted #E3F0FA/#0B4F7C, Appointment #EEE8FB/#4B3399, Visited #FCF1DC/#7A4F08, Sale #E2EFE7/#1E5A47, Cancelled #FBE6E6/#8F2424. Warning #FDF8EC with border #F2DFB5 and text #7A4F08.
+- Radius 4px on controls, 8px on panels. 1px borders. No shadows, no gradients.
+- Layout: left sidebar (workspace switcher, search with ⌘K, nav sections "Arbeitsbereich" and "Einrichtung", user at the bottom). Main content sits in a white panel with 8px radius, a 44px header bar and a 40px view toolbar (filter chips, sort, options).
+- Tables: 32px rows, cell borders #F1F1F1, header cells with a field-type icon, row click opens a right-side record drawer.
+- Light theme first; tokens structured so a dark theme can be added later.
+
+## Domain model (MVP 1)
+- tenant, user, membership (user ↔ tenant with role), role (per-module view/edit permissions), location (branch: name, address, timezone, lead contact, backup contact, escalation minutes), user_location_scope.
+- form (widget config per tenant: fields on/off, texts, allowed domains).
+- lead: customer name, email, phone, location, requested appointment time, product interest, consent, utm_source/medium/campaign/content/term, gclid, fbclid, referrer, landing page, channel, channel_type (paid | organic | direct), status, created_at.
+- lead_event (status changes, notifications, acknowledgements), appointment, notification (channel, recipient, delivery status), audit_log.
+- Later: sale (order_no, amount, currency, sale_date, match_status).
+- Lead status: new, contacted, appointment, visited, sale, cancelled.
+- Channel rule: paid if gclid or fbclid is present or utm_medium is cpc, ppc, paid or paid_social; organic if no paid signal and the referrer is a search engine or social network, or utm_medium is organic, social, email or referral; otherwise direct. Channel name comes from utm_source or the referrer host. Attribution is first touch.
+
+## Roadmap
+- Phase 0 – Scaffold: workspaces, TS configs, ESLint + Prettier, docker-compose (Postgres, Mailpit), env handling, API health endpoint, empty web app, GitHub Actions CI (lint, typecheck, test, build), README.
+- Phase 1 – Data model & auth: Drizzle schema and migrations, RLS policies, seed script with fictional data, signup, login, logout, invitations, password reset by email, roles and location scopes, audit log middleware.
+- Phase 2 – Design system & app shell: tokens, base components (Button, Input, Select, Chip, Badge, Table, Panel, Sidebar, Header, Toolbar, Drawer), app layout, i18n de/en, route guards by role.
+- Phase 3 – Widget & lead intake: embeddable widget (branch, date and time, interest, contact, consent), public intake endpoint with rate limiting, honeypot and time-to-submit check, allowed-domain check, UTM and click-id capture, channel classification, duplicate detection by email/phone.
+- Phase 4 – Notifications & escalation: email and SMS to the branch lead on a new lead, signed "acknowledge" link, pg-boss job that escalates to the backup contact and owner after N minutes, customer confirmation email with .ics.
+- Phase 5 – Leads workspace: table view with filters and sort, kanban by status, record drawer with timeline, status changes, appointment calendar per branch.
+- Phase 6 – Overview dashboard: KPI row, funnel (requests → appointments → visited → sales, split by paid/organic/direct), channels table, branches table with response time, recent leads; filters for date range, branch, channel and type.
+- Later (do NOT start): sales import (CSV, webhook) and matching, follow-up alerts, reminders, reports, simple form builder, Google Ads offline conversions, Meta Conversions API, OAuth ad-account linking, billing.
