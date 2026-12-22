@@ -91,6 +91,10 @@ window.addEventListener('message', (event: MessageEvent) => {
     case WIDGET_MESSAGE.submitted:
       // For the website's own analytics; carries no personal data.
       window.dispatchEvent(new CustomEvent('showflow:submitted'));
+      // The form is replaced by a short thank-you note: bring it back into view.
+      if (entry.frame.getBoundingClientRect().top < 0) {
+        entry.frame.scrollIntoView({ block: 'start' });
+      }
       break;
   }
 });

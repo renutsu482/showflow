@@ -101,6 +101,17 @@ describe('notification messages', () => {
     });
     expect(withoutDate.attachments).toBeUndefined();
     expect(withoutDate.text).not.toContain('Preferred time');
+    // A time of day without a day is still passed on.
+    const windowOnly = staffEmail({
+      to: 'lars@weber.example',
+      locale: 'de',
+      kind: 'new_lead',
+      lead: { ...lead, preferredDate: null, timeWindow: 'morning' },
+      branch,
+      ackUrl,
+      escalationMinutes: 15,
+    });
+    expect(windowOnly.text).toContain('Wunschtermin: Vormittag (09:00–12:00 Uhr)');
   });
 
   it('tells the customer about booked, moved and cancelled appointments', () => {

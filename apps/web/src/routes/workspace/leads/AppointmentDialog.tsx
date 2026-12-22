@@ -18,7 +18,7 @@ import { useCreateAppointment, useUpdateAppointment } from '../../../api/hooks';
 import type { LeadAppointment, Location } from '../../../api/types';
 import { errorMessage } from '../../../components/errors';
 import { TIME_ZONE } from '../../../i18n/format';
-import { fromLocal, isoDay, isoTime } from '../../../lib/zoned';
+import { addDays, fromLocal, isoDay, isoTime } from '../../../lib/zoned';
 
 const DURATIONS = [30, 45, 60, 90, 120, 180];
 
@@ -41,7 +41,13 @@ interface Props {
 
 const pad = (n: number) => String(n).padStart(2, '0');
 
-function initial(lead: AppointmentLead, appointment: LeadAppointment | undefined, tz: string) {
+/** Start values of the form; exported for tests. */
+export function initialAppointmentForm(
+  lead: Pick<AppointmentLead, 'locationId' | 'preferredDate' | 'timeWindow'>,
+  appointment: LeadAppointment | undefined,
+  tz: string,
+  now = new Date(),
+) {
   if (appointment) {
     const start = new Date(appointment.startsAt);
     const end = new Date(appointment.endsAt);
@@ -55,10 +61,14 @@ function initial(lead: AppointmentLead, appointment: LeadAppointment | undefined
   }
   // The customer's preferred day and the start of the preferred time window.
   const hour = lead.timeWindow ? TIME_WINDOW_HOURS[lead.timeWindow][0] : 10;
+  const time = `${pad(hour)}:00`;
+  let day = lead.preferredDate ?? isoDay(now, tz);
+  // Never suggest a start that has already passed.
+  if (fromLocal(day, time, tz) <= now) day = addDays(isoDay(now, tz), 1);
   return {
     locationId: lead.locationId ?? '',
-    day: lead.preferredDate ?? isoDay(new Date(), tz),
-    time: `${pad(hour)}:00`,
+    day,
+    time,
     duration: 60,
     note: '',
   };
@@ -72,7 +82,11 @@ export function AppointmentDialog({ lead, appointment, locations, onClose }: Pro
   const mutation = appointment ? update : create;
   const zoneOf = (id: string) => locations.find((l) => l.id === id)?.timezone ?? TIME_ZONE;
   const [form, setForm] = useState(() =>
-    initial(lead, appointment, zoneOf(appointment?.locationId ?? lead.locationId ?? '')),
+    initialAppointmentForm(
+      lead,
+      appointment,
+      zoneOf(appointment?.locationId ?? lead.locationId ?? ''),
+    ),
   );
   const [notify, setNotify] = useState(Boolean(lead.email));
   const [submitted, setSubmitted] = useState(false);

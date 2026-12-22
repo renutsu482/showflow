@@ -37,7 +37,10 @@ export function PreferredTime({
   lead: Pick<LeadListItem, 'preferredDate' | 'timeWindow'>;
 }) {
   const { t } = useTranslation();
-  if (!lead.preferredDate) return <>{t('common.notSet')}</>;
+  if (!lead.preferredDate) {
+    // A time of day without a day is still worth showing.
+    return <>{lead.timeWindow ? t(`timeWindow.${lead.timeWindow}`) : t('common.notSet')}</>;
+  }
   return (
     <>
       {formatDate(`${lead.preferredDate}T12:00:00Z`)}
