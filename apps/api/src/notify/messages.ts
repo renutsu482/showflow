@@ -254,3 +254,104 @@ export function customerEmail(params: {
         });
   return attachments ? { ...message, attachments } : message;
 }
+
+export type AppointmentMessageKind =
+  'appointment_scheduled' | 'appointment_updated' | 'appointment_cancelled';
+
+const timeFormat = (timeZone: string) =>
+  new Intl.DateTimeFormat('de-DE', { timeZone, hour: '2-digit', minute: '2-digit', hour12: false });
+
+/** "21.12.2026, 14:00–15:00 Uhr" in the branch's time zone. */
+export function appointmentTime(start: Date, end: Date, timeZone: string, locale: Locale): string {
+  const day = new Intl.DateTimeFormat('de-DE', {
+    timeZone,
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+  }).format(start);
+  const range = `${timeFormat(timeZone).format(start)}–${timeFormat(timeZone).format(end)}`;
+  return locale === 'de' ? `${day}, ${range} Uhr` : `${day}, ${range}`;
+}
+
+/** Appointment booked, moved or cancelled by the branch. */
+export function appointmentEmail(params: {
+  kind: AppointmentMessageKind;
+  locale: Locale;
+  to: string;
+  name: string;
+  start: Date;
+  end: Date;
+  branch: BranchInfo;
+  ics: string;
+}): MailMessage {
+  const { kind, locale, branch } = params;
+  const where = branch.locationName ?? branch.tenantName;
+  const time = appointmentTime(params.start, params.end, branch.timeZone, locale);
+  const place = branch.address ? `${where}, ${branch.address}` : where;
+  const de = {
+    appointment_scheduled: {
+      subject: `Ihr Termin bei ${branch.tenantName} am ${time}`,
+      lead: 'wir bestätigen Ihren Beratungstermin. Wir freuen uns auf Ihren Besuch.',
+    },
+    appointment_updated: {
+      subject: `Ihr Termin bei ${branch.tenantName} wurde geändert`,
+      lead: 'Ihr Beratungstermin wurde geändert. Hier sind die neuen Angaben.',
+    },
+    appointment_cancelled: {
+      subject: `Ihr Termin bei ${branch.tenantName} wurde abgesagt`,
+      lead: 'Ihr Beratungstermin wurde abgesagt. Bei Fragen melden Sie sich gern bei der Filiale.',
+    },
+  }[kind];
+  const en = {
+    appointment_scheduled: {
+      subject: `Your appointment at ${branch.tenantName} on ${time}`,
+      lead: 'we confirm your consultation appointment and look forward to your visit.',
+    },
+    appointment_updated: {
+      subject: `Your appointment at ${branch.tenantName} has changed`,
+      lead: 'your consultation appointment has changed. These are the new details.',
+    },
+    appointment_cancelled: {
+      subject: `Your appointment at ${branch.tenantName} has been cancelled`,
+      lead: 'your consultation appointment has been cancelled. If you have questions, please contact the branch.',
+    },
+  }[kind];
+  const copy = locale === 'de' ? de : en;
+  const message = renderMail(params.to, copy.subject, {
+    paragraphs: [
+      locale === 'de' ? `Guten Tag ${params.name},` : `Hello ${params.name},`,
+      locale === 'de' ? `${copy.lead[0]!.toUpperCase()}${copy.lead.slice(1)}` : copy.lead,
+      ...(kind === 'appointment_cancelled'
+        ? []
+        : [
+            locale === 'de'
+              ? 'Im Anhang finden Sie den Termin für Ihren Kalender.'
+              : 'The appointment for your calendar is attached.',
+          ]),
+    ],
+    details:
+      locale === 'de'
+        ? [
+            ['Termin', time],
+            ['Filiale', place],
+          ]
+        : [
+            ['Appointment', time],
+            ['Branch', place],
+          ],
+    footer:
+      locale === 'de'
+        ? `Diese E-Mail wurde automatisch versendet, weil Sie bei ${branch.tenantName} einen Termin angefragt haben.`
+        : `This email was sent automatically because you requested an appointment at ${branch.tenantName}.`,
+  });
+  return {
+    ...message,
+    attachments: [
+      {
+        filename: 'termin.ics',
+        content: params.ics,
+        contentType: `text/calendar; charset=utf-8; method=${kind === 'appointment_cancelled' ? 'CANCEL' : 'PUBLISH'}`,
+      },
+    ],
+  };
+}

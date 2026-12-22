@@ -1,0 +1,207 @@
+import { useState, type FormEvent } from 'react';
+import { useTranslation } from 'react-i18next';
+import { TIME_WINDOW_HOURS, type TimeWindow } from '@showflow/shared';
+import {
+  Alert,
+  Button,
+  Checkbox,
+  Dialog,
+  Field,
+  FormRow,
+  FormStack,
+  Input,
+  Select,
+  Textarea,
+} from '@showflow/ui';
+
+import { useCreateAppointment, useUpdateAppointment } from '../../../api/hooks';
+import type { LeadAppointment, Location } from '../../../api/types';
+import { errorMessage } from '../../../components/errors';
+import { TIME_ZONE } from '../../../i18n/format';
+import { fromLocal, isoDay, isoTime } from '../../../lib/zoned';
+
+const DURATIONS = [30, 45, 60, 90, 120, 180];
+
+export interface AppointmentLead {
+  id: string;
+  name: string;
+  email: string;
+  locationId: string | null;
+  preferredDate: string | null;
+  timeWindow: TimeWindow | null;
+}
+
+interface Props {
+  lead: AppointmentLead;
+  /** Edit this appointment instead of booking a new one. */
+  appointment?: LeadAppointment;
+  locations: Location[];
+  onClose: () => void;
+}
+
+const pad = (n: number) => String(n).padStart(2, '0');
+
+function initial(lead: AppointmentLead, appointment: LeadAppointment | undefined, tz: string) {
+  if (appointment) {
+    const start = new Date(appointment.startsAt);
+    const end = new Date(appointment.endsAt);
+    return {
+      locationId: appointment.locationId,
+      day: isoDay(start, tz),
+      time: isoTime(start, tz),
+      duration: Math.round((end.getTime() - start.getTime()) / 60_000),
+      note: appointment.note ?? '',
+    };
+  }
+  // The customer's preferred day and the start of the preferred time window.
+  const hour = lead.timeWindow ? TIME_WINDOW_HOURS[lead.timeWindow][0] : 10;
+  return {
+    locationId: lead.locationId ?? '',
+    day: lead.preferredDate ?? isoDay(new Date(), tz),
+    time: `${pad(hour)}:00`,
+    duration: 60,
+    note: '',
+  };
+}
+
+/** Books or moves an appointment, in the branch's time zone. */
+export function AppointmentDialog({ lead, appointment, locations, onClose }: Props) {
+  const { t } = useTranslation();
+  const create = useCreateAppointment();
+  const update = useUpdateAppointment();
+  const mutation = appointment ? update : create;
+  const zoneOf = (id: string) => locations.find((l) => l.id === id)?.timezone ?? TIME_ZONE;
+  const [form, setForm] = useState(() =>
+    initial(lead, appointment, zoneOf(appointment?.locationId ?? lead.locationId ?? '')),
+  );
+  const [notify, setNotify] = useState(Boolean(lead.email));
+  const [submitted, setSubmitted] = useState(false);
+  const formId = 'appointment-form';
+
+  const durations = DURATIONS.includes(form.duration)
+    ? DURATIONS
+    : [...DURATIONS, form.duration].sort((a, b) => a - b);
+  const missing = !form.locationId || !form.day || !form.time;
+
+  const onSubmit = (event: FormEvent) => {
+    event.preventDefault();
+    setSubmitted(true);
+    if (missing) return;
+    const start = fromLocal(form.day, form.time, zoneOf(form.locationId));
+    const end = new Date(start.getTime() + form.duration * 60_000);
+    const times = { startsAt: start.toISOString(), endsAt: end.toISOString() };
+    const done = { onSuccess: onClose };
+    if (appointment) {
+      update.mutate(
+        {
+          id: appointment.id,
+          locationId: form.locationId,
+          ...times,
+          note: form.note.trim() || null,
+          notifyCustomer: notify,
+        },
+        done,
+      );
+    } else {
+      create.mutate(
+        {
+          leadId: lead.id,
+          locationId: form.locationId,
+          ...times,
+          note: form.note.trim() || null,
+          notifyCustomer: notify,
+        },
+        done,
+      );
+    }
+  };
+
+  return (
+    <Dialog
+      open
+      onClose={onClose}
+      title={appointment ? t('appointments.editTitle') : t('appointments.newTitle')}
+      description={lead.name || undefined}
+      footer={
+        <>
+          <Button onClick={onClose}>{t('common.cancel')}</Button>
+          <Button type="submit" form={formId} variant="primary" loading={mutation.isPending}>
+            {appointment ? t('common.save') : t('appointments.book')}
+          </Button>
+        </>
+      }
+    >
+      <form id={formId} onSubmit={onSubmit} noValidate>
+        <FormStack>
+          {mutation.isError && (
+            <Alert tone="error">
+              {errorMessage(t, mutation.error, {
+                validation_error: t('appointments.invalid'),
+              })}
+            </Alert>
+          )}
+          <Field
+            label={t('appointments.location')}
+            required
+            error={submitted && !form.locationId ? t('validation.required') : undefined}
+          >
+            <Select
+              value={form.locationId}
+              placeholder={t('appointments.chooseLocation')}
+              options={locations.map((l) => ({ value: l.id, label: l.name }))}
+              onChange={(e) => setForm({ ...form, locationId: e.target.value })}
+            />
+          </Field>
+          <FormRow>
+            <Field
+              label={t('appointments.date')}
+              required
+              error={submitted && !form.day ? t('validation.required') : undefined}
+            >
+              <Input
+                type="date"
+                value={form.day}
+                onChange={(e) => setForm({ ...form, day: e.target.value })}
+              />
+            </Field>
+            <Field
+              label={t('appointments.start')}
+              required
+              error={submitted && !form.time ? t('validation.required') : undefined}
+            >
+              <Input
+                type="time"
+                step={300}
+                value={form.time}
+                onChange={(e) => setForm({ ...form, time: e.target.value })}
+              />
+            </Field>
+            <Field label={t('appointments.duration')}>
+              <Select
+                value={String(form.duration)}
+                options={durations.map((d) => ({
+                  value: String(d),
+                  label: t('appointments.minutes', { count: d }),
+                }))}
+                onChange={(e) => setForm({ ...form, duration: Number(e.target.value) })}
+              />
+            </Field>
+          </FormRow>
+          <Field label={t('appointments.note')} hint={t('appointments.noteHint')}>
+            <Textarea
+              rows={3}
+              value={form.note}
+              onChange={(e) => setForm({ ...form, note: e.target.value })}
+            />
+          </Field>
+          <Checkbox
+            label={t('appointments.notify')}
+            checked={notify}
+            disabled={!lead.email}
+            onChange={(e) => setNotify(e.target.checked)}
+          />
+        </FormStack>
+      </form>
+    </Dialog>
+  );
+}

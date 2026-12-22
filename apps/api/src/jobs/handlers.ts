@@ -7,12 +7,13 @@
  * someone acknowledged the lead.
  */
 import type { Locale, NotificationChannel, NotificationKind } from '@showflow/shared';
-import { TIME_WINDOW_HOURS } from '@showflow/shared';
+import { CUSTOMER_NOTIFICATION_KINDS, TIME_WINDOW_HOURS } from '@showflow/shared';
 import { and, asc, eq, sql } from 'drizzle-orm';
 import type { Logger } from 'pino';
 
 import { withContext, type Database, type Transaction } from '../db/client.js';
 import {
+  appointments,
   leadEvents,
   leads,
   locations,
@@ -27,7 +28,9 @@ import { generateToken, hashToken } from '../lib/tokens.js';
 import type { Mailer } from '../mail/mailer.js';
 import { buildIcs } from '../notify/ics.js';
 import {
+  appointmentEmail,
   customerEmail,
+  type AppointmentMessageKind,
   staffEmail,
   staffSms,
   type BranchInfo,
@@ -176,20 +179,35 @@ export async function dispatchLead(deps: WorkerDeps, job: LeadJob): Promise<void
     const people = leadContact
       ? [leadContact]
       : await escalationRecipients(tx, job.tenantId, location?.backupContactMembershipId ?? null);
+    // A lead moved to another branch is dispatched again; the customer was told already.
+    const [confirmed] = await tx
+      .select({ id: notifications.id })
+      .from(notifications)
+      .where(
+        and(eq(notifications.leadId, lead.id), eq(notifications.kind, 'customer_confirmation')),
+      )
+      .limit(1);
     const rows: NewNotification[] = [
       ...staffNotifications('new_lead', people, at, nextActiveTime(at, hours)),
-      {
-        kind: 'customer_confirmation',
-        channel: 'email',
-        recipientUserId: null,
-        recipientAddress: lead.email,
-        scheduledFor: at,
-      },
+      ...(confirmed || !lead.email
+        ? []
+        : [
+            {
+              kind: 'customer_confirmation' as const,
+              channel: 'email' as const,
+              recipientUserId: null,
+              recipientAddress: lead.email,
+              scheduledFor: at,
+            },
+          ]),
     ];
-    const created = await tx
-      .insert(notifications)
-      .values(rows.map((r) => ({ ...r, tenantId: job.tenantId, leadId: lead.id })))
-      .returning({ id: notifications.id, scheduledFor: notifications.scheduledFor });
+    const created =
+      rows.length > 0
+        ? await tx
+            .insert(notifications)
+            .values(rows.map((r) => ({ ...r, tenantId: job.tenantId, leadId: lead.id })))
+            .returning({ id: notifications.id, scheduledFor: notifications.scheduledFor })
+        : [];
 
     const escalationDueAt =
       leadContact && location ? addActiveMinutes(at, location.escalationMinutes, hours) : null;
@@ -296,7 +314,8 @@ export async function sendNotification(deps: WorkerDeps, job: NotificationJob): 
 
       // Staff messages are pointless once someone acknowledged the lead (for example an
       // SMS held back for the night).
-      if (n.kind !== 'customer_confirmation' && lead.acknowledgedAt) {
+      const toCustomer = CUSTOMER_NOTIFICATION_KINDS.includes(n.kind);
+      if (lead.anonymizedAt || (!toCustomer && lead.acknowledgedAt)) {
         await tx
           .update(notifications)
           .set({ status: 'cancelled' })
@@ -309,7 +328,22 @@ export async function sendNotification(deps: WorkerDeps, job: NotificationJob): 
         .from(tenants)
         .where(eq(tenants.id, n.tenantId))
         .limit(1);
-      const location = await loadLocation(tx, lead.locationId);
+      const [appointment] = n.appointmentId
+        ? await tx.select().from(appointments).where(eq(appointments.id, n.appointmentId)).limit(1)
+        : [];
+      // A confirmation or change that is outdated because the appointment was cancelled
+      // meanwhile; the cancellation follows as its own message.
+      if (
+        n.appointmentId &&
+        (!appointment || (n.kind !== 'appointment_cancelled' && appointment.status === 'cancelled'))
+      ) {
+        await tx
+          .update(notifications)
+          .set({ status: 'cancelled' })
+          .where(eq(notifications.id, n.id));
+        return { done: true };
+      }
+      const location = await loadLocation(tx, appointment?.locationId ?? lead.locationId);
       const timeZone = location?.timezone ?? 'Europe/Berlin';
       const branch: BranchInfo = {
         tenantName: tenant?.name ?? '',
@@ -337,6 +371,44 @@ export async function sendNotification(deps: WorkerDeps, job: NotificationJob): 
         createdAt: lead.createdAt,
         duplicateOf,
       };
+
+      if (appointment && n.kind !== 'customer_confirmation' && toCustomer) {
+        const cancelled = n.kind === 'appointment_cancelled';
+        const ics = buildIcs({
+          uid: `appointment-${appointment.id}@showflow`,
+          start: appointment.startsAt,
+          end: appointment.endsAt,
+          stamp: at,
+          sequence: appointment.sequence,
+          method: cancelled ? 'CANCEL' : 'PUBLISH',
+          summary:
+            lead.locale === 'de'
+              ? `Beratungstermin – ${branch.tenantName}`
+              : `Consultation – ${branch.tenantName}`,
+          ...(branch.address
+            ? { location: `${branch.locationName ?? ''}, ${branch.address}` }
+            : {}),
+          status: cancelled ? 'CANCELLED' : 'CONFIRMED',
+        });
+        await tx
+          .update(notifications)
+          .set({ attempts: sql`${notifications.attempts} + 1` })
+          .where(eq(notifications.id, n.id));
+        return {
+          done: false,
+          notification: n,
+          email: appointmentEmail({
+            kind: n.kind as AppointmentMessageKind,
+            locale: lead.locale,
+            to: n.recipientAddress,
+            name: lead.name,
+            start: appointment.startsAt,
+            end: appointment.endsAt,
+            branch,
+            ics,
+          }),
+        };
+      }
 
       if (n.kind === 'customer_confirmation') {
         const slot = requestedSlot(lead, timeZone);

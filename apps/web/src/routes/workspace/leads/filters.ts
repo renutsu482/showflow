@@ -1,0 +1,132 @@
+import {
+  CHANNEL_TYPES,
+  LEAD_SORT_FIELDS,
+  LEAD_STATUSES,
+  type ChannelType,
+  type LeadSortField,
+  type LeadStatus,
+} from '@showflow/shared';
+
+import { leadsSearch } from '../../../api/hooks';
+import { TIME_ZONE } from '../../../i18n/format';
+import { addDays, isoDay } from '../../../lib/zoned';
+
+export const PERIODS = ['all', 'today', '7d', '30d', 'month'] as const;
+export type Period = (typeof PERIODS)[number];
+
+export type LeadView = 'table' | 'board';
+
+/** View state kept in the URL, so a link opens the same view. */
+export interface LeadFilters {
+  view: LeadView;
+  status: LeadStatus[];
+  locationId: string[];
+  channelType: ChannelType[];
+  period: Period;
+  q: string;
+  hideRepeats: boolean;
+  sort: LeadSortField;
+  dir: 'asc' | 'desc';
+  page: number;
+}
+
+export const DEFAULT_FILTERS: LeadFilters = {
+  view: 'table',
+  status: [],
+  locationId: [],
+  channelType: [],
+  period: 'all',
+  q: '',
+  hideRepeats: false,
+  sort: 'createdAt',
+  dir: 'desc',
+  page: 1,
+};
+
+function list<T extends string>(value: string | null, allowed: readonly T[]): T[] {
+  if (!value) return [];
+  return value.split(',').filter((v): v is T => (allowed as readonly string[]).includes(v));
+}
+
+const UUID = /^[0-9a-f-]{36}$/i;
+
+export function parseFilters(params: URLSearchParams): LeadFilters {
+  const sort = params.get('sort');
+  const period = params.get('period');
+  const page = Number(params.get('page'));
+  return {
+    view: params.get('view') === 'board' ? 'board' : 'table',
+    status: list(params.get('status'), LEAD_STATUSES),
+    locationId: (params.get('location') ?? '').split(',').filter((v) => UUID.test(v)),
+    channelType: list(params.get('type'), CHANNEL_TYPES),
+    period: (PERIODS as readonly string[]).includes(period ?? '') ? (period as Period) : 'all',
+    q: (params.get('q') ?? '').slice(0, 100),
+    hideRepeats: params.get('repeats') === 'hide',
+    sort: (LEAD_SORT_FIELDS as readonly string[]).includes(sort ?? '')
+      ? (sort as LeadSortField)
+      : DEFAULT_FILTERS.sort,
+    dir: params.get('dir') === 'asc' ? 'asc' : 'desc',
+    page: Number.isInteger(page) && page > 0 ? page : 1,
+  };
+}
+
+/** Writes the filters into the URL, leaving defaults and other params (e.g. lead) alone. */
+export function writeFilters(params: URLSearchParams, filters: LeadFilters): URLSearchParams {
+  const next = new URLSearchParams(params);
+  const set = (key: string, value: string, fallback = '') => {
+    if (value === fallback) next.delete(key);
+    else next.set(key, value);
+  };
+  set('view', filters.view, 'table');
+  set('status', filters.status.join(','));
+  set('location', filters.locationId.join(','));
+  set('type', filters.channelType.join(','));
+  set('period', filters.period, 'all');
+  set('q', filters.q);
+  set('repeats', filters.hideRepeats ? 'hide' : '');
+  set('sort', filters.sort, DEFAULT_FILTERS.sort);
+  set('dir', filters.dir, DEFAULT_FILTERS.dir);
+  set('page', String(filters.page), '1');
+  return next;
+}
+
+/** Date range of a period, in German days. */
+export function periodRange(period: Period, now = new Date()): { from?: string; to?: string } {
+  const today = isoDay(now, TIME_ZONE);
+  switch (period) {
+    case 'today':
+      return { from: today, to: today };
+    case '7d':
+      return { from: addDays(today, -6), to: today };
+    case '30d':
+      return { from: addDays(today, -29), to: today };
+    case 'month':
+      return { from: `${today.slice(0, 8)}01`, to: today };
+    default:
+      return {};
+  }
+}
+
+/** Query string for the leads API. */
+export function apiSearch(filters: LeadFilters, options: { paged: boolean }): string {
+  return leadsSearch({
+    status: filters.status,
+    locationId: filters.locationId,
+    channelType: filters.channelType,
+    q: filters.q.trim() || undefined,
+    duplicates: filters.hideRepeats ? 'exclude' : undefined,
+    ...periodRange(filters.period),
+    ...(options.paged ? { sort: filters.sort, dir: filters.dir, page: filters.page } : {}),
+  });
+}
+
+export function activeFilterCount(filters: LeadFilters): number {
+  return (
+    (filters.status.length > 0 ? 1 : 0) +
+    (filters.locationId.length > 0 ? 1 : 0) +
+    (filters.channelType.length > 0 ? 1 : 0) +
+    (filters.period !== 'all' ? 1 : 0) +
+    (filters.q ? 1 : 0) +
+    (filters.hideRepeats ? 1 : 0)
+  );
+}

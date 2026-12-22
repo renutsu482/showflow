@@ -340,7 +340,11 @@ function LocationDrawer({
           description={t('locations.deleteDescription', { name: location.name })}
           confirmLabel={t('common.delete')}
           pending={remove.isPending}
-          error={remove.isError ? errorMessage(t, remove.error) : null}
+          error={
+            remove.isError
+              ? errorMessage(t, remove.error, { location_in_use: t('locations.inUse') })
+              : null
+          }
           onCancel={() => setConfirmDelete(false)}
           onConfirm={() => remove.mutate(location.id, { onSuccess: onClose })}
         />

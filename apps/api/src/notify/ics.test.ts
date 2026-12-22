@@ -50,4 +50,20 @@ describe('ics', () => {
       `DESCRIPTION:${'ä'.repeat(60)}`,
     );
   });
+
+  it('cancels an event with the next sequence number', () => {
+    const lines = buildIcs({
+      uid: 'appointment-1@showflow',
+      start: new Date('2027-01-15T13:00:00Z'),
+      end: new Date('2027-01-15T14:00:00Z'),
+      stamp: new Date('2026-12-21T10:00:00Z'),
+      summary: 'Beratungstermin',
+      status: 'CANCELLED',
+      method: 'CANCEL',
+      sequence: 2,
+    }).split('\r\n');
+    expect(lines).toContain('METHOD:CANCEL');
+    expect(lines).toContain('SEQUENCE:2');
+    expect(lines).toContain('STATUS:CANCELLED');
+  });
 });

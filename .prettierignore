@@ -3,3 +3,6 @@ dist
 coverage
 pnpm-lock.yaml
 CLAUDE.md
+
+# Local design-tool cache, not part of the repository
+**/.impeccable/

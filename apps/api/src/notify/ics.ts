@@ -11,6 +11,10 @@ export interface IcsEvent {
   status: 'TENTATIVE' | 'CONFIRMED' | 'CANCELLED';
   /** DTSTAMP; defaults to now. */
   stamp?: Date;
+  /** PUBLISH by default; CANCEL removes the event from the customer's calendar. */
+  method?: 'PUBLISH' | 'CANCEL';
+  /** Revision of the event; calendars apply the highest one. */
+  sequence?: number;
 }
 
 const utc = (date: Date) =>
@@ -55,9 +59,10 @@ export function buildIcs(event: IcsEvent): string {
     'VERSION:2.0',
     'PRODID:-//Showflow//Appointment requests//DE',
     'CALSCALE:GREGORIAN',
-    'METHOD:PUBLISH',
+    `METHOD:${event.method ?? 'PUBLISH'}`,
     'BEGIN:VEVENT',
     `UID:${event.uid}`,
+    ...(event.sequence ? [`SEQUENCE:${event.sequence}`] : []),
     `DTSTAMP:${utc(event.stamp ?? new Date())}`,
     `DTSTART:${utc(event.start)}`,
     `DTEND:${utc(event.end)}`,

@@ -1,0 +1,173 @@
+import {
+  DndContext,
+  KeyboardSensor,
+  PointerSensor,
+  useDraggable,
+  useDroppable,
+  useSensor,
+  useSensors,
+  type Announcements,
+  type DragEndEvent,
+} from '@dnd-kit/core';
+import type { LeadStatus } from '@showflow/shared';
+import { useMemo } from 'react';
+import { useTranslation } from 'react-i18next';
+import { Alert, cx } from '@showflow/ui';
+
+import { useMoveLead } from '../../../api/hooks';
+import type { LeadBoard, LeadListItem } from '../../../api/types';
+import { errorMessage } from '../../../components/errors';
+import { formatDateTime, formatNumber } from '../../../i18n/format';
+import { AckBadge, ChannelLabel, LeadName, LeadStatusChip } from './LeadBits';
+import styles from './leads.module.css';
+
+interface Props {
+  board: LeadBoard;
+  editable: boolean;
+  selectedId: string | null;
+  onOpen: (lead: LeadListItem) => void;
+}
+
+function Card({
+  lead,
+  editable,
+  selected,
+  onOpen,
+}: {
+  lead: LeadListItem;
+  editable: boolean;
+  selected: boolean;
+  onOpen: () => void;
+}) {
+  const { attributes, listeners, setNodeRef, transform, isDragging } = useDraggable({
+    id: lead.id,
+    data: { status: lead.status, name: lead.name },
+    disabled: !editable,
+  });
+  return (
+    <div
+      ref={setNodeRef}
+      className={cx(styles.card, selected && styles.cardSelected, isDragging && styles.dragging)}
+      style={transform ? { transform: `translate(${transform.x}px, ${transform.y}px)` } : undefined}
+      {...attributes}
+      {...listeners}
+      // Enter opens the record; space picks the card up (dnd-kit keyboard sensor).
+      onKeyDown={(event) => {
+        if (event.key === 'Enter') onOpen();
+        else listeners?.onKeyDown?.(event);
+      }}
+      onClick={onOpen}
+    >
+      <div className={styles.cardTop}>
+        <LeadName lead={lead} />
+        <AckBadge lead={lead} />
+      </div>
+      <div className={styles.cardMeta}>
+        <span>{lead.locationName ?? '—'}</span>
+        <ChannelLabel channel={lead.channel} type={lead.channelType} />
+      </div>
+      <div className={styles.cardTime}>{formatDateTime(lead.createdAt)}</div>
+    </div>
+  );
+}
+
+function Column({
+  column,
+  children,
+}: {
+  column: LeadBoard['columns'][number];
+  children: React.ReactNode;
+}) {
+  const { t } = useTranslation();
+  const { setNodeRef, isOver } = useDroppable({ id: column.status });
+  return (
+    <section
+      ref={setNodeRef}
+      className={cx(styles.column, isOver && styles.columnOver)}
+      aria-label={t(`leadStatus.${column.status}`)}
+    >
+      <header className={styles.columnHeader}>
+        <LeadStatusChip status={column.status} />
+        <span className={styles.count}>{formatNumber(column.total)}</span>
+      </header>
+      <div className={styles.cards}>{children}</div>
+      {column.total > column.leads.length && (
+        <p className={styles.more}>
+          {t('leads.board.more', { count: column.total - column.leads.length })}
+        </p>
+      )}
+    </section>
+  );
+}
+
+/** Kanban by status. Dragging a card sets the status; also works with the keyboard. */
+export function LeadsBoard({ board, editable, selectedId, onOpen }: Props) {
+  const { t } = useTranslation();
+  const move = useMoveLead();
+  const sensors = useSensors(
+    // A small distance keeps a click a click.
+    useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
+    useSensor(KeyboardSensor),
+  );
+
+  const label = (status: unknown) => t(`leadStatus.${String(status)}`);
+  const nameOf = (data: unknown) =>
+    (data as { name?: string } | undefined)?.name || t('common.notSet');
+  const announcements = useMemo<Announcements>(
+    () => ({
+      onDragStart: ({ active }) => t('leads.board.picked', { name: nameOf(active.data.current) }),
+      onDragOver: ({ active, over }) =>
+        over
+          ? t('leads.board.over', { name: nameOf(active.data.current), status: label(over.id) })
+          : undefined,
+      onDragEnd: ({ active, over }) =>
+        over
+          ? t('leads.board.dropped', { name: nameOf(active.data.current), status: label(over.id) })
+          : t('leads.board.cancelled'),
+      onDragCancel: () => t('leads.board.cancelled'),
+    }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [t],
+  );
+
+  const onDragEnd = ({ active, over }: DragEndEvent) => {
+    const from = (active.data.current as { status?: LeadStatus } | undefined)?.status;
+    const to = over?.id as LeadStatus | undefined;
+    if (!to || to === from) return;
+    move.mutate({ id: String(active.id), status: to });
+  };
+
+  return (
+    <>
+      {move.isError && (
+        <div className={styles.notice}>
+          <Alert tone="error">{errorMessage(t, move.error)}</Alert>
+        </div>
+      )}
+      <DndContext
+        sensors={sensors}
+        onDragEnd={onDragEnd}
+        accessibility={{
+          announcements,
+          screenReaderInstructions: { draggable: t('leads.board.instructions') },
+        }}
+      >
+        <div className={styles.board}>
+          {board.columns.map((column) => (
+            <Column key={column.status} column={column}>
+              {column.leads.map((lead) => (
+                <Card
+                  key={lead.id}
+                  lead={lead}
+                  editable={editable}
+                  selected={selectedId === lead.id}
+                  onOpen={() => onOpen(lead)}
+                />
+              ))}
+            </Column>
+          ))}
+        </div>
+      </DndContext>
+    </>
+  );
+}

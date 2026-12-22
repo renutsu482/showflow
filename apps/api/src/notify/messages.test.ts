@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
-import { customerEmail, staffEmail, staffSms, timeWindowLabel, type LeadInfo } from './messages.js';
+import {
+  appointmentEmail,
+  customerEmail,
+  staffEmail,
+  staffSms,
+  timeWindowLabel,
+  type LeadInfo,
+} from './messages.js';
 
 const lead: LeadInfo = {
   name: 'Anna Schmidt',
@@ -94,6 +101,27 @@ describe('notification messages', () => {
     });
     expect(withoutDate.attachments).toBeUndefined();
     expect(withoutDate.text).not.toContain('Preferred time');
+  });
+
+  it('tells the customer about booked, moved and cancelled appointments', () => {
+    const base = {
+      to: 'anna@example.com',
+      name: 'Anna Schmidt',
+      start: new Date('2027-01-15T13:00:00Z'),
+      end: new Date('2027-01-15T14:00:00Z'),
+      branch,
+      ics: 'BEGIN:VCALENDAR',
+    };
+    const booked = appointmentEmail({ ...base, kind: 'appointment_scheduled', locale: 'de' });
+    expect(booked.subject).toBe('Ihr Termin bei Küchenstudio Weber am 15.01.2027, 14:00–15:00 Uhr');
+    expect(booked.attachments?.[0]?.contentType).toBe(
+      'text/calendar; charset=utf-8; method=PUBLISH',
+    );
+    const cancelled = appointmentEmail({ ...base, kind: 'appointment_cancelled', locale: 'en' });
+    expect(cancelled.subject).toBe('Your appointment at Küchenstudio Weber has been cancelled');
+    expect(cancelled.attachments?.[0]?.contentType).toBe(
+      'text/calendar; charset=utf-8; method=CANCEL',
+    );
   });
 
   it('escapes HTML in user-provided values', () => {

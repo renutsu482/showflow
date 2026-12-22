@@ -1,5 +1,12 @@
 import { z } from 'zod';
 
+import {
+  APPOINTMENT_STATUSES,
+  CHANNEL_TYPES,
+  LEAD_SORT_FIELDS,
+  LEAD_STATUSES,
+  LEADS_PAGE_SIZE,
+} from './constants.js';
 import { permissionsSchema } from './permissions.js';
 
 export const LOCALES = ['de', 'en'] as const;
@@ -147,3 +154,96 @@ export type UpdateProfileBody = z.infer<typeof updateProfileBodySchema>;
 export const ackBodySchema = z.object({
   token: z.string().min(20).max(100),
 });
+
+// --- Leads workspace --------------------------------------------------------------
+
+const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+/** Comma-separated list in a query string, e.g. status=new,contacted. */
+const csv = <T extends z.ZodType<unknown, string>>(item: T) =>
+  z
+    .string()
+    .transform((v) => v.split(',').filter(Boolean))
+    .pipe(z.array(item).max(50));
+
+export const leadsQuerySchema = z.object({
+  status: csv(z.enum(LEAD_STATUSES)).optional(),
+  locationId: csv(uuidSchema).optional(),
+  channelType: csv(z.enum(CHANNEL_TYPES)).optional(),
+  channel: z.string().trim().min(1).max(200).optional(),
+  /** Received on or after this day (Europe/Berlin). */
+  from: isoDate.optional(),
+  /** Received on or before this day (Europe/Berlin). */
+  to: isoDate.optional(),
+  /** Name, email or phone. */
+  q: z.string().trim().min(1).max(100).optional(),
+  duplicates: z.enum(['include', 'exclude']).default('include'),
+  sort: z.enum(LEAD_SORT_FIELDS).default('createdAt'),
+  dir: z.enum(['asc', 'desc']).default('desc'),
+  page: z.coerce.number().int().min(1).max(10_000).default(1),
+  pageSize: z.coerce.number().int().min(1).max(200).default(LEADS_PAGE_SIZE),
+});
+export type LeadsQuery = z.infer<typeof leadsQuerySchema>;
+
+export const updateLeadBodySchema = z
+  .object({
+    status: z.enum(LEAD_STATUSES).optional(),
+    /** Optional note when cancelling. */
+    reason: z.string().trim().max(500).optional(),
+    locationId: uuidSchema.optional(),
+    interest: z.string().trim().max(100).nullable().optional(),
+  })
+  .refine((b) => b.status !== undefined || b.locationId !== undefined || b.interest !== undefined, {
+    message: 'Nothing to update',
+  });
+export type UpdateLeadBody = z.infer<typeof updateLeadBodySchema>;
+
+export const leadNoteBodySchema = z.object({ text: z.string().trim().min(1).max(5000) });
+
+export const appointmentBodySchema = z
+  .object({
+    leadId: uuidSchema,
+    locationId: uuidSchema,
+    startsAt: z.iso.datetime({ offset: true }),
+    endsAt: z.iso.datetime({ offset: true }),
+    note: z.string().trim().max(2000).nullable().optional(),
+    notifyCustomer: z.boolean().default(true),
+  })
+  .refine((b) => new Date(b.endsAt) > new Date(b.startsAt), {
+    message: 'End must be after start',
+    path: ['endsAt'],
+  })
+  .refine((b) => new Date(b.endsAt).getTime() - new Date(b.startsAt).getTime() <= 12 * 3_600_000, {
+    message: 'An appointment lasts at most 12 hours',
+    path: ['endsAt'],
+  });
+export type AppointmentBody = z.input<typeof appointmentBodySchema>;
+
+export const updateAppointmentBodySchema = z
+  .object({
+    locationId: uuidSchema.optional(),
+    startsAt: z.iso.datetime({ offset: true }).optional(),
+    endsAt: z.iso.datetime({ offset: true }).optional(),
+    status: z.enum(APPOINTMENT_STATUSES).optional(),
+    note: z.string().trim().max(2000).nullable().optional(),
+    notifyCustomer: z.boolean().default(true),
+  })
+  .refine((b) => (b.startsAt === undefined) === (b.endsAt === undefined), {
+    message: 'Start and end change together',
+    path: ['endsAt'],
+  })
+  .refine((b) => !b.startsAt || !b.endsAt || new Date(b.endsAt) > new Date(b.startsAt), {
+    message: 'End must be after start',
+    path: ['endsAt'],
+  });
+export type UpdateAppointmentBody = z.input<typeof updateAppointmentBodySchema>;
+
+export const appointmentsQuerySchema = z
+  .object({
+    locationId: uuidSchema.optional(),
+    from: z.iso.datetime({ offset: true }),
+    to: z.iso.datetime({ offset: true }),
+  })
+  .refine((q) => new Date(q.to).getTime() - new Date(q.from).getTime() <= 62 * 86_400_000, {
+    message: 'At most 62 days',
+    path: ['to'],
+  });

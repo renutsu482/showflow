@@ -1,0 +1,596 @@
+import { useMemo, useState, type ReactNode } from 'react';
+import type { TFunction } from 'i18next';
+import { useTranslation } from 'react-i18next';
+import { IconCalendarPlus, IconDots, IconDownload, IconTrash } from '@tabler/icons-react';
+import { LEAD_STATUSES, type AppointmentStatus, type LeadStatus } from '@showflow/shared';
+import {
+  Alert,
+  Badge,
+  Button,
+  Drawer,
+  Field,
+  IconButton,
+  Menu,
+  Select,
+  Spinner,
+  Textarea,
+} from '@showflow/ui';
+
+import {
+  downloadLeadExport,
+  useAcknowledgeLead,
+  useAddNote,
+  useDeleteLead,
+  useLead,
+  useUpdateAppointment,
+  useUpdateLead,
+} from '../../../api/hooks';
+import type {
+  LeadAppointment,
+  LeadDetail,
+  LeadEvent,
+  LeadNotification,
+  Location,
+} from '../../../api/types';
+import { ConfirmDialog } from '../../../components/ConfirmDialog';
+import { errorMessage } from '../../../components/errors';
+import { formatDateTime } from '../../../i18n/format';
+import { isoTime } from '../../../lib/zoned';
+import { AppointmentDialog } from './AppointmentDialog';
+import { AckBadge, ChannelLabel, LeadStatusChip, PreferredTime } from './LeadBits';
+import styles from './leads.module.css';
+
+interface Props {
+  id: string;
+  onClose: () => void;
+  onOpenLead: (id: string) => void;
+  locations: Location[];
+  editable: boolean;
+  isOwner: boolean;
+}
+
+type TimelineItem =
+  | { key: string; at: string; kind: 'event'; event: LeadEvent }
+  | { key: string; at: string; kind: 'notification'; notification: LeadNotification };
+
+function Section({
+  title,
+  children,
+  action,
+}: {
+  title: string;
+  children: ReactNode;
+  action?: ReactNode;
+}) {
+  return (
+    <section className={styles.section}>
+      <header className={styles.sectionHeader}>
+        <h3>{title}</h3>
+        {action}
+      </header>
+      {children}
+    </section>
+  );
+}
+
+function eventText(t: TFunction, event: LeadEvent, locations: Location[]): string {
+  const d = event.data;
+  const locationName = (id: unknown) =>
+    locations.find((l) => l.id === id)?.name ?? t('common.notSet');
+  switch (event.type) {
+    case 'status_changed':
+      return t(d.automatic ? 'timeline.statusAuto' : 'timeline.status', {
+        from: t(`leadStatus.${String(d.from)}`),
+        to: t(`leadStatus.${String(d.to)}`),
+      });
+    case 'location_changed':
+      return t('timeline.location', { from: locationName(d.from), to: locationName(d.to) });
+    case 'acknowledged':
+      return d.via === 'app' ? t('timeline.acknowledgedApp') : t('timeline.acknowledged');
+    case 'appointment_scheduled':
+    case 'appointment_updated':
+    case 'appointment_completed':
+    case 'appointment_no_show':
+    case 'appointment_cancelled':
+      return t(`timeline.${event.type}`, {
+        time: typeof d.startsAt === 'string' ? formatDateTime(d.startsAt) : '',
+      });
+    default:
+      return t(`timeline.${event.type}`, { defaultValue: event.type });
+  }
+}
+
+function notificationText(t: TFunction, n: LeadNotification): string {
+  const who =
+    n.recipient === 'customer' ? t('timeline.customer') : (n.recipientName ?? t('common.notSet'));
+  return t('timeline.message', {
+    kind: t(`notificationKind.${n.kind}`),
+    channel: t(`channel.${n.channel}`),
+    who,
+  });
+}
+
+const notificationTone = (status: LeadNotification['status']) =>
+  status === 'sent' ? 'accent' : status === 'failed' ? 'danger' : 'neutral';
+
+export function LeadDrawer({ id, onClose, onOpenLead, locations, editable, isOwner }: Props) {
+  const { t } = useTranslation();
+  const query = useLead(id);
+  const detail = query.data;
+
+  return (
+    <Drawer
+      open
+      onClose={onClose}
+      closeLabel={t('common.close')}
+      title={detail ? detail.lead.name || t('common.notSet') : t('leads.drawerTitle')}
+      titleAddon={detail && <LeadStatusChip status={detail.lead.status} />}
+    >
+      {query.isPending ? (
+        <div className={styles.drawerLoading}>
+          <Spinner size={18} label={t('common.loading')} />
+        </div>
+      ) : query.isError || !detail ? (
+        <Alert tone="error">{errorMessage(t, query.error)}</Alert>
+      ) : (
+        <LeadBody
+          detail={detail}
+          locations={locations}
+          editable={editable}
+          isOwner={isOwner}
+          onOpenLead={onOpenLead}
+          onDeleted={onClose}
+        />
+      )}
+    </Drawer>
+  );
+}
+
+function LeadBody({
+  detail,
+  locations,
+  editable,
+  isOwner,
+  onOpenLead,
+  onDeleted,
+}: {
+  detail: LeadDetail;
+  locations: Location[];
+  editable: boolean;
+  isOwner: boolean;
+  onOpenLead: (id: string) => void;
+  onDeleted: () => void;
+}) {
+  const { t } = useTranslation();
+  const { lead } = detail;
+  const update = useUpdateLead(lead.id);
+  const acknowledge = useAcknowledgeLead(lead.id);
+  const addNote = useAddNote(lead.id);
+  const remove = useDeleteLead();
+  const updateAppointment = useUpdateAppointment();
+  const [note, setNote] = useState('');
+  const [cancelReason, setCancelReason] = useState<string | null>(null);
+  const [booking, setBooking] = useState<LeadAppointment | 'new' | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [exportError, setExportError] = useState<unknown>(null);
+
+  const timeline = useMemo<TimelineItem[]>(
+    () =>
+      [
+        ...detail.events
+          // Sent messages are listed with their delivery state below.
+          .filter((e) => e.type !== 'notification_sent' && e.type !== 'notification_failed')
+          .map((event) => ({
+            key: `e${event.id}`,
+            at: event.createdAt,
+            kind: 'event' as const,
+            event,
+          })),
+        ...detail.notifications.map((notification) => ({
+          key: `n${notification.id}`,
+          at: notification.sentAt ?? notification.createdAt,
+          kind: 'notification' as const,
+          notification,
+        })),
+      ].sort((a, b) => b.at.localeCompare(a.at)),
+    [detail],
+  );
+
+  const setStatus = (status: LeadStatus) => {
+    if (status === 'cancelled') {
+      setCancelReason('');
+      return;
+    }
+    update.mutate({ status });
+  };
+
+  const setAppointmentStatus = (appointment: LeadAppointment, status: AppointmentStatus) =>
+    updateAppointment.mutate({ id: appointment.id, status, notifyCustomer: true });
+
+  const mutationError = update.error ?? acknowledge.error ?? updateAppointment.error;
+
+  return (
+    <div className={styles.drawerBody}>
+      {mutationError && <Alert tone="error">{errorMessage(t, mutationError)}</Alert>}
+
+      {!lead.acknowledgedAt ? (
+        <Alert
+          tone="warning"
+          title={lead.escalatedAt ? t('leads.ack.escalatedTitle') : t('leads.ack.openTitle')}
+        >
+          {t('leads.ack.explain')}
+          {editable && (
+            <div className={styles.alertAction}>
+              <Button
+                size="sm"
+                variant="primary"
+                loading={acknowledge.isPending}
+                onClick={() => acknowledge.mutate(undefined)}
+              >
+                {t('leads.ack.action')}
+              </Button>
+            </div>
+          )}
+        </Alert>
+      ) : (
+        <p className={styles.muted}>
+          {t('leads.ack.by', {
+            name: lead.acknowledgedBy ?? t('common.notSet'),
+            time: formatDateTime(lead.acknowledgedAt),
+          })}
+        </p>
+      )}
+
+      <div className={styles.controls}>
+        <Field label={t('leads.columns.status')}>
+          <Select
+            value={lead.status}
+            disabled={!editable || update.isPending}
+            options={LEAD_STATUSES.map((s) => ({ value: s, label: t(`leadStatus.${s}`) }))}
+            onChange={(e) => setStatus(e.target.value as LeadStatus)}
+          />
+        </Field>
+        <Field label={t('leads.columns.location')}>
+          <Select
+            value={lead.locationId ?? ''}
+            disabled={!editable || update.isPending}
+            placeholder={t('common.notSet')}
+            options={locations.map((l) => ({ value: l.id, label: l.name }))}
+            onChange={(e) => e.target.value && update.mutate({ locationId: e.target.value })}
+          />
+        </Field>
+      </div>
+      {editable && !lead.acknowledgedAt && <p className={styles.hint}>{t('leads.locationHint')}</p>}
+
+      {cancelReason !== null && (
+        <div className={styles.inlineForm}>
+          <Field label={t('leads.cancelReason')} hint={t('common.optional')}>
+            <Textarea
+              rows={2}
+              value={cancelReason}
+              onChange={(e) => setCancelReason(e.target.value)}
+            />
+          </Field>
+          <div className={styles.inlineButtons}>
+            <Button size="sm" onClick={() => setCancelReason(null)}>
+              {t('common.cancel')}
+            </Button>
+            <Button
+              size="sm"
+              variant="primary"
+              loading={update.isPending}
+              onClick={() =>
+                update.mutate(
+                  { status: 'cancelled', reason: cancelReason.trim() || undefined },
+                  { onSuccess: () => setCancelReason(null) },
+                )
+              }
+            >
+              {t('leads.cancelLead')}
+            </Button>
+          </div>
+        </div>
+      )}
+
+      <Section title={t('leads.sections.contact')}>
+        <dl className={styles.facts}>
+          <dt>{t('leads.fields.email')}</dt>
+          <dd>
+            {lead.email.includes('•') ? (
+              lead.email
+            ) : (
+              <a href={`mailto:${lead.email}`}>{lead.email}</a>
+            )}
+          </dd>
+          <dt>{t('leads.fields.phone')}</dt>
+          <dd>
+            {lead.phone.includes('•') ? lead.phone : <a href={`tel:${lead.phone}`}>{lead.phone}</a>}
+          </dd>
+          <dt>{t('leads.fields.language')}</dt>
+          <dd>{t(`languages.${lead.locale}`)}</dd>
+          <dt>{t('leads.columns.preferred')}</dt>
+          <dd>
+            <PreferredTime lead={lead} />
+          </dd>
+          <dt>{t('leads.fields.interest')}</dt>
+          <dd>{lead.interest ?? t('common.notSet')}</dd>
+          <dt>{t('leads.columns.received')}</dt>
+          <dd>{formatDateTime(lead.createdAt)}</dd>
+          <dt>{t('leads.columns.ack')}</dt>
+          <dd>
+            <AckBadge lead={lead} />
+          </dd>
+        </dl>
+        {lead.duplicateOf && (
+          <p className={styles.hint}>
+            {t('leads.repeatOf', { time: formatDateTime(lead.duplicateOf.createdAt) })}{' '}
+            <button
+              type="button"
+              className={styles.link}
+              onClick={() => onOpenLead(lead.duplicateOf!.id)}
+            >
+              {t('leads.openFirst')}
+            </button>
+          </p>
+        )}
+        {lead.repeatCount > 0 && (
+          <p className={styles.hint}>{t('leads.repeats', { count: lead.repeatCount })}</p>
+        )}
+      </Section>
+
+      <Section
+        title={t('leads.sections.appointments')}
+        action={
+          editable && (
+            <Button
+              size="sm"
+              icon={<IconCalendarPlus size={14} />}
+              onClick={() => setBooking('new')}
+            >
+              {t('appointments.book')}
+            </Button>
+          )
+        }
+      >
+        {detail.appointments.length === 0 ? (
+          <p className={styles.muted}>{t('appointments.none')}</p>
+        ) : (
+          <ul className={styles.list}>
+            {detail.appointments.map((a) => (
+              <li key={a.id} className={styles.listItem}>
+                <div>
+                  <div>
+                    {formatDateTime(a.startsAt)}–{isoTime(new Date(a.endsAt), lead.timezone)}
+                  </div>
+                  <div className={styles.muted}>
+                    {a.locationName}
+                    {a.note ? ` · ${a.note}` : ''}
+                  </div>
+                </div>
+                <span className={styles.listEnd}>
+                  <Badge
+                    tone={
+                      a.status === 'cancelled'
+                        ? 'danger'
+                        : a.status === 'completed'
+                          ? 'accent'
+                          : 'neutral'
+                    }
+                  >
+                    {t(`appointmentStatus.${a.status}`)}
+                  </Badge>
+                  {editable && a.status === 'scheduled' && (
+                    <Menu
+                      label={t('appointments.actions')}
+                      align="end"
+                      trigger={(props) => (
+                        <IconButton
+                          {...props}
+                          size="sm"
+                          icon={<IconDots size={14} />}
+                          label={t('appointments.actions')}
+                        />
+                      )}
+                      items={[
+                        {
+                          id: 'edit',
+                          label: t('appointments.edit'),
+                          onSelect: () => setBooking(a),
+                        },
+                        {
+                          id: 'completed',
+                          label: t('appointments.markCompleted'),
+                          onSelect: () => setAppointmentStatus(a, 'completed'),
+                        },
+                        {
+                          id: 'no_show',
+                          label: t('appointments.markNoShow'),
+                          onSelect: () => setAppointmentStatus(a, 'no_show'),
+                        },
+                        {
+                          id: 'cancel',
+                          label: t('appointments.cancel'),
+                          danger: true,
+                          onSelect: () => setAppointmentStatus(a, 'cancelled'),
+                        },
+                      ]}
+                    />
+                  )}
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Section>
+
+      <Section title={t('leads.sections.source')}>
+        <dl className={styles.facts}>
+          <dt>{t('leads.columns.channel')}</dt>
+          <dd>
+            <ChannelLabel channel={lead.channel} type={lead.channelType} />
+          </dd>
+          {(
+            [
+              ['utm_source', lead.utmSource],
+              ['utm_medium', lead.utmMedium],
+              ['utm_campaign', lead.utmCampaign],
+              ['utm_content', lead.utmContent],
+              ['utm_term', lead.utmTerm],
+              ['gclid', lead.gclid],
+              ['fbclid', lead.fbclid],
+            ] as const
+          )
+            .filter(([, value]) => value)
+            .map(([key, value]) => (
+              <FactRow key={key} label={key} value={value!} mono />
+            ))}
+          {lead.referrer && <FactRow label={t('leads.fields.referrer')} value={lead.referrer} />}
+          {lead.landingPage && (
+            <FactRow label={t('leads.fields.landingPage')} value={lead.landingPage} />
+          )}
+        </dl>
+      </Section>
+
+      <Section title={t('leads.sections.consents')}>
+        <ul className={styles.list}>
+          {detail.consents.map((c) => (
+            <li key={c.kind} className={styles.consent}>
+              <div className={styles.listItem}>
+                <span>{t(`consentKind.${c.kind}`)}</span>
+                <Badge tone={c.granted ? 'accent' : 'neutral'}>
+                  {c.granted ? t('leads.consentGiven') : t('leads.consentNotGiven')}
+                </Badge>
+              </div>
+              <details>
+                <summary className={styles.muted}>
+                  {t('leads.consentDetails', { time: formatDateTime(c.createdAt) })}
+                </summary>
+                <p className={styles.consentText}>{c.text}</p>
+              </details>
+            </li>
+          ))}
+        </ul>
+      </Section>
+
+      <Section title={t('leads.sections.timeline')}>
+        {editable && (
+          <form
+            className={styles.inlineForm}
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (note.trim()) addNote.mutate(note.trim(), { onSuccess: () => setNote('') });
+            }}
+          >
+            <Field
+              label={t('leads.note')}
+              error={addNote.isError ? errorMessage(t, addNote.error) : undefined}
+            >
+              <Textarea rows={2} value={note} onChange={(e) => setNote(e.target.value)} />
+            </Field>
+            <div className={styles.inlineButtons}>
+              <Button type="submit" size="sm" disabled={!note.trim()} loading={addNote.isPending}>
+                {t('leads.addNote')}
+              </Button>
+            </div>
+          </form>
+        )}
+        <ol className={styles.timeline}>
+          {timeline.map((item) => (
+            <li key={item.key} className={styles.timelineItem}>
+              <span className={styles.timelineTime}>{formatDateTime(item.at)}</span>
+              {item.kind === 'event' ? (
+                <div>
+                  {item.event.type === 'note' ? (
+                    <p className={styles.note}>
+                      {typeof item.event.data.text === 'string'
+                        ? item.event.data.text
+                        : t('timeline.noteHidden')}
+                    </p>
+                  ) : (
+                    <span>{eventText(t, item.event, locations)}</span>
+                  )}
+                  {typeof item.event.data.reason === 'string' && (
+                    <p className={styles.muted}>{item.event.data.reason}</p>
+                  )}
+                  {item.event.actorName && (
+                    <span className={styles.muted}> · {item.event.actorName}</span>
+                  )}
+                </div>
+              ) : (
+                <div className={styles.listItem}>
+                  <span>{notificationText(t, item.notification)}</span>
+                  <Badge tone={notificationTone(item.notification.status)}>
+                    {t(`notificationStatus.${item.notification.status}`)}
+                  </Badge>
+                </div>
+              )}
+            </li>
+          ))}
+        </ol>
+      </Section>
+
+      {isOwner && (
+        <Section title={t('leads.sections.privacy')}>
+          <p className={styles.muted}>{t('leads.privacyHint')}</p>
+          {exportError !== null && <Alert tone="error">{errorMessage(t, exportError)}</Alert>}
+          <div className={styles.inlineButtons}>
+            <Button
+              size="sm"
+              icon={<IconDownload size={14} />}
+              onClick={() => {
+                setExportError(null);
+                downloadLeadExport(lead.id).catch(setExportError);
+              }}
+            >
+              {t('leads.export')}
+            </Button>
+            <Button
+              size="sm"
+              variant="danger"
+              icon={<IconTrash size={14} />}
+              onClick={() => setConfirmDelete(true)}
+            >
+              {t('leads.delete')}
+            </Button>
+          </div>
+        </Section>
+      )}
+
+      {booking && (
+        <AppointmentDialog
+          lead={lead}
+          appointment={booking === 'new' ? undefined : booking}
+          locations={locations}
+          onClose={() => setBooking(null)}
+        />
+      )}
+
+      <ConfirmDialog
+        open={confirmDelete}
+        title={t('leads.deleteTitle')}
+        description={t('leads.deleteDescription')}
+        confirmLabel={t('leads.deleteConfirm')}
+        pending={remove.isPending}
+        error={remove.isError ? errorMessage(t, remove.error) : null}
+        onCancel={() => setConfirmDelete(false)}
+        onConfirm={() =>
+          remove.mutate(lead.id, {
+            onSuccess: () => {
+              setConfirmDelete(false);
+              onDeleted();
+            },
+          })
+        }
+      />
+    </div>
+  );
+}
+
+function FactRow({ label, value, mono }: { label: string; value: string; mono?: boolean }) {
+  return (
+    <>
+      <dt>{label}</dt>
+      <dd className={mono ? styles.mono : undefined}>{value}</dd>
+    </>
+  );
+}

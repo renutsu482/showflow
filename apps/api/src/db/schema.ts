@@ -7,6 +7,7 @@
  * the policies live in the hand-written SQL migration in ./drizzle.
  */
 import type {
+  AppointmentStatus,
   ChannelType,
   ConsentKind,
   FormFields,
@@ -340,6 +341,8 @@ export const leads = pgTable(
     /** First acknowledgement by a branch contact, backup or owner. */
     acknowledgedAt: timestamp({ withTimezone: true }),
     acknowledgedByUserId: uuid().references(() => users.id, { onDelete: 'set null' }),
+    /** Personal data removed on request (DSGVO); the row stays for statistics. */
+    anonymizedAt: timestamp({ withTimezone: true }),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
@@ -423,6 +426,8 @@ export const notifications = pgTable(
       .notNull()
       .references(() => leads.id, { onDelete: 'cascade' }),
     kind: text().$type<NotificationKind>().notNull(),
+    /** Appointment the customer is told about (appointment_* kinds). */
+    appointmentId: uuid().references((): AnyPgColumn => appointments.id, { onDelete: 'cascade' }),
     channel: text().$type<NotificationChannel>().notNull(),
     /** Staff recipient; null for the customer confirmation. */
     recipientUserId: uuid().references(() => users.id, { onDelete: 'set null' }),
@@ -446,9 +451,43 @@ export const notifications = pgTable(
     index().on(t.tenantId, t.createdAt),
     check(
       'notifications_kind',
-      sql`${t.kind} in ('new_lead', 'escalation', 'customer_confirmation')`,
+      sql`${t.kind} in ('new_lead', 'escalation', 'customer_confirmation', 'appointment_scheduled', 'appointment_updated', 'appointment_cancelled')`,
     ),
     check('notifications_channel', sql`${t.channel} in ('email', 'sms')`),
     check('notifications_status', sql`${t.status} in ('queued', 'sent', 'failed', 'cancelled')`),
+  ],
+);
+
+export const appointments = pgTable(
+  'appointments',
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    tenantId: uuid()
+      .notNull()
+      .references(() => tenants.id, { onDelete: 'cascade' }),
+    leadId: uuid()
+      .notNull()
+      .references(() => leads.id, { onDelete: 'cascade' }),
+    locationId: uuid()
+      .notNull()
+      .references(() => locations.id, { onDelete: 'restrict' }),
+    startsAt: timestamp({ withTimezone: true }).notNull(),
+    endsAt: timestamp({ withTimezone: true }).notNull(),
+    status: text().$type<AppointmentStatus>().notNull().default('scheduled'),
+    note: text(),
+    /** Incremented on every change the customer is told about (iCalendar SEQUENCE). */
+    sequence: integer().notNull().default(0),
+    createdByUserId: uuid().references(() => users.id, { onDelete: 'set null' }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    index().on(t.tenantId, t.locationId, t.startsAt),
+    index().on(t.leadId),
+    check(
+      'appointments_status',
+      sql`${t.status} in ('scheduled', 'completed', 'no_show', 'cancelled')`,
+    ),
+    check('appointments_time', sql`${t.endsAt} > ${t.startsAt}`),
   ],
 );

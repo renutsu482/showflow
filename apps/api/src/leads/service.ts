@@ -1,0 +1,253 @@
+import { CUSTOMER_NOTIFICATION_KINDS, LEAD_STATUS_RANK, type LeadStatus } from '@showflow/shared';
+import { and, asc, desc, eq, inArray, isNull, type SQL, sql } from 'drizzle-orm';
+
+import type { AnyPgColumn } from 'drizzle-orm/pg-core';
+
+import type { Transaction } from '../db/client.js';
+import {
+  appointments,
+  leadConsents,
+  leadEvents,
+  leads,
+  locations,
+  notifications,
+  users,
+} from '../db/schema.js';
+import { forbidden, notFound } from '../lib/errors.js';
+import type { TenantContext } from '../types.js';
+
+/**
+ * Location scope in the API layer. Row level security enforces the same rule
+ * (policy location_scope); this keeps queries correct even for the owner role.
+ */
+export function locationScope(
+  ctx: TenantContext,
+  column: AnyPgColumn = leads.locationId,
+): SQL | undefined {
+  if (ctx.locationIds === null) return undefined;
+  if (ctx.locationIds.length === 0) return sql`false`;
+  return inArray(column, ctx.locationIds);
+}
+
+export function canUseLocation(ctx: TenantContext, locationId: string): boolean {
+  return ctx.locationIds === null || ctx.locationIds.includes(locationId);
+}
+
+export function assertLocation(ctx: TenantContext, locationId: string): void {
+  if (!canUseLocation(ctx, locationId)) throw forbidden('Location outside your scope');
+}
+
+// --- Masking for roles without access to personal data -----------------------------------
+
+export function maskName(name: string): string {
+  return name
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((part) => `${part[0]}.`)
+    .join(' ');
+}
+
+export function maskEmail(email: string): string {
+  const [local = '', domain = ''] = email.split('@');
+  return local && domain ? `${local[0]}•••@${domain}` : '•••';
+}
+
+export function maskPhone(phone: string): string {
+  return phone.length > 4 ? `•••${phone.slice(-2)}` : '•••';
+}
+
+export interface Person {
+  name: string;
+  email: string;
+  phone: string;
+}
+
+export function personFor<T extends Person>(ctx: TenantContext, row: T): T {
+  if (ctx.role.piiAccess) return row;
+  return {
+    ...row,
+    name: maskName(row.name),
+    email: maskEmail(row.email),
+    phone: maskPhone(row.phone),
+  };
+}
+
+// --- Loading -------------------------------------------------------------------------------
+
+/** A visible, not anonymized lead of the tenant, locked for update when asked. */
+export async function findLead(
+  tx: Transaction,
+  ctx: TenantContext,
+  id: string,
+  options: { lock?: boolean } = {},
+) {
+  const query = tx
+    .select()
+    .from(leads)
+    .where(
+      and(
+        eq(leads.tenantId, ctx.tenantId),
+        eq(leads.id, id),
+        isNull(leads.anonymizedAt),
+        locationScope(ctx),
+      ),
+    )
+    .limit(1);
+  const [lead] = options.lock ? await query.for('update') : await query;
+  if (!lead) throw notFound();
+  return lead;
+}
+
+export async function findLocation(tx: Transaction, ctx: TenantContext, id: string) {
+  const [location] = await tx
+    .select()
+    .from(locations)
+    .where(and(eq(locations.tenantId, ctx.tenantId), eq(locations.id, id)))
+    .limit(1);
+  if (!location) throw notFound('Location not found');
+  return location;
+}
+
+/** Everything the record drawer shows: lead, consents and a merged timeline. */
+export async function leadDetail(tx: Transaction, ctx: TenantContext, id: string) {
+  const lead = await findLead(tx, ctx, id);
+  const [location] = lead.locationId
+    ? await tx
+        .select({ id: locations.id, name: locations.name, timezone: locations.timezone })
+        .from(locations)
+        .where(eq(locations.id, lead.locationId))
+        .limit(1)
+    : [];
+  const [acknowledgedBy] = lead.acknowledgedByUserId
+    ? await tx
+        .select({ name: users.name })
+        .from(users)
+        .where(eq(users.id, lead.acknowledgedByUserId))
+        .limit(1)
+    : [];
+  const [duplicateOf] = lead.duplicateOfLeadId
+    ? await tx
+        .select({ id: leads.id, createdAt: leads.createdAt })
+        .from(leads)
+        .where(
+          and(eq(leads.id, lead.duplicateOfLeadId), isNull(leads.anonymizedAt), locationScope(ctx)),
+        )
+        .limit(1)
+    : [];
+  const [repeats] = await tx
+    .select({ count: sql<number>`count(*)::int` })
+    .from(leads)
+    .where(and(eq(leads.tenantId, ctx.tenantId), eq(leads.duplicateOfLeadId, lead.id)));
+
+  const consents = await tx
+    .select({
+      kind: leadConsents.kind,
+      granted: leadConsents.granted,
+      text: leadConsents.text,
+      documentUrl: leadConsents.documentUrl,
+      source: leadConsents.source,
+      createdAt: leadConsents.createdAt,
+    })
+    .from(leadConsents)
+    .where(eq(leadConsents.leadId, lead.id))
+    .orderBy(asc(leadConsents.kind));
+
+  const events = await tx
+    .select({
+      id: leadEvents.id,
+      type: leadEvents.type,
+      data: leadEvents.data,
+      actorName: users.name,
+      createdAt: leadEvents.createdAt,
+    })
+    .from(leadEvents)
+    .leftJoin(users, eq(users.id, leadEvents.actorUserId))
+    .where(eq(leadEvents.leadId, lead.id))
+    .orderBy(desc(leadEvents.createdAt));
+
+  const sent = await tx
+    .select({
+      id: notifications.id,
+      kind: notifications.kind,
+      channel: notifications.channel,
+      status: notifications.status,
+      recipientName: users.name,
+      scheduledFor: notifications.scheduledFor,
+      sentAt: notifications.sentAt,
+      createdAt: notifications.createdAt,
+    })
+    .from(notifications)
+    .leftJoin(users, eq(users.id, notifications.recipientUserId))
+    .where(eq(notifications.leadId, lead.id))
+    .orderBy(desc(notifications.createdAt));
+
+  const leadAppointments = await tx
+    .select({
+      id: appointments.id,
+      locationId: appointments.locationId,
+      locationName: locations.name,
+      startsAt: appointments.startsAt,
+      endsAt: appointments.endsAt,
+      status: appointments.status,
+      note: appointments.note,
+    })
+    .from(appointments)
+    .innerJoin(locations, eq(locations.id, appointments.locationId))
+    .where(eq(appointments.leadId, lead.id))
+    .orderBy(desc(appointments.startsAt));
+
+  // Notes may hold personal data too.
+  const visibleEvents = ctx.role.piiAccess
+    ? events
+    : events.map((e) => (e.type === 'note' ? { ...e, data: { hidden: true } } : e));
+
+  return {
+    lead: {
+      ...personFor(ctx, {
+        id: lead.id,
+        name: lead.name,
+        email: lead.email,
+        phone: lead.phone,
+      }),
+      status: lead.status,
+      locationId: lead.locationId,
+      locationName: location?.name ?? null,
+      timezone: location?.timezone ?? 'Europe/Berlin',
+      preferredDate: lead.preferredDate,
+      timeWindow: lead.timeWindow,
+      interest: lead.interest,
+      locale: lead.locale,
+      channel: lead.channel,
+      channelType: lead.channelType,
+      utmSource: lead.utmSource,
+      utmMedium: lead.utmMedium,
+      utmCampaign: lead.utmCampaign,
+      utmContent: lead.utmContent,
+      utmTerm: lead.utmTerm,
+      gclid: lead.gclid,
+      fbclid: lead.fbclid,
+      referrer: lead.referrer,
+      landingPage: lead.landingPage,
+      duplicateOf: duplicateOf ?? null,
+      repeatCount: repeats?.count ?? 0,
+      acknowledgedAt: lead.acknowledgedAt,
+      acknowledgedBy: acknowledgedBy?.name ?? null,
+      escalatedAt: lead.escalatedAt,
+      createdAt: lead.createdAt,
+    },
+    consents,
+    events: visibleEvents,
+    notifications: sent.map((n) => ({
+      ...n,
+      // The customer is not a user; show who got the message, not the address.
+      recipient: CUSTOMER_NOTIFICATION_KINDS.includes(n.kind) ? 'customer' : 'staff',
+    })),
+    appointments: leadAppointments,
+  };
+}
+
+/** Moves a lead forward in the funnel, never back and never out of cancelled. */
+export function advancedStatus(current: LeadStatus, target: LeadStatus): LeadStatus | null {
+  if (current === 'cancelled' || target === 'cancelled') return null;
+  return LEAD_STATUS_RANK[target] > LEAD_STATUS_RANK[current] ? target : null;
+}

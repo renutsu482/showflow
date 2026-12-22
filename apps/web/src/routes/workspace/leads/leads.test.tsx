@@ -1,0 +1,241 @@
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it } from 'vitest';
+
+import type { CalendarAppointment, LeadDetail, LeadListItem } from '../../../api/types';
+import { LOCATION_IDS, LOCATIONS, makeMe, mockApi, ok, renderApp } from '../../../test/utils';
+
+const ANNA: LeadListItem = {
+  id: 'lead-anna',
+  name: 'Anna Schmidt',
+  email: 'anna@example.com',
+  phone: '+491701234567',
+  status: 'new',
+  locationId: LOCATION_IDS.hamburg,
+  locationName: 'Hamburg',
+  channel: 'google',
+  channelType: 'paid',
+  interest: 'Küche',
+  preferredDate: '2027-01-15',
+  timeWindow: 'afternoon',
+  duplicateOfLeadId: null,
+  acknowledgedAt: null,
+  escalatedAt: null,
+  createdAt: '2026-12-21T09:30:00Z',
+};
+
+const BEN: LeadListItem = {
+  ...ANNA,
+  id: 'lead-ben',
+  name: 'Ben Koch',
+  status: 'contacted',
+  channel: 'direct',
+  channelType: 'direct',
+  duplicateOfLeadId: 'lead-old',
+  acknowledgedAt: '2026-12-20T10:00:00Z',
+};
+
+const DETAIL: LeadDetail = {
+  lead: {
+    ...ANNA,
+    timezone: 'Europe/Berlin',
+    locale: 'de',
+    utmSource: 'google',
+    utmMedium: 'cpc',
+    utmCampaign: 'kuechen-winter',
+    utmContent: null,
+    utmTerm: null,
+    gclid: 'Cj0KCQ',
+    fbclid: null,
+    referrer: null,
+    landingPage: 'https://www.kuechenstudio-weber.example/',
+    duplicateOf: null,
+    repeatCount: 0,
+    acknowledgedBy: null,
+  },
+  consents: [
+    {
+      kind: 'privacy',
+      granted: true,
+      text: 'Ich stimme der Verarbeitung zu.',
+      documentUrl: null,
+      source: 'widget',
+      createdAt: '2026-12-21T09:30:00Z',
+    },
+  ],
+  events: [
+    {
+      id: 'e1',
+      type: 'created',
+      data: {},
+      actorName: null,
+      createdAt: '2026-12-21T09:30:00Z',
+    },
+  ],
+  notifications: [
+    {
+      id: 'n1',
+      kind: 'new_lead',
+      channel: 'email',
+      status: 'sent',
+      recipient: 'staff',
+      recipientName: 'Lars Becker',
+      scheduledFor: '2026-12-21T09:30:00Z',
+      sentAt: '2026-12-21T09:30:05Z',
+      createdAt: '2026-12-21T09:30:00Z',
+    },
+  ],
+  appointments: [],
+};
+
+const page = (leads: LeadListItem[]) => ({ leads, total: leads.length, page: 1, pageSize: 50 });
+
+describe('leads workspace', () => {
+  it('lists leads and keeps filters in the URL', async () => {
+    const { calls } = mockApi({
+      'GET /auth/me': ok(makeMe('owner')),
+      'GET /locations': ok({ locations: LOCATIONS }),
+      'GET /leads': ok(page([ANNA, BEN])),
+    });
+    const user = userEvent.setup();
+    const { router } = renderApp('/leads');
+
+    const anna = await screen.findByRole('row', { name: /Anna Schmidt/ });
+    expect(anna).toHaveTextContent('Neu');
+    expect(anna).toHaveTextContent('Hamburg');
+    expect(anna).toHaveTextContent('Offen');
+    const ben = screen.getByRole('row', { name: /Ben Koch/ });
+    expect(ben).toHaveTextContent('Wiederholt');
+    expect(ben).toHaveTextContent('Bestätigt');
+    expect(screen.getByText('1–2 von 2')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Wiederholte ausblenden' }));
+    await waitFor(() => expect(router.state.location.search).toContain('repeats=hide'));
+    await waitFor(() =>
+      expect(
+        calls.some((c) => c.path.startsWith('/leads?') && c.path.includes('duplicates=exclude')),
+      ).toBe(true),
+    );
+
+    await user.click(screen.getByRole('button', { name: /Typ/ }));
+    await user.click(screen.getByRole('menuitemradio', { name: 'Bezahlt' }));
+    await waitFor(() => expect(calls.some((c) => c.path.includes('channelType=paid'))).toBe(true));
+  });
+
+  it('opens the drawer, acknowledges and changes the status', async () => {
+    const { calls } = mockApi({
+      'GET /auth/me': ok(makeMe('store_lead')),
+      'GET /locations': ok({ locations: LOCATIONS }),
+      'GET /leads': ok(page([ANNA])),
+      'GET /leads/lead-anna': ok(DETAIL),
+      'POST /leads/lead-anna/acknowledge': ok({
+        ...DETAIL,
+        lead: { ...DETAIL.lead, acknowledgedAt: '2026-12-21T10:00:00Z', acknowledgedBy: 'Lars' },
+      }),
+      'PATCH /leads/lead-anna': (body) =>
+        ok({ ...DETAIL, lead: { ...DETAIL.lead, ...(body as object) } }),
+    });
+    const user = userEvent.setup();
+    const { router } = renderApp('/leads');
+
+    await user.click(await screen.findByRole('row', { name: /Anna Schmidt/ }));
+    expect(router.state.location.search).toContain('lead=lead-anna');
+    const drawer = await screen.findByRole('dialog', { name: /Anna Schmidt/ });
+    expect(within(drawer).getByText('kuechen-winter')).toBeInTheDocument();
+    expect(within(drawer).getByText(/Neue Anfrage per E-Mail an Lars Becker/)).toBeInTheDocument();
+
+    await user.click(within(drawer).getByRole('button', { name: 'Anfrage bestätigen' }));
+    expect(await within(drawer).findByText(/Bestätigt von Lars/)).toBeInTheDocument();
+
+    await user.selectOptions(within(drawer).getByLabelText('Status'), 'contacted');
+    await waitFor(() =>
+      expect(calls.find((c) => c.method === 'PATCH')?.body).toEqual({ status: 'contacted' }),
+    );
+    // Owner-only data actions are hidden for store leads.
+    expect(within(drawer).queryByRole('button', { name: 'Daten exportieren' })).toBeNull();
+  });
+
+  it('books an appointment in the branch time zone', async () => {
+    const { calls } = mockApi({
+      'GET /auth/me': ok(makeMe('owner')),
+      'GET /locations': ok({ locations: LOCATIONS }),
+      'GET /leads': ok(page([ANNA])),
+      'GET /leads/lead-anna': ok(DETAIL),
+      'POST /appointments': { status: 201, body: { appointment: { id: 'a1' } } },
+    });
+    const user = userEvent.setup();
+    renderApp('/leads?lead=lead-anna');
+
+    const drawer = await screen.findByRole('dialog', { name: /Anna Schmidt/ });
+    await user.click(within(drawer).getByRole('button', { name: 'Termin planen' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Termin planen' });
+    // Prefilled from the preferred day and the start of the afternoon window.
+    expect(within(dialog).getByLabelText(/Datum/)).toHaveValue('2027-01-15');
+    expect(within(dialog).getByLabelText(/Beginn/)).toHaveValue('14:00');
+    await user.click(within(dialog).getByRole('button', { name: 'Termin planen' }));
+
+    await waitFor(() =>
+      expect(calls.find((c) => c.method === 'POST')?.body).toEqual({
+        leadId: 'lead-anna',
+        locationId: LOCATION_IDS.hamburg,
+        startsAt: '2027-01-15T13:00:00.000Z',
+        endsAt: '2027-01-15T14:00:00.000Z',
+        note: null,
+        notifyCustomer: true,
+      }),
+    );
+  });
+
+  it('shows the board by status', async () => {
+    mockApi({
+      'GET /auth/me': ok(makeMe('owner')),
+      'GET /locations': ok({ locations: LOCATIONS }),
+      'GET /leads': ok(page([ANNA])),
+      'GET /leads/board': ok({
+        columns: [
+          { status: 'new', total: 1, leads: [ANNA] },
+          { status: 'contacted', total: 51, leads: [BEN] },
+        ],
+      }),
+    });
+    renderApp('/leads?view=board');
+
+    const column = await screen.findByRole('region', { name: 'Kontaktiert' });
+    expect(within(column).getByText('Ben Koch')).toBeInTheDocument();
+    expect(within(column).getByText(/50 weitere/)).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Neu' })).toHaveTextContent('Anna Schmidt');
+  });
+});
+
+describe('appointments calendar', () => {
+  it('shows the week of a branch', async () => {
+    const appointment: CalendarAppointment = {
+      id: 'a1',
+      leadId: 'lead-anna',
+      locationId: LOCATION_IDS.berlin,
+      locationName: 'Berlin',
+      startsAt: '2027-01-15T13:00:00Z',
+      endsAt: '2027-01-15T14:00:00Z',
+      status: 'scheduled',
+      note: null,
+      leadStatus: 'appointment',
+      interest: null,
+      name: 'Anna Schmidt',
+      email: 'anna@example.com',
+      phone: '+491701234567',
+    };
+    const { calls } = mockApi({
+      'GET /auth/me': ok(makeMe('owner')),
+      'GET /locations': ok({ locations: LOCATIONS }),
+      'GET /appointments': ok({ appointments: [appointment] }),
+    });
+    renderApp('/appointments?week=2027-01-11');
+
+    expect(
+      await screen.findByRole('button', { name: /14:00–15:00, Anna Schmidt, Geplant/ }),
+    ).toBeInTheDocument();
+    const request = calls.find((c) => c.path.startsWith('/appointments'))!;
+    expect(request.path).toContain('from=2027-01-10T23%3A00%3A00.000Z');
+    expect(request.path).toContain(`locationId=${LOCATION_IDS.berlin}`);
+  });
+});
