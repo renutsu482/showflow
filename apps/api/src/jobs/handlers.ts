@@ -36,7 +36,7 @@ import {
   type BranchInfo,
   type LeadInfo,
 } from '../notify/messages.js';
-import { addActiveMinutes, nextActiveTime, zonedTime, type ActiveHours } from '../notify/time.js';
+import { activeHours, addActiveMinutes, nextActiveTime, zonedTime } from '../notify/time.js';
 import type { SmsProvider } from '../sms/provider.js';
 import { QUEUES, type JobQueue, type LeadJob, type NotificationJob } from './queue.js';
 
@@ -96,10 +96,6 @@ async function escalationRecipients(
     seen.add(r.userId);
     return true;
   });
-}
-
-function activeHours(env: Env, timeZone: string): ActiveHours {
-  return { timeZone, fromHour: env.NOTIFY_ACTIVE_FROM_HOUR, toHour: env.NOTIFY_ACTIVE_TO_HOUR };
 }
 
 interface NewNotification {

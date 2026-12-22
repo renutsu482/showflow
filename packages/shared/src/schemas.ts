@@ -157,9 +157,9 @@ export const ackBodySchema = z.object({
 
 // --- Leads workspace --------------------------------------------------------------
 
-const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+export const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 /** Comma-separated list in a query string, e.g. status=new,contacted. */
-const csv = <T extends z.ZodType<unknown, string>>(item: T) =>
+export const csv = <T extends z.ZodType<unknown, string>>(item: T) =>
   z
     .string()
     .transform((v) => v.split(',').filter(Boolean))

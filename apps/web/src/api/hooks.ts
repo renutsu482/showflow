@@ -12,6 +12,7 @@ import type {
   FormBody,
   LeadStatus,
   LocationBody,
+  Overview,
   UpdateAppointmentBody,
   UpdateLeadBody,
   UpdateProfileBody,
@@ -489,4 +490,14 @@ export function useUpdateAppointment() {
   return useAppointmentMutation(({ id, ...body }: UpdateAppointmentBody & { id: string }) =>
     api(`/appointments/${id}`, { method: 'PATCH', body }),
   );
+}
+
+/** Overview dashboard for the filters in `search`. */
+export function useOverview(search: string) {
+  return useQuery({
+    queryKey: ['overview', search],
+    queryFn: ({ signal }) => api<Overview>(`/overview${search ? `?${search}` : ''}`, { signal }),
+    placeholderData: keepPreviousData,
+    refetchInterval: 60_000,
+  });
 }

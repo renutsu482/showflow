@@ -131,6 +131,7 @@ invitation link. Everyone else joins through invitations sent from within the te
 | `GET /leads/:id/export`, `DELETE /leads/:id`        | owner only                  |
 | `GET /appointments`                                 | appointments or leads: view |
 | `POST /appointments`, `PATCH /appointments/:id`     | appointments: edit          |
+| `GET /overview`                                     | overview: view              |
 
 Errors have the shape `{ "error": { "code", "message", "details"? } }`.
 
@@ -207,6 +208,21 @@ appear in the worker log); a real EU provider is chosen together with the hostin
 - **Record drawer.** Details, source (UTM, click ids), consents with their stored text, appointments and a timeline of events, notes and messages with delivery state. "Anfrage bestätigen" stops the escalation like the link in the email. Moving an unacknowledged request to another branch cancels the queued messages and notifies the new branch.
 - **Appointments.** Booking an appointment sets the request to "Termin"; marking it completed sets "Besucht". The status never moves backwards. If "Kunden benachrichtigen" is ticked, the customer gets an email with a calendar file (`METHOD:PUBLISH`, or `METHOD:CANCEL` when cancelled; `SEQUENCE` grows with each change). `/appointments` shows a week per branch in the branch's time zone (a list on phones).
 - **Data protection.** Owners can export a request as JSON (contact data, consents with IP, events, appointments, messages to the customer) and delete its personal data. Deletion clears name, email, phone, notes, click ids, referrer, consent IP and user agent for good; channel, status and dates stay for reports. Both actions are written to the audit log without personal data. A branch that still has appointments cannot be deleted.
+
+## Overview dashboard
+
+`/overview` (API: `GET /overview`) shows a KPI row, the funnel, a channels table, a branches table and the latest requests. Filters: period (presets or custom days), branch, channel type and channel (click a row in the channels table). Filters live in the URL; the page refreshes every 60 seconds.
+
+How the numbers are counted:
+
+- **By the day a request was received** (German time). A request from December that is sold in January is a December sale. Recent days therefore show a low close rate that still rises; an info hint next to the close rate and the funnel says so.
+- **Repeat requests are left out** of every number. Requests whose personal data was deleted stay in.
+- **Furthest stage reached.** The funnel (requests → appointments → visited → sales) counts the furthest stage a request ever reached, from its status history and its appointments. A request that had an appointment and was cancelled later still counts as an appointment.
+- **Response time** is the median time until the acknowledgement, counted only inside the active hours the escalation timer uses (`NOTIFY_ACTIVE_FROM_HOUR`–`NOTIFY_ACTIVE_TO_HOUR`, in the branch's time zone; one shared function). "Acknowledged in time" compares it with the branch's escalation minutes.
+- **Change** next to a KPI compares with the period of the same length right before.
+- **Revenue** is not shown yet. The response already carries `revenue` fields (`null`) on the KPIs, channels and branches, and the page shows a tile and table columns as soon as they are filled by the sales import.
+
+Roles without access to personal data (marketing) get masked names in the latest requests.
 
 ## Web app
 

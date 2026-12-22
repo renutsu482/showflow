@@ -16,6 +16,7 @@ import { auditLogRouter } from './modules/audit-log.js';
 import { authRouter } from './modules/auth.js';
 import { invitationsRouter } from './modules/invitations.js';
 import { leadsRouter } from './modules/leads.js';
+import { overviewRouter } from './modules/overview.js';
 import { locationsRouter } from './modules/locations.js';
 import { membersRouter } from './modules/members.js';
 import { rolesRouter } from './modules/roles.js';
@@ -55,6 +56,7 @@ export function createApp(deps: AppDeps): Express {
   app.use(auditLogRouter(deps));
   app.use(leadsRouter(deps));
   app.use(appointmentsRouter(deps));
+  app.use(overviewRouter(deps));
 
   app.use(notFoundHandler);
   app.use(errorHandler);
