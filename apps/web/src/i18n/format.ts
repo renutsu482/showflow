@@ -35,3 +35,8 @@ export const formatNumber = (value: number) => numberFormat.format(value);
 export function formatCurrency(value: number, currency = 'EUR'): string {
   return new Intl.NumberFormat(LOCALE, { style: 'currency', currency }).format(value);
 }
+
+const percentFormat = new Intl.NumberFormat(LOCALE, { style: 'percent', maximumFractionDigits: 1 });
+
+/** Share between 0 and 1 as "12,5 %". */
+export const formatPercent = (value: number) => percentFormat.format(value);

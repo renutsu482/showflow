@@ -19,6 +19,7 @@ import { NotFound } from './routes/status';
 import { Appointments } from './routes/workspace/appointments/Appointments';
 import { Home } from './routes/workspace/Home';
 import { Leads } from './routes/workspace/leads/Leads';
+import { Overview } from './routes/workspace/overview/Overview';
 import { ModulePlaceholder } from './routes/workspace/ModulePlaceholder';
 
 /** A route guarded by the same access rules as its navigation entry. */
@@ -54,7 +55,7 @@ export const routes: RouteObject[] = [
         element: <AppLayout />,
         children: [
           { index: true, element: <Home /> },
-          guarded('overview', <ModulePlaceholder id="overview" />),
+          guarded('overview', <Overview />),
           guarded('leads', <Leads />),
           guarded('appointments', <Appointments />),
           guarded('followups', <ModulePlaceholder id="followups" />),

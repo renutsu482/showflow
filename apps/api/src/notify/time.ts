@@ -111,3 +111,31 @@ export function addActiveMinutes(now: Date, minutes: number, hours: ActiveHours)
     at = nextActiveTime(end, hours);
   }
 }
+
+/**
+ * The active hours of a branch. Escalation and the overview's response time both use this,
+ * so "in time" means the same in the notification and in the report.
+ */
+export function activeHours(
+  env: { NOTIFY_ACTIVE_FROM_HOUR: number; NOTIFY_ACTIVE_TO_HOUR: number },
+  timeZone: string,
+): ActiveHours {
+  return { timeZone, fromHour: env.NOTIFY_ACTIVE_FROM_HOUR, toHour: env.NOTIFY_ACTIVE_TO_HOUR };
+}
+
+/**
+ * Minutes between two instants that fall inside the active hours: a request from 23:10
+ * that is acknowledged at 08:05 took 5 minutes.
+ */
+export function activeMinutesBetween(start: Date, end: Date, hours: ActiveHours): number {
+  let at = nextActiveTime(start, hours);
+  let total = 0;
+  while (at < end) {
+    const p = localParts(at, hours.timeZone);
+    const close = zonedTime(p.year, p.month, p.day, hours.toHour, 0, hours.timeZone);
+    total += Math.min(close.getTime(), end.getTime()) - at.getTime();
+    if (end <= close) break;
+    at = nextActiveTime(close, hours);
+  }
+  return total / 60_000;
+}

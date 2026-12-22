@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
-import { addActiveMinutes, localParts, nextActiveTime, zonedTime } from './time.js';
+import {
+  activeHours,
+  activeMinutesBetween,
+  addActiveMinutes,
+  localParts,
+  nextActiveTime,
+  zonedTime,
+} from './time.js';
 
 const berlin = { timeZone: 'Europe/Berlin', fromHour: 8, toHour: 20 };
 const at = (iso: string) => new Date(iso);
@@ -88,5 +95,38 @@ describe('addActiveMinutes', () => {
     expect(addActiveMinutes(at('2026-12-21T07:00:00Z'), 1440, berlin).toISOString()).toBe(
       '2026-12-22T19:00:00.000Z',
     );
+  });
+
+  it('counts only active minutes between two instants', () => {
+    // 23:10 Berlin to 08:05 the next morning: 5 minutes.
+    expect(
+      activeMinutesBetween(at('2026-12-21T22:10:00Z'), at('2026-12-22T07:05:00Z'), berlin),
+    ).toBe(5);
+    // 19:50 to 08:10: 10 minutes today, 10 tomorrow.
+    expect(
+      activeMinutesBetween(at('2026-12-21T18:50:00Z'), at('2026-12-22T07:10:00Z'), berlin),
+    ).toBe(20);
+    // Inside one day.
+    expect(
+      activeMinutesBetween(at('2026-12-21T09:00:00Z'), at('2026-12-21T09:12:00Z'), berlin),
+    ).toBe(12);
+    // Acknowledged at night, before the branch opens: no active time passed.
+    expect(
+      activeMinutesBetween(at('2026-12-21T22:10:00Z'), at('2026-12-21T23:00:00Z'), berlin),
+    ).toBe(0);
+    // Over a full day in between.
+    expect(
+      activeMinutesBetween(at('2026-12-21T18:00:00Z'), at('2026-12-23T07:30:00Z'), berlin),
+    ).toBe(60 + 720 + 30);
+  });
+
+  it('reads the active hours from the configuration', () => {
+    expect(
+      activeHours({ NOTIFY_ACTIVE_FROM_HOUR: 9, NOTIFY_ACTIVE_TO_HOUR: 18 }, 'Europe/Berlin'),
+    ).toEqual({
+      timeZone: 'Europe/Berlin',
+      fromHour: 9,
+      toHour: 18,
+    });
   });
 });

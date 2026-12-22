@@ -42,6 +42,7 @@ export {
   type SelectProps,
   type TextareaProps,
 } from './components/Input/Input';
+export { InfoTip, type InfoTipProps } from './components/InfoTip/InfoTip';
 export { Menu, type MenuItem, type MenuProps, type MenuTriggerProps } from './components/Menu/Menu';
 export { PageHeader, type PageHeaderProps } from './components/PageHeader/PageHeader';
 export { Panel, type PanelProps } from './components/Panel/Panel';

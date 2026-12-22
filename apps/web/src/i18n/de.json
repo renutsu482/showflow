@@ -568,5 +568,55 @@
     "free": "Keine Termine",
     "noLocationTitle": "Keine Filiale",
     "noLocationDescription": "Ihnen ist noch keine Filiale zugeordnet."
+  },
+  "overview": {
+    "minutes_one": "{{count}} Min.",
+    "minutes_other": "{{count}} Min.",
+    "hours_one": "{{count}} Std.",
+    "hours_other": "{{count}} Std.",
+    "median": "Median",
+    "vsPrevious": "gegenüber dem Zeitraum davor",
+    "hintFor": "Hinweis: {{title}}",
+    "ofPreviousStage": "der vorherigen Stufe",
+    "cohortHint": "Gezählt wird nach dem Eingangsdatum der Anfrage. Anfragen der letzten Tage hatten noch wenig Zeit für Termin und Verkauf – ihre Quote steigt später noch.",
+    "responseNote": "Reaktionszeit: Zeit bis zur Bestätigung, gezählt nur in den Geschäftszeiten ({{from}}–{{to}} Uhr, Zeitzone der Filiale). Wiederholte Anfragen sind in keiner Zahl enthalten.",
+    "kpi": {
+      "requests": "Anfragen",
+      "appointments": "Termine",
+      "visited": "Besuche",
+      "sales": "Verkäufe",
+      "closeRate": "Abschlussquote",
+      "response": "Reaktionszeit (Geschäftszeiten)",
+      "open": "Offen, nicht bestätigt",
+      "revenue": "Umsatz aus Anfragen"
+    },
+    "stage": {
+      "requests": "Anfragen",
+      "appointments": "Termine",
+      "visited": "Besucht",
+      "sales": "Verkauf"
+    },
+    "funnel": "Funnel",
+    "channels": "Kanäle",
+    "branchesTitle": "Filialen",
+    "recent": "Neueste Anfragen",
+    "branches": {
+      "inTime": "Rechtzeitig bestätigt",
+      "escalated": "Eskaliert"
+    },
+    "periods": {
+      "7d": "Letzte 7 Tage",
+      "30d": "Letzte 30 Tage",
+      "90d": "Letzte 90 Tage",
+      "month": "Dieser Monat",
+      "lastMonth": "Letzter Monat",
+      "custom": "Eigener Zeitraum"
+    },
+    "from": "Von",
+    "to": "Bis",
+    "channelFilter": "Kanal: {{channel}}",
+    "noData": "Keine Daten im gewählten Zeitraum.",
+    "noRequestsTitle": "Keine Anfragen",
+    "noRequestsDescription": "Im gewählten Zeitraum sind keine Anfragen eingegangen."
   }
 }
