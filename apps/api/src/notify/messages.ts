@@ -41,7 +41,10 @@ function preferredTime(
   lead: { preferredDate: string | null; timeWindow: TimeWindow | null },
   locale: Locale,
 ) {
-  if (!lead.preferredDate) return null;
+  // A time of day without a day is still worth telling the branch.
+  if (!lead.preferredDate) {
+    return lead.timeWindow ? timeWindowLabel(lead.timeWindow, locale) : null;
+  }
   return lead.timeWindow
     ? `${formatDate(lead.preferredDate)}, ${timeWindowLabel(lead.timeWindow, locale)}`
     : formatDate(lead.preferredDate);

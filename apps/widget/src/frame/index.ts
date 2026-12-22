@@ -35,7 +35,9 @@ window.addEventListener('message', (event: MessageEvent) => {
 });
 
 new ResizeObserver(() => {
-  post({ type: WIDGET_MESSAGE.resize, height: document.documentElement.scrollHeight });
+  // The body's own height: the document's scroll height never drops below the
+  // frame's current height, so the frame could not shrink after the form is gone.
+  post({ type: WIDGET_MESSAGE.resize, height: document.body.getBoundingClientRect().height });
 }).observe(document.body);
 
 const message = (text: string, role: 'status' | 'alert' = 'status') =>
