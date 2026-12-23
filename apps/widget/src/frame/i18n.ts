@@ -1,12 +1,8 @@
-import type { LocalText, TimeWindow } from '@showflow/shared/constants';
+import { STANDARD_TEXTS, type LocalText, type TimeWindow } from '@showflow/shared/constants';
 
 const de = {
-  title: 'Termin anfragen',
-  intro:
-    'Wählen Sie Ihre Filiale und Ihren Wunschtermin. {company} meldet sich zur Bestätigung bei Ihnen.',
-  location: 'Filiale',
+  ...STANDARD_TEXTS.de,
   chooseLocation: 'Bitte wählen',
-  preferredDate: 'Wunschtermin',
   timeWindow: 'Tageszeit',
   timeWindows: {
     morning: 'Vormittag',
@@ -14,17 +10,9 @@ const de = {
     afternoon: 'Nachmittag',
     evening: 'Abend',
   } satisfies Record<TimeWindow, string>,
-  interest: 'Interesse',
   chooseInterest: 'Bitte wählen',
-  name: 'Name',
-  email: 'E-Mail',
-  phone: 'Telefon',
-  optional: 'optional',
   privacyLink: 'Datenschutzerklärung',
-  submit: 'Anfrage senden',
   sending: 'Wird gesendet …',
-  successTitle: 'Vielen Dank!',
-  successText: 'Ihre Anfrage ist eingegangen. Die Filiale meldet sich in Kürze bei Ihnen.',
   required: 'Bitte ausfüllen.',
   requiredChoice: 'Bitte auswählen.',
   invalidEmail: 'Bitte eine gültige E-Mail-Adresse eingeben.',
@@ -47,11 +35,8 @@ const de = {
 export type Messages = typeof de;
 
 const en: Messages = {
-  title: 'Request an appointment',
-  intro: 'Choose your branch and preferred date. {company} will contact you to confirm.',
-  location: 'Branch',
+  ...STANDARD_TEXTS.en,
   chooseLocation: 'Please choose',
-  preferredDate: 'Preferred date',
   timeWindow: 'Time of day',
   timeWindows: {
     morning: 'Morning',
@@ -59,17 +44,9 @@ const en: Messages = {
     afternoon: 'Afternoon',
     evening: 'Evening',
   },
-  interest: 'Interested in',
   chooseInterest: 'Please choose',
-  name: 'Name',
-  email: 'Email',
-  phone: 'Phone',
-  optional: 'optional',
   privacyLink: 'Privacy policy',
-  submit: 'Send request',
   sending: 'Sending …',
-  successTitle: 'Thank you!',
-  successText: 'We have received your request. The branch will contact you shortly.',
   required: 'Please fill in this field.',
   requiredChoice: 'Please choose an option.',
   invalidEmail: 'Please enter a valid email address.',

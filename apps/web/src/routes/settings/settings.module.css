@@ -90,9 +90,3 @@
   margin-left: var(--space-2);
   color: var(--color-text-secondary);
 }
-
-.fieldToggle {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-1) var(--space-4);
-}

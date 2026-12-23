@@ -148,6 +148,11 @@ Optional attributes: `data-target="#element-id"` (where to place the form; defau
 the script tag) and `data-lang="en"` (default `de`). `ShowflowWidget.mount({ form, target, lang })`
 mounts it from code.
 
+- **Form editor.** Every form has its own page (`/settings/forms/:id`): add fields by click or drag,
+  order them with the mouse or the buttons on the selected field, and set labels, help texts,
+  options, form texts (German and English) and the accent color. Branch, name, email, phone and the
+  consents are always part of the form. Changes go live on save. Answers to own questions are stored
+  with the request as they were asked and count as personal data.
 - **How it works.** `widget.js` (about 1.4 KB gzip) inserts an iframe that loads the form page from
   the API. The page receives the campaign data of the host page (`utm_*`, `gclid`, `fbclid`,
   referrer, landing page without query string) through `postMessage`; both sides check the origin.
@@ -229,7 +234,7 @@ Roles without access to personal data (marketing) get masked names in the latest
 Routes: `/login`, `/forgot-password`, `/reset-password?token=`, `/invite?token=` (public) and,
 behind sign-in, the workspace modules (`/overview`, `/leads`, `/appointments`, `/followups`,
 `/reports`, empty states for now) and setup pages under `/settings`: locations, users and
-invitations, roles (read-only permission matrix), widget forms (domains, fields, embed code), ad
+invitations, roles (read-only permission matrix), widget forms (editor, domains, embed code), ad
 accounts (empty state) and the audit log. Navigation and routes are filtered by the role's permissions; the API enforces the same
 rules on every request.
 

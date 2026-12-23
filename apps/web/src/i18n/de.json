@@ -369,7 +369,9 @@
       "permissions": "Rechte",
       "piiAccess": "Personenbezogene Daten sichtbar",
       "locationScoped": "Nur zugewiesene Standorte",
-      "phone": "Mobilnummer"
+      "phone": "Mobilnummer",
+      "texts": "Texte",
+      "accentColor": "Akzentfarbe"
     }
   },
   "forms": {
@@ -394,16 +396,6 @@
     "privacyUrl": "Datenschutzerklärung (URL)",
     "privacyUrlHint": "Wird neben der Einwilligung verlinkt.",
     "invalidUrl": "Bitte eine vollständige Adresse mit https:// eingeben.",
-    "fieldsTitle": "Felder",
-    "fieldsHint": "Name, E-Mail, Telefon, Filiale und die Datenschutz-Einwilligung sind immer Pflichtfelder.",
-    "fields": {
-      "preferredDate": "Wunschtermin mit Tageszeit",
-      "interest": "Interesse"
-    },
-    "requiredLabel": "Pflichtfeld",
-    "interestOptions": "Auswahl für „Interesse“",
-    "interestOptionsHint": "Eine Option pro Zeile, höchstens 20.",
-    "interestOptionsRange": "Bitte 1 bis 20 Optionen angeben oder das Feld „Interesse“ ausblenden.",
     "emptyTitle": "Noch keine Formulare",
     "emptyDescription": "Legen Sie ein Formular an und binden Sie es mit einer Zeile Code auf Ihrer Website ein.",
     "embedTitle": "Einbindung",
@@ -415,7 +407,82 @@
     "storageText": "Das Widget speichert standardmäßig nichts im Browser Ihrer Besucher und nutzt nur die Herkunft des aktuellen Seitenaufrufs. Erteilt ein Besucher in Ihrem Cookie-Banner seine Einwilligung, rufen Sie grantConsent() auf: Dann merkt sich das Widget die Herkunft des ersten Besuchs 30 Tage lang im localStorage. Bei Widerruf rufen Sie revokeConsent() auf; der Eintrag wird gelöscht.",
     "deleteTitle": "{{name}} löschen?",
     "deleteDescription": "Der Einbettungscode funktioniert danach nicht mehr. Das lässt sich nicht rückgängig machen.",
-    "inUse": "Über dieses Formular sind Anfragen eingegangen. Es lässt sich nur deaktivieren."
+    "inUse": "Über dieses Formular sind Anfragen eingegangen. Es lässt sich nur deaktivieren.",
+    "delete": "Formular löschen",
+    "types": {
+      "locationId": "Filiale",
+      "name": "Name",
+      "email": "E-Mail",
+      "phone": "Telefon",
+      "preferredDate": "Wunschtermin",
+      "interest": "Interesse",
+      "text": "Kurztext",
+      "textarea": "Langtext",
+      "number": "Zahl",
+      "date": "Datum",
+      "select": "Auswahl",
+      "multiselect": "Mehrfachauswahl",
+      "checkbox": "Kontrollkästchen",
+      "heading": "Überschrift",
+      "paragraph": "Beschreibung"
+    },
+    "errors": {
+      "label": "Bitte eine deutsche Bezeichnung eingeben.",
+      "options": "Bitte mindestens eine Option angeben, jede mit deutschem Text.",
+      "optionsDiffer": "Jede Option darf nur einmal vorkommen.",
+      "color": "Diese Farbe hat zu wenig Kontrast zu Weiß oder ist kein Wert wie #1E5A47."
+    },
+    "editor": {
+      "all": "Alle Formulare",
+      "tabs": {
+        "edit": "Bearbeiten",
+        "embed": "Einbetten"
+      },
+      "unsaved": "Nicht gespeichert",
+      "palette": "Felder",
+      "addField": "Feld hinzufügen",
+      "groups": {
+        "questions": "Fragen",
+        "content": "Texte",
+        "builtIn": "Termin"
+      },
+      "preview": "Vorschau",
+      "previewLanguage": "Sprache der Vorschau",
+      "settings": "Einstellungen",
+      "textsAndColor": "Texte und Farbe",
+      "drag": "Zum Verschieben ziehen",
+      "edit": "{{name}} bearbeiten",
+      "up": "{{name}} nach oben",
+      "down": "{{name}} nach unten",
+      "remove": "{{name}} löschen",
+      "moved": "{{name}}: Position {{position}} von {{total}}",
+      "locked": "Immer im Formular",
+      "consent": "Hier folgen die Einwilligungen (Datenschutz, Marketing, SMS). Ihr Text ist vorgegeben.",
+      "languages": {
+        "de": "Deutsch",
+        "en": "Englisch"
+      },
+      "label": "Bezeichnung",
+      "text": "Text",
+      "help": "Hilfetext",
+      "required": "Pflichtfeld",
+      "options": "Optionen",
+      "option": "Option {{number}} ({{language}})",
+      "addOption": "Option hinzufügen",
+      "optionUp": "Option {{number}} nach oben",
+      "removeOption": "Option {{number}} löschen",
+      "textsHint": "Leere Felder zeigen den Standardtext. Fehlt der englische Text, erscheint der deutsche.",
+      "texts": {
+        "title": "Titel",
+        "intro": "Einleitung",
+        "button": "Schaltfläche",
+        "thanksTitle": "Danke-Titel",
+        "thanksText": "Danke-Text"
+      },
+      "color": "Akzentfarbe",
+      "colorHint": "Für Schaltfläche und Auswahl, z. B. #1E5A47.",
+      "pickColor": "Farbe auswählen"
+    }
   },
   "profile": {
     "title": "Profil",

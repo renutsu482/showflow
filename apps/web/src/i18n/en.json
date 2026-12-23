@@ -369,7 +369,9 @@
       "permissions": "Permissions",
       "piiAccess": "Personal data visible",
       "locationScoped": "Assigned branches only",
-      "phone": "Mobile number"
+      "phone": "Mobile number",
+      "texts": "Texts",
+      "accentColor": "Accent color"
     }
   },
   "forms": {
@@ -394,16 +396,6 @@
     "privacyUrl": "Privacy policy (URL)",
     "privacyUrlHint": "Linked next to the consent.",
     "invalidUrl": "Please enter a full address starting with https://.",
-    "fieldsTitle": "Fields",
-    "fieldsHint": "Name, email, phone, branch and the privacy consent are always required.",
-    "fields": {
-      "preferredDate": "Preferred date with time of day",
-      "interest": "Interested in"
-    },
-    "requiredLabel": "Required",
-    "interestOptions": "Options for “Interested in”",
-    "interestOptionsHint": "One option per line, at most 20.",
-    "interestOptionsRange": "Give 1 to 20 options, or hide the “Interest” field.",
     "emptyTitle": "No forms yet",
     "emptyDescription": "Create a form and embed it on your website with one line of code.",
     "embedTitle": "Embedding",
@@ -415,7 +407,82 @@
     "storageText": "By default the widget stores nothing in your visitors’ browsers and only uses the source of the current page view. When a visitor consents in your cookie banner, call grantConsent(): the widget then remembers the source of the first visit for 30 days in localStorage. When consent is withdrawn, call revokeConsent(); the entry is deleted.",
     "deleteTitle": "Delete {{name}}?",
     "deleteDescription": "The embed code stops working. This cannot be undone.",
-    "inUse": "This form has received requests. It can only be deactivated."
+    "inUse": "This form has received requests. It can only be deactivated.",
+    "delete": "Delete form",
+    "types": {
+      "locationId": "Branch",
+      "name": "Name",
+      "email": "Email",
+      "phone": "Phone",
+      "preferredDate": "Preferred date",
+      "interest": "Interest",
+      "text": "Short text",
+      "textarea": "Long text",
+      "number": "Number",
+      "date": "Date",
+      "select": "Choice",
+      "multiselect": "Multiple choice",
+      "checkbox": "Checkbox",
+      "heading": "Heading",
+      "paragraph": "Description"
+    },
+    "errors": {
+      "label": "Please enter a German label.",
+      "options": "Please add at least one option, each with a German text.",
+      "optionsDiffer": "Each option may appear only once.",
+      "color": "This color has too little contrast on white or is not a value like #1E5A47."
+    },
+    "editor": {
+      "all": "All forms",
+      "tabs": {
+        "edit": "Edit",
+        "embed": "Embed"
+      },
+      "unsaved": "Not saved",
+      "palette": "Fields",
+      "addField": "Add field",
+      "groups": {
+        "questions": "Questions",
+        "content": "Texts",
+        "builtIn": "Appointment"
+      },
+      "preview": "Preview",
+      "previewLanguage": "Preview language",
+      "settings": "Settings",
+      "textsAndColor": "Texts and color",
+      "drag": "Drag to move",
+      "edit": "Edit {{name}}",
+      "up": "Move {{name}} up",
+      "down": "Move {{name}} down",
+      "remove": "Delete {{name}}",
+      "moved": "{{name}}: position {{position}} of {{total}}",
+      "locked": "Always in the form",
+      "consent": "The consents (privacy, marketing, SMS) follow here. Their text is fixed.",
+      "languages": {
+        "de": "German",
+        "en": "English"
+      },
+      "label": "Label",
+      "text": "Text",
+      "help": "Help text",
+      "required": "Required",
+      "options": "Options",
+      "option": "Option {{number}} ({{language}})",
+      "addOption": "Add option",
+      "optionUp": "Move option {{number}} up",
+      "removeOption": "Delete option {{number}}",
+      "textsHint": "Empty fields show the standard text. Without an English text, the German one is shown.",
+      "texts": {
+        "title": "Title",
+        "intro": "Introduction",
+        "button": "Button",
+        "thanksTitle": "Thank-you title",
+        "thanksText": "Thank-you text"
+      },
+      "color": "Accent color",
+      "colorHint": "For the button and selections, e.g. #1E5A47.",
+      "pickColor": "Pick a color"
+    }
   },
   "profile": {
     "title": "Profile",

@@ -210,3 +210,36 @@ export const LEAD_SORT_FIELDS = ['createdAt', 'name', 'status', 'preferredDate']
 export type LeadSortField = (typeof LEAD_SORT_FIELDS)[number];
 
 export const LEADS_PAGE_SIZE = 50;
+
+/** What the widget shows while a form has no text of its own. Also used by the editor preview. */
+export const STANDARD_TEXTS = {
+  de: {
+    title: 'Termin anfragen',
+    intro:
+      'Wählen Sie Ihre Filiale und Ihren Wunschtermin. {company} meldet sich zur Bestätigung bei Ihnen.',
+    location: 'Filiale',
+    preferredDate: 'Wunschtermin',
+    interest: 'Interesse',
+    name: 'Name',
+    email: 'E-Mail',
+    phone: 'Telefon',
+    optional: 'optional',
+    submit: 'Anfrage senden',
+    successTitle: 'Vielen Dank!',
+    successText: 'Ihre Anfrage ist eingegangen. Die Filiale meldet sich in Kürze bei Ihnen.',
+  },
+  en: {
+    title: 'Request an appointment',
+    intro: 'Choose your branch and preferred date. {company} will contact you to confirm.',
+    location: 'Branch',
+    preferredDate: 'Preferred date',
+    interest: 'Interested in',
+    name: 'Name',
+    email: 'Email',
+    phone: 'Phone',
+    optional: 'optional',
+    submit: 'Send request',
+    successTitle: 'Thank you!',
+    successText: 'We have received your request. The branch will contact you shortly.',
+  },
+};

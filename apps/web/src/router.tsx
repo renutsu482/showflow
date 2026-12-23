@@ -12,6 +12,7 @@ import { Login } from './routes/auth/Login';
 import { ResetPassword } from './routes/auth/ResetPassword';
 import { AuditLog } from './routes/settings/AuditLog';
 import { Forms } from './routes/settings/Forms';
+import { FormEditor } from './routes/settings/forms/FormEditor';
 import { Locations } from './routes/settings/Locations';
 import { Roles } from './routes/settings/Roles';
 import { Users } from './routes/settings/Users';
@@ -64,6 +65,7 @@ export const routes: RouteObject[] = [
           guarded('users', <Users />),
           guarded('roles', <Roles />),
           guarded('forms', <Forms />),
+          { ...guarded('forms', <FormEditor />), path: 'settings/forms/:id' },
           guarded('adAccounts', <ModulePlaceholder id="adAccounts" />),
           guarded('auditLog', <AuditLog />),
           { path: '*', element: <NotFound /> },

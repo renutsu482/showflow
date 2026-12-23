@@ -1,0 +1,130 @@
+import {
+  builtInField,
+  hasOptions,
+  isAccentColor,
+  isBuiltIn,
+  isLocked,
+  MAX_FORM_FIELDS,
+  normalizeOrigin,
+  type FormBody,
+  type FormField,
+  type FormFieldType,
+  type FormTexts,
+} from '@showflow/shared';
+
+import type { WidgetForm } from '../../../api/types';
+
+/** What the editor changes. Domains stay the typed text until they are saved. */
+export interface Draft {
+  name: string;
+  active: boolean;
+  origins: string;
+  privacyPolicyUrl: string;
+  fields: FormField[];
+  texts: FormTexts;
+  accentColor: string;
+}
+
+const lines = (value: string) =>
+  value
+    .split('\n')
+    .map((line) => line.trim())
+    .filter(Boolean);
+
+export const toDraft = (form: WidgetForm): Draft => ({
+  name: form.name,
+  active: form.active,
+  origins: form.allowedOrigins.join('\n'),
+  privacyPolicyUrl: form.privacyPolicyUrl,
+  fields: form.fields,
+  texts: form.texts,
+  accentColor: form.accentColor,
+});
+
+/** Options without the rows that were left empty. */
+const filledOptions = (field: FormField) =>
+  field.options
+    .map(({ de, en }) => ({ de: de.trim(), en: en.trim() }))
+    .filter(({ de, en }) => de || en);
+
+export const toBody = ({ origins, ...draft }: Draft): FormBody => ({
+  ...draft,
+  name: draft.name.trim(),
+  privacyPolicyUrl: draft.privacyPolicyUrl.trim(),
+  allowedOrigins: lines(origins),
+  fields: draft.fields.map((field) => ({ ...field, options: filledOptions(field) })),
+});
+
+const newId = () =>
+  `f_${Array.from(crypto.getRandomValues(new Uint8Array(10)), (b) => (b % 36).toString(36)).join('')}`;
+
+const newField = (type: FormFieldType): FormField =>
+  isBuiltIn(type)
+    ? builtInField(type as Parameters<typeof builtInField>[0])
+    : {
+        id: newId(),
+        type,
+        label: { de: '', en: '' },
+        help: { de: '', en: '' },
+        required: false,
+        options: hasOptions(type) ? [{ de: '', en: '' }] : [],
+      };
+
+export const canAdd = (fields: FormField[], type: FormFieldType) =>
+  fields.length < MAX_FORM_FIELDS && !(isBuiltIn(type) && fields.some((f) => f.type === type));
+
+export function addField(fields: FormField[], type: FormFieldType, index: number): FormField[] {
+  return canAdd(fields, type) ? fields.toSpliced(index, 0, newField(type)) : fields;
+}
+
+export function removeField(fields: FormField[], id: string): FormField[] {
+  const field = fields.find((f) => f.id === id);
+  return !field || isLocked(field.type) ? fields : fields.filter((f) => f !== field);
+}
+
+export function moveField(fields: FormField[], id: string, to: number): FormField[] {
+  const field = fields.find((f) => f.id === id);
+  if (!field) return fields;
+  const index = Math.min(Math.max(to, 0), fields.length - 1);
+  return fields.filter((f) => f !== field).toSpliced(index, 0, field);
+}
+
+export const patchField = (
+  fields: FormField[],
+  id: string,
+  patch: Partial<FormField>,
+): FormField[] => fields.map((f) => (f.id === id ? { ...f, ...patch } : f));
+
+export const isHttpUrl = (value: string) => {
+  try {
+    return ['https:', 'http:'].includes(new URL(value).protocol);
+  } catch {
+    return false;
+  }
+};
+
+export const invalidOrigin = (origins: string) =>
+  lines(origins).find((line) => normalizeOrigin(line) === null);
+
+export const urlError = (url: string) =>
+  !url.trim() ? 'validation.required' : isHttpUrl(url.trim()) ? undefined : 'forms.invalidUrl';
+
+function fieldError(field: FormField): string | undefined {
+  if (!isBuiltIn(field.type) && !field.label.de.trim()) return 'forms.errors.label';
+  if (!hasOptions(field.type)) return undefined;
+  const values = filledOptions(field).map((o) => o.de);
+  if (values.length === 0 || values.includes('')) return 'forms.errors.options';
+  return new Set(values).size === values.length ? undefined : 'forms.errors.optionsDiffer';
+}
+
+/** Messages (i18n keys) by field id or setting, in the order they appear on the page. */
+export function draftErrors(draft: Draft): Map<string, string> {
+  const all: [string, string | undefined][] = [
+    ...draft.fields.map((f): [string, string | undefined] => [f.id, fieldError(f)]),
+    ['accentColor', isAccentColor(draft.accentColor) ? undefined : 'forms.errors.color'],
+    ['name', draft.name.trim() ? undefined : 'validation.required'],
+    ['origins', invalidOrigin(draft.origins) === undefined ? undefined : 'forms.invalidDomain'],
+    ['privacyPolicyUrl', urlError(draft.privacyPolicyUrl)],
+  ];
+  return new Map(all.filter((entry): entry is [string, string] => entry[1] !== undefined));
+}
