@@ -80,13 +80,14 @@ Every screen was reviewed and its findings fixed. The paths below are under `app
 
 Deploy note: run `pnpm db:migrate`; deleting forms needs migration `0008`.
 
-### Phase 7: form builder and webhooks (in progress, not on `main`)
-Approved by the user on 2026-12-23, so the form builder is no longer a "Later" item. Work is on the branch `phase-7-form-builder`. Design and plan are on that branch in `docs/superpowers/specs/` and `docs/superpowers/plans/` (`2026-12-23-form-builder-webhooks*`).
+### Phase 7: form builder and webhooks (form builder done, webhooks open)
+Approved by the user on 2026-12-23, so the form builder is no longer a "Later" item. Work happens on the branch `phase-7-form-builder`; each part goes to `main` once CI is green. Design and plan are in `docs/superpowers/specs/` and `docs/superpowers/plans/` (`2026-12-23-form-builder-webhooks*`).
 
-- **Committed on the branch:**
+- **Done:**
   - Form fields are one ordered list with own questions, texts (de/en) and an accent color (`packages/shared/src/form-fields.ts`, `constants.ts`, `intake.ts`, migration `0009_form_fields.sql`).
   - Answers are checked by the API and stored on the lead as they were asked (`apps/api/src/widget/answers.ts`, `intake.ts`). They are personal data: masked, exported and erased with the lead. The request drawer shows them.
   - The widget renders the field list (`apps/widget/src/frame/form.ts`, `validate.ts`, `accent.ts`), and its script and styles carry a version (`apps/api/src/widget/page.ts`).
-- **Being written:** the full-page form editor (`apps/web/src/routes/settings/forms/`). Until it is done, the web app does not typecheck on the branch. The database tests of this phase have not run yet; they only run in CI.
+  - Every form has its own editor page (`apps/web/src/routes/settings/forms/`): field palette, live preview with drag and drop, field settings, form texts and color, embed tab. `Forms.tsx` is only the list; creating a form asks for its name and privacy policy.
+  - The widget and the editor preview share the standard texts (`STANDARD_TEXTS` in `packages/shared/src/constants.ts`).
 - **Not started:** webhooks per form (signed, retried, with a delivery list).
-- Deploy note for later: migration `0009` drops a column. Stop API and worker, migrate, then start the new version.
+- Deploy note: migration `0009` drops a column. Stop API and worker, migrate, then start the new version.
