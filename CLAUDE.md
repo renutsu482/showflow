@@ -112,3 +112,15 @@ Approved by the user on 2026-12-23. Design and plan: `docs/superpowers/specs/` a
   - `POST /forms/:id/copy` copies a form as an inactive one with a new embed key and without webhooks.
   - The page is called "Form Builder". The editor (`apps/web/src/routes/settings/forms/`) has a preview with the real widget (`PreviewDialog.tsx`, `PreviewFrame.tsx`), a design tab with themes (`DesignTab.tsx`, `themes.ts`), undo and redo (`history.ts`), and width and placeholder per field. The list copies forms.
 - Deploy note: migration `0013` replaces the function `find_widget_form`: stop API and worker, run `pnpm db:migrate`, then start the new version.
+
+### Where we stopped (2026-12-23)
+Part 1 of phase 8 (tasks 1 to 4 of the plan) is done, CI is green and it is on `main` (`01f46f5`). Nothing is half finished. Part 2 has not been started; the user wants to say when.
+
+- **Next, in this order** (`docs/superpowers/plans/2026-12-23-form-builder-design-options.md`):
+  1. Part 2: task 5 thank-you page (title, text, response time, summary, optional redirect), task 6 hidden fields (own URL parameters next to the UTM ones).
+  2. Part 3: task 7 extra recipients and own customer email text, task 8 tab "Benachrichtigungen".
+  3. Part 4: task 9 conditional fields. Then one independent review of the whole phase.
+- **How:** work on `phase-8-form-builder-design`; when CI is green, fast-forward `main` to it (the user approved this instead of a PR). Commits have the author `renutsu482`.
+- **Decisions made during part 1:** tasks 1 and 2 are one commit; copies are called "(Kopie)" in every language; a theme keeps the form's width.
+- **Not tested yet:** the real API and database in a browser, a real phone, Safari, Firefox. The database tests run only in CI when there is no local Postgres.
+- **On another computer:** Node 26 and pnpm (see "Getting started" in the README), `git clone`, `git switch phase-8-form-builder-design`, `pnpm install`. With Docker the whole app runs locally. The fake API used for looking at the screens was a throwaway script and is not in the repository.
