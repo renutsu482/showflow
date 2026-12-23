@@ -1,9 +1,10 @@
 import type { ConsentKind, FormDesign, FormField, FormTexts, Locale } from '@showflow/shared';
-import { CONSENT_KINDS } from '@showflow/shared';
-import { desc, eq, inArray, sql } from 'drizzle-orm';
+import { CONSENT_KINDS, MAX_PREFERRED_DATE_DAYS, TIME_WINDOWS } from '@showflow/shared';
+import { asc, desc, eq, inArray, sql } from 'drizzle-orm';
 
 import type { Database, Executor } from '../db/client.js';
-import { consentTexts } from '../db/schema.js';
+import { consentTexts, locations } from '../db/schema.js';
+import { addDays, todayIn } from './dates.js';
 
 export interface WidgetForm {
   id: string;
@@ -77,6 +78,34 @@ export async function currentConsentTexts(
     if (!byKind[kind]) throw new Error(`Missing consent text ${kind}/${locale}`);
   }
   return byKind as Record<ConsentKind, ConsentText>;
+}
+
+/** What a form shows besides its own settings. */
+export async function formSurroundings(
+  tx: Executor,
+  tenant: { id: string; name: string },
+  locale: Locale,
+) {
+  const branches = await tx
+    .select({ id: locations.id, name: locations.name, city: locations.city })
+    .from(locations)
+    .where(eq(locations.tenantId, tenant.id))
+    .orderBy(asc(locations.name));
+  const consents = await currentConsentTexts(tx, locale);
+  const today = todayIn('Europe/Berlin');
+  return {
+    locale,
+    company: tenant.name,
+    locations: branches,
+    timeWindows: TIME_WINDOWS,
+    dateRange: { min: today, max: addDays(today, MAX_PREFERRED_DATE_DAYS) },
+    consents: Object.fromEntries(
+      CONSENT_KINDS.map((kind) => [
+        kind,
+        { id: consents[kind].id, text: renderConsent(consents[kind].body, tenant.name) },
+      ]),
+    ),
+  };
 }
 
 /** Consent texts by id; only ids whose kind matches are returned. */

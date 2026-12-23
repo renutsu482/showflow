@@ -1,31 +1,15 @@
 import { join } from 'node:path';
 
-import {
-  CONSENT_KINDS,
-  leadIntakeBodySchema,
-  localeSchema,
-  MAX_PREFERRED_DATE_DAYS,
-  normalizeOrigin,
-  TIME_WINDOWS,
-  type Locale,
-} from '@showflow/shared';
-import { asc, eq } from 'drizzle-orm';
+import { leadIntakeBodySchema, localeSchema, normalizeOrigin } from '@showflow/shared';
 import express, { Router, type Request, type Response } from 'express';
 
 import { withContext } from '../db/client.js';
-import { locations } from '../db/schema.js';
 import { QUEUES } from '../jobs/queue.js';
 import { AppError, notFound } from '../lib/errors.js';
 import { limiter } from '../lib/http.js';
 import { truncateIp } from '../lib/ip.js';
 import type { AppDeps } from '../types.js';
-import { addDays, todayIn } from '../widget/dates.js';
-import {
-  currentConsentTexts,
-  findWidgetForm,
-  renderConsent,
-  type WidgetForm,
-} from '../widget/forms.js';
+import { findWidgetForm, formSurroundings, type WidgetForm } from '../widget/forms.js';
 import { createLeadFromWidget } from '../widget/intake.js';
 import { assetVersion, frameCsp, framePage } from '../widget/page.js';
 import { checkFormToken, renewFormToken } from '../widget/token.js';
@@ -33,7 +17,7 @@ import { checkFormToken, renewFormToken } from '../widget/token.js';
 const originNotAllowed = () =>
   new AppError(403, 'origin_not_allowed', 'This website may not embed the form');
 
-const localeOf = (value: unknown): Locale => localeSchema.catch('de').parse(value);
+const localeOf = (value: unknown) => localeSchema.catch('de').parse(value);
 
 /** Same answer as a stored request, so bots learn nothing from it. */
 const received = (res: Response) => res.status(201).json({ status: 'received' });
@@ -79,53 +63,39 @@ export function widgetRouter(deps: AppDeps): Router {
   );
 
   // Form page, shown in the iframe. frame-ancestors limits where it may be embedded.
+  const sendFrame = (req: Request, res: Response, title: string, origins: string[]) => {
+    res.removeHeader('X-Frame-Options');
+    res.setHeader('Content-Security-Policy', frameCsp(origins));
+    res.setHeader('Cache-Control', 'no-store');
+    res.type('html').send(framePage({ locale: localeOf(req.query.lang), title, version }));
+  };
+
   router.get('/widget/f/:key', async (req, res) => {
     const form = await activeForm(req.params.key);
-    const locale = localeOf(req.query.lang);
-    res.removeHeader('X-Frame-Options');
-    res.setHeader('Content-Security-Policy', frameCsp(form.allowedOrigins));
-    res.setHeader('Cache-Control', 'no-store');
-    res.type('html').send(framePage({ locale, title: form.tenantName, version }));
+    sendFrame(req, res, form.tenantName, form.allowedOrigins);
+  });
+
+  // The same page without a form: the form editor sends it the unsaved one.
+  router.get('/widget/preview/form', (req, res) => {
+    sendFrame(req, res, 'Preview', env.ALLOWED_ORIGINS);
   });
 
   router.get('/widget/f/:key/config', async (req, res) => {
     const form = await activeForm(req.params.key);
     if (!isAllowed(form, req.query.origin)) throw originNotAllowed();
     const locale = localeOf(req.query.lang);
-
-    const { branches, consents } = await withContext(
-      db,
-      { tenantId: form.tenantId },
-      async (tx) => ({
-        branches: await tx
-          .select({ id: locations.id, name: locations.name, city: locations.city })
-          .from(locations)
-          .where(eq(locations.tenantId, form.tenantId))
-          .orderBy(asc(locations.name)),
-        consents: await currentConsentTexts(tx, locale),
-      }),
+    const surroundings = await withContext(db, { tenantId: form.tenantId }, (tx) =>
+      formSurroundings(tx, { id: form.tenantId, name: form.tenantName }, locale),
     );
-
-    const today = todayIn('Europe/Berlin');
     res.setHeader('Cache-Control', 'no-store');
     res.json({
       token: renewFormToken(env.FORM_TOKEN_SECRET, req.params.key, req.query.token, tokenLimits),
-      locale,
-      company: form.tenantName,
-      locations: branches,
+      ...surroundings,
       fields: form.fields,
       texts: form.texts,
       accentColor: form.accentColor,
       design: form.design,
-      timeWindows: TIME_WINDOWS,
       privacyPolicyUrl: form.privacyPolicyUrl,
-      dateRange: { min: today, max: addDays(today, MAX_PREFERRED_DATE_DAYS) },
-      consents: Object.fromEntries(
-        CONSENT_KINDS.map((kind) => [
-          kind,
-          { id: consents[kind].id, text: renderConsent(consents[kind].body, form.tenantName) },
-        ]),
-      ),
     });
   });
 

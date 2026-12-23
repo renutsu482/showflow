@@ -21,6 +21,7 @@ import {
   leadConsents,
   leadEvents,
   leads,
+  webhooks,
 } from '../src/db/schema.js';
 import { MIGRATIONS_FOLDER } from '../src/db/migrate.js';
 import { signFormToken } from '../src/widget/token.js';
@@ -117,6 +118,35 @@ describeDb('widget and lead intake', () => {
     expect(res.text).toMatch(/src="\.\.\/assets\/frame\.js\?v=\w+"/);
 
     expect((await request(ctx.app).get('/widget/f/unknown')).status).toBe(404);
+  });
+
+  it('lets only the web app frame the preview page', async () => {
+    const res = await request(ctx.app).get('/widget/preview/form?lang=en');
+    expect(res.status).toBe(200);
+    expect(res.headers['content-security-policy']).toContain(
+      `frame-ancestors ${ctx.env.ALLOWED_ORIGINS.join(' ')}`,
+    );
+    expect(res.headers['x-frame-options']).toBeUndefined();
+    expect(res.text).toContain('<html lang="en">');
+  });
+
+  it('gives the editor what the preview shows around the fields', async () => {
+    const { weber } = await setup();
+    const other = await createTenant(ctx, 'Möbelhaus Brandt', 'brandt');
+    await createLocation(ctx, other.tenant.id, 'Leipzig');
+    await createMember(ctx, weber, 'miriam@weber.example', 'marketing');
+    const marketing = await login(ctx, 'miriam@weber.example');
+    const res = await api(ctx, marketing).get('/forms/preview-data?lang=en');
+    expect(res.status).toBe(200);
+    expect(res.body.company).toBe('Küchenstudio Weber');
+    expect(res.body.locations.map((l: { name: string }) => l.name)).toEqual(['Berlin', 'Hamburg']);
+    expect(res.body.consents.privacy.text).toContain('Küchenstudio Weber');
+    expect(res.body).not.toHaveProperty('token');
+
+    expect((await api(ctx).get('/forms/preview-data')).status).toBe(401);
+    await createMember(ctx, weber, 'lars@weber.example', 'store_lead');
+    const storeLead = await login(ctx, 'lars@weber.example');
+    expect((await api(ctx, storeLead).get('/forms/preview-data')).status).toBe(403);
   });
 
   it('hides inactive forms', async () => {
@@ -450,6 +480,45 @@ describeDb('widget and lead intake', () => {
     expect(foreign).toEqual({ leads: [], consents: [], events: [], forms: [] });
   });
 
+  it('copies a form as an inactive one without its webhooks', async () => {
+    const s = await setup({ accentColor: '#0B4F7C' });
+    await ctx.owner.db.insert(webhooks).values({
+      tenantId: s.weber.tenant.id,
+      formId: s.form.id,
+      name: 'CRM',
+      url: 'https://crm.example/hook',
+    });
+    await createMember(ctx, s.weber, 'tobias@weber.example', 'marketing');
+    const marketing = api(ctx, await login(ctx, 'tobias@weber.example'));
+
+    const first = await marketing.post(`/forms/${s.form.id}/copy`);
+    expect(first.status).toBe(201);
+    expect(first.body.form).toMatchObject({
+      name: 'Website (Kopie)',
+      active: false,
+      allowedOrigins: [SITE],
+      accentColor: '#0B4F7C',
+      fields: DEFAULT_FORM_FIELDS,
+    });
+    expect(first.body.form.publicKey).not.toBe(KEY);
+    const second = await marketing.post(`/forms/${s.form.id}/copy`);
+    expect(second.body.form.name).toBe('Website (Kopie 2)');
+    expect(await ctx.owner.db.select().from(webhooks)).toHaveLength(1);
+
+    const other = await createTenant(ctx, 'Möbelhaus Brandt', 'brandt');
+    await createMember(ctx, other, 'nina@brandt.example', 'marketing');
+    const stranger = api(ctx, await login(ctx, 'nina@brandt.example'));
+    expect((await stranger.post(`/forms/${s.form.id}/copy`)).status).toBe(404);
+  });
+
+  it('keeps the name of a copy within the limit', async () => {
+    const s = await setup({ name: 'x'.repeat(100) });
+    await createMember(ctx, s.weber, 'tobias@weber.example', 'marketing');
+    const marketing = api(ctx, await login(ctx, 'tobias@weber.example'));
+    const { body } = await marketing.post(`/forms/${s.form.id}/copy`);
+    expect(body.form.name).toBe(`${'x'.repeat(92)} (Kopie)`);
+  });
+
   it('does not delete a form that received requests', async () => {
     const s = await setup();
     expect((await submit(lead(s))).status).toBe(201);
@@ -512,6 +581,7 @@ describeDb('forms API', () => {
       fields: [...DEFAULT_FORM_FIELDS].reverse(),
       texts: { ...EMPTY_FORM_TEXTS, title: { de: 'Beratung anfragen', en: '' } },
       accentColor: '#0B4F7C',
+      design: { ...DEFAULT_DESIGN, radius: 12, labels: 'left' },
     };
     const designed = await api(ctx, marketing).patch(`/forms/${created.body.form.id}`).send(design);
     expect(designed.status).toBe(200);

@@ -108,4 +108,6 @@ Approved by the user on 2026-12-23. Design and plan: `docs/superpowers/specs/` a
 - **Done:**
   - Fields have a width (full, half, third of the row) and a placeholder text; forms have a design (sizes, spacing, font, colors, label and button position), stored in `forms.design` (`packages/shared/src/constants.ts`, `form-fields.ts`, migration `0013_form_design.sql`). A design whose text cannot be read (below 4.5:1) is refused.
   - The widget draws them (`apps/widget/src/frame/design.ts`, `frame.css`) and tells the loader the form's width (`loader/index.ts`). Existing forms look the same.
+  - The page `/widget/preview/form` is the real widget without a form: the editor sends it the unsaved one by `postMessage` (`WIDGET_MESSAGE.preview`); only the web app may frame it, and it sends nothing. `GET /forms/preview-data` has the branches and consent texts for it.
+  - `POST /forms/:id/copy` copies a form as an inactive one with a new embed key and without webhooks.
 - Deploy note: migration `0013` replaces the function `find_widget_form`: stop API and worker, run `pnpm db:migrate`, then start the new version.

@@ -19,6 +19,8 @@ const t = MESSAGES[locale];
 const basePath = location.pathname.replace(/\/+$/, '');
 const root = document.getElementById('app')!;
 const embedded = window.parent !== window;
+/** The form editor shows its unsaved form here; nothing is loaded or sent. */
+const isPreview = basePath.endsWith('/widget/preview/form');
 
 let attribution: Attribution = {};
 let maxWidth: number | undefined;
@@ -29,10 +31,15 @@ function post(message: Record<string, unknown>): void {
 
 window.addEventListener('message', (event: MessageEvent) => {
   if (event.source !== window.parent || event.origin !== parentOrigin) return;
-  const data = event.data as { type?: string; attribution?: Attribution } | null;
+  const data = event.data as {
+    type?: string;
+    attribution?: Attribution;
+    config?: FormConfig;
+  } | null;
   if (data?.type === WIDGET_MESSAGE.attribution && data.attribution) {
     attribution = data.attribution;
   }
+  if (isPreview && data?.type === WIDGET_MESSAGE.preview && data.config) show(data.config);
 });
 
 function postSize(): void {
@@ -98,7 +105,7 @@ function show(config: FormConfig, typed?: FormData): void {
     t,
     parentOrigin,
     attribution: () => attribution,
-    submit,
+    submit: isPreview ? async () => ({ ok: true }) : submit,
     refreshToken: async (old) => (await loadConfig(old)).token,
     onSubmitted: () => post({ type: WIDGET_MESSAGE.submitted }),
     reload: async (typed) => {
@@ -109,4 +116,5 @@ function show(config: FormConfig, typed?: FormData): void {
 }
 
 post({ type: WIDGET_MESSAGE.ready });
-void start();
+if (isPreview) message(t.loading);
+else void start();

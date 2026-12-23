@@ -196,6 +196,8 @@ export const WIDGET_MESSAGE = {
   attribution: 'showflow:attribution',
   resize: 'showflow:resize',
   submitted: 'showflow:submitted',
+  /** From the form editor to the preview page: the unsaved form. */
+  preview: 'showflow:preview',
 } as const;
 
 /** Actions a tenant can find in its audit log (failed sign-ins and resets have no tenant). */
