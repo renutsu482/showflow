@@ -1,5 +1,14 @@
-import { DEFAULT_FORM_FIELDS, DEFAULT_INTEREST_OPTIONS, type ConsentKind } from '@showflow/shared';
-import { asc, eq } from 'drizzle-orm';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+import {
+  DEFAULT_FORM_FIELDS,
+  EMPTY_FORM_TEXTS,
+  formFieldListSchema,
+  type ConsentKind,
+  type FormField,
+} from '@showflow/shared';
+import { asc, eq, sql } from 'drizzle-orm';
 import request from 'supertest';
 import { expect, it } from 'vitest';
 
@@ -12,6 +21,7 @@ import {
   leadEvents,
   leads,
 } from '../src/db/schema.js';
+import { MIGRATIONS_FOLDER } from '../src/db/migrate.js';
 import { signFormToken } from '../src/widget/token.js';
 import {
   api,
@@ -42,7 +52,7 @@ describeDb('widget and lead intake', () => {
         allowedOrigins: [SITE],
         privacyPolicyUrl: `${SITE}/datenschutz`,
         fields: DEFAULT_FORM_FIELDS,
-        interestOptions: [...DEFAULT_INTEREST_OPTIONS],
+        texts: EMPTY_FORM_TEXTS,
         ...formOverrides,
       })
       .returning();
@@ -250,10 +260,9 @@ describeDb('widget and lead intake', () => {
 
   it('validates location, phone, consent texts and form field rules', async () => {
     const s = await setup({
-      fields: {
-        preferredDate: { enabled: true, required: true },
-        interest: { enabled: true, required: false },
-      },
+      fields: DEFAULT_FORM_FIELDS.map((f) =>
+        f.type === 'preferredDate' ? { ...f, required: true } : f,
+      ),
     });
     const other = await createTenant(ctx, 'Möbelhaus Brandt', 'brandt');
     const bremen = await createLocation(ctx, other.tenant.id, 'Bremen');
@@ -280,12 +289,63 @@ describeDb('widget and lead intake', () => {
     expect(await storedLeads()).toHaveLength(0);
   });
 
+  const QUESTION: FormField = {
+    id: 'f_budget001',
+    type: 'number',
+    label: { de: 'Budget', en: '' },
+    help: { de: '', en: '' },
+    required: true,
+    options: [],
+  };
+
+  it('stores answers and keeps them after the field was removed from the form', async () => {
+    const s = await setup({ fields: [...DEFAULT_FORM_FIELDS, QUESTION] });
+    const missing = await submit(lead(s));
+    expect(missing.status).toBe(400);
+    expect(missing.body.error.details[0].path).toBe('answers.f_budget001');
+
+    expect((await submit(lead(s, { answers: { f_budget001: 15000 } }))).status).toBe(201);
+    await ctx.owner.db.update(forms).set({ fields: DEFAULT_FORM_FIELDS });
+    const [stored] = await storedLeads();
+    expect(stored!.answers).toEqual([
+      { fieldId: 'f_budget001', type: 'number', label: 'Budget', value: 15000 },
+    ]);
+  });
+
+  it('converts forms of the old format', async () => {
+    const migration = readFileSync(join(MIGRATIONS_FOLDER, '0009_form_fields.sql'), 'utf8');
+    const update = migration
+      .split('--> statement-breakpoint')
+      .find((statement) => statement.includes('UPDATE forms f SET fields'))!;
+    const converted = await ctx.owner.db.transaction(async (tx) => {
+      // Shadows the real table inside this transaction.
+      await tx.execute(
+        sql`create temp table forms (id int, fields jsonb, interest_options text[]) on commit drop`,
+      );
+      await tx.execute(sql`insert into pg_temp.forms values
+        (1, '{"preferredDate":{"enabled":true,"required":true},"interest":{"enabled":true,"required":false}}', '{Küche,Bad}'),
+        (2, '{"preferredDate":{"enabled":false,"required":false},"interest":{"enabled":false,"required":false}}', '{Küche}'),
+        (3, '{"preferredDate":{"enabled":true,"required":false},"interest":{"enabled":true,"required":false}}', '{}')`);
+      await tx.execute(sql.raw(update));
+      const result = await tx.execute<{ fields: unknown }>(
+        sql`select fields from pg_temp.forms order by id`,
+      );
+      return result.rows.map((row) => formFieldListSchema.parse(row.fields));
+    });
+    expect(converted.map((fields) => fields.map((f) => f.id))).toEqual([
+      ['locationId', 'preferredDate', 'interest', 'name', 'email', 'phone'],
+      ['locationId', 'name', 'email', 'phone'],
+      ['locationId', 'preferredDate', 'name', 'email', 'phone'],
+    ]);
+    expect(converted[0]![1]!.required).toBe(true);
+    expect(converted[0]![2]!.options.map((o) => o.de)).toEqual(['Küche', 'Bad']);
+  });
+
   it('drops values of switched-off fields', async () => {
     const s = await setup({
-      fields: {
-        preferredDate: { enabled: false, required: false },
-        interest: { enabled: false, required: false },
-      },
+      fields: DEFAULT_FORM_FIELDS.filter(
+        (f) => f.type !== 'preferredDate' && f.type !== 'interest',
+      ),
     });
     expect((await submit(lead(s))).status).toBe(201);
     const [stored] = await storedLeads();
@@ -369,11 +429,18 @@ describeDb('forms API', () => {
     expect(updated.status).toBe(200);
     expect(updated.body.form.active).toBe(false);
 
-    const noOptions = await api(ctx, marketing)
+    const design = {
+      fields: [...DEFAULT_FORM_FIELDS].reverse(),
+      texts: { ...EMPTY_FORM_TEXTS, title: { de: 'Beratung anfragen', en: '' } },
+      accentColor: '#0B4F7C',
+    };
+    const designed = await api(ctx, marketing).patch(`/forms/${created.body.form.id}`).send(design);
+    expect(designed.status).toBe(200);
+    expect(designed.body.form).toMatchObject(design);
+    const withoutPhone = await api(ctx, marketing)
       .patch(`/forms/${created.body.form.id}`)
-      .send({ interestOptions: [] });
-    expect(noOptions.status).toBe(400);
-    expect(noOptions.body.error.code).toBe('interest_options_required');
+      .send({ fields: DEFAULT_FORM_FIELDS.filter((f) => f.id !== 'phone') });
+    expect(withoutPhone.status).toBe(400);
 
     expect((await api(ctx, marketing).get('/forms')).body.forms).toHaveLength(1);
     expect((await api(ctx, storeLead).get('/forms')).status).toBe(403);
@@ -395,6 +462,11 @@ describeDb('forms API', () => {
       .from(auditLogs)
       .where(eq(auditLogs.entityType, 'form'))
       .orderBy(asc(auditLogs.id));
-    expect(actions.map((a) => a.action)).toEqual(['form.created', 'form.updated', 'form.deleted']);
+    expect(actions.map((a) => a.action)).toEqual([
+      'form.created',
+      'form.updated',
+      'form.updated',
+      'form.deleted',
+    ]);
   });
 });

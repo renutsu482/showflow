@@ -1,7 +1,9 @@
 import type {
   AppointmentStatus,
   ChannelType,
-  FormFields,
+  FormField,
+  FormTexts,
+  LeadAnswer,
   LeadStatus,
   Locale,
   NotificationChannel,
@@ -121,8 +123,9 @@ export interface WidgetForm {
   active: boolean;
   allowedOrigins: string[];
   privacyPolicyUrl: string;
-  fields: FormFields;
-  interestOptions: string[];
+  fields: FormField[];
+  texts: FormTexts;
+  accentColor: string;
   createdAt: string;
   updatedAt: string;
 }
@@ -219,6 +222,8 @@ export interface LeadDetail {
     duplicateOf: { id: string; createdAt: string } | null;
     repeatCount: number;
     acknowledgedBy: string | null;
+    /** Answers to the form's own questions; values are null without access to personal data. */
+    answers: LeadAnswer[];
   };
   consents: Array<{
     kind: 'privacy' | 'marketing' | 'sms';

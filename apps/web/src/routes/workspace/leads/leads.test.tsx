@@ -2,6 +2,8 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 
+import type { LeadAnswer } from '@showflow/shared';
+
 import type { CalendarAppointment, LeadDetail, LeadListItem } from '../../../api/types';
 import { LOCATION_IDS, LOCATIONS, makeMe, mockApi, ok, renderApp } from '../../../test/utils';
 
@@ -52,6 +54,7 @@ const DETAIL: LeadDetail = {
     duplicateOf: null,
     repeatCount: 0,
     acknowledgedBy: null,
+    answers: [],
   },
   consents: [
     {
@@ -153,6 +156,43 @@ describe('leads workspace', () => {
     );
     // Owner-only data actions are hidden for store leads.
     expect(within(drawer).queryByRole('button', { name: 'Daten exportieren' })).toBeNull();
+  });
+
+  it('shows the answers of a request', async () => {
+    const answer = (type: LeadAnswer['type'], label: string, value: LeadAnswer['value']) => ({
+      fieldId: `f_${label}`,
+      type,
+      label,
+      value,
+    });
+    mockApi({
+      'GET /auth/me': ok(makeMe('owner')),
+      'GET /locations': ok({ locations: LOCATIONS }),
+      'GET /leads': ok(page([ANNA])),
+      'GET /leads/lead-anna': ok({
+        ...DETAIL,
+        lead: {
+          ...DETAIL.lead,
+          answers: [
+            answer('number', 'Budget', 15000),
+            answer('date', 'Umzug', '2027-03-01'),
+            answer('multiselect', 'Fronten', ['Matt', 'Holz']),
+            answer('checkbox', 'Altküche', false),
+            answer('text', 'Wünsche', null),
+          ],
+        },
+      }),
+    });
+    renderApp('/leads?lead=lead-anna');
+
+    const drawer = await screen.findByRole('dialog', { name: /Anna Schmidt/ });
+    const value = (label: string) =>
+      within(drawer).getByText(label).parentElement!.querySelector('dd')!.textContent;
+    expect(value('Budget')).toBe('15.000');
+    expect(value('Umzug')).toBe('01.03.2027');
+    expect(value('Fronten')).toBe('Matt, Holz');
+    expect(value('Altküche')).toBe('Nein');
+    expect(value('Wünsche')).toBe('•••');
   });
 
   it('books an appointment in the branch time zone', async () => {

@@ -2,7 +2,8 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    # Phase branches too: the database tests need the CI's Postgres.
+    branches: [main, 'phase-*']
   pull_request:
 
 concurrency:

@@ -580,7 +580,8 @@
       "source": "Herkunft",
       "consents": "Einwilligungen",
       "timeline": "Verlauf",
-      "privacy": "Datenschutz"
+      "privacy": "Datenschutz",
+      "answers": "Angaben aus dem Formular"
     },
     "consentGiven": "Erteilt",
     "consentNotGiven": "Nicht erteilt",
@@ -602,7 +603,9 @@
       "over": "{{name}} über {{status}}.",
       "dropped": "{{name}} nach {{status}} verschoben.",
       "cancelled": "Verschieben abgebrochen."
-    }
+    },
+    "answerYes": "Ja",
+    "answerNo": "Nein"
   },
   "appointments": {
     "calendar": "Terminkalender",

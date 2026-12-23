@@ -28,8 +28,15 @@ describe('formBodySchema', () => {
       allowedOrigins: ['kuechenstudio-weber.example', 'https://kuechenstudio-weber.example/', ''],
     });
     expect(form.allowedOrigins).toEqual(['https://kuechenstudio-weber.example']);
-    expect(form.fields.preferredDate).toEqual({ enabled: true, required: false });
-    expect(form.interestOptions).toContain('Küche');
+    expect(form.fields.map((f) => f.id)).toEqual([
+      'locationId',
+      'preferredDate',
+      'interest',
+      'name',
+      'email',
+      'phone',
+    ]);
+    expect(form.accentColor).toBe('#1E5A47');
   });
 
   it('rejects an invalid domain and a non-http privacy URL', () => {

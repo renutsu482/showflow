@@ -6,7 +6,7 @@
  */
 import {
   DEFAULT_FORM_FIELDS,
-  DEFAULT_INTEREST_OPTIONS,
+  EMPTY_FORM_TEXTS,
   PASSWORD_MIN_LENGTH,
   type SystemRoleKey,
 } from '@showflow/shared';
@@ -178,7 +178,7 @@ async function seedTenant(tx: Transaction, data: SeedTenant, passwordHash: strin
     allowedOrigins: [DEMO_SITE_ORIGIN],
     privacyPolicyUrl: data.form.privacyPolicyUrl,
     fields: DEFAULT_FORM_FIELDS,
-    interestOptions: [...DEFAULT_INTEREST_OPTIONS],
+    texts: EMPTY_FORM_TEXTS,
   });
   return tenant;
 }

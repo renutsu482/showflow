@@ -24,9 +24,68 @@ export type TimeWindow = (typeof TIME_WINDOWS)[number];
 export const CONSENT_KINDS = ['privacy', 'marketing', 'sms'] as const;
 export type ConsentKind = (typeof CONSENT_KINDS)[number];
 
-/** Form fields that a tenant can switch on or off and make required. */
-export const OPTIONAL_FORM_FIELDS = ['preferredDate', 'interest'] as const;
-export type OptionalFormField = (typeof OPTIONAL_FORM_FIELDS)[number];
+/** Every form has these fields: without them a request cannot be routed or answered. */
+export const LOCKED_FIELDS = ['locationId', 'name', 'email', 'phone'] as const;
+/** Built-in fields a form can leave out. */
+export const REMOVABLE_FIELDS = ['preferredDate', 'interest'] as const;
+/** Own questions; the answers are stored with the lead. */
+export const QUESTION_TYPES = [
+  'text',
+  'textarea',
+  'number',
+  'date',
+  'select',
+  'multiselect',
+  'checkbox',
+] as const;
+/** Text between the fields, without an answer. */
+export const CONTENT_TYPES = ['heading', 'paragraph'] as const;
+export type FormFieldType =
+  | (typeof LOCKED_FIELDS)[number]
+  | (typeof REMOVABLE_FIELDS)[number]
+  | (typeof QUESTION_TYPES)[number]
+  | (typeof CONTENT_TYPES)[number];
+
+export const MAX_FORM_FIELDS = 40;
+export const MAX_FIELD_OPTIONS = 30;
+
+export interface LocalText {
+  de: string;
+  en: string;
+}
+
+export interface FormField {
+  /** Built-in fields: same as the type. Own fields: "f_" and a random part. */
+  id: string;
+  type: FormFieldType;
+  /** Empty on built-in fields: the widget's standard text. For content: the text itself. */
+  label: LocalText;
+  help: LocalText;
+  required: boolean;
+  /** For choices. The German text is the stored value. */
+  options: LocalText[];
+}
+
+/** Texts around the fields; empty means the widget's standard text. */
+export interface FormTexts {
+  title: LocalText;
+  intro: LocalText;
+  button: LocalText;
+  thanksTitle: LocalText;
+  thanksText: LocalText;
+}
+
+export const DEFAULT_ACCENT = '#1E5A47';
+
+export type AnswerValue = string | number | boolean | string[];
+
+/** Answer to an own question, as it was asked. The value is null when it is hidden. */
+export interface LeadAnswer {
+  fieldId: string;
+  type: FormFieldType;
+  label: string;
+  value: AnswerValue | null;
+}
 
 /** How far ahead a customer may request an appointment. */
 export const MAX_PREFERRED_DATE_DAYS = 365;

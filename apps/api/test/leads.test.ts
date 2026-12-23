@@ -26,6 +26,13 @@ import {
   useTestContext,
 } from './helpers.js';
 
+const ANSWER = {
+  fieldId: 'f_comment1',
+  type: 'textarea' as const,
+  label: 'Wünsche',
+  value: 'Bitte nach 18 Uhr anrufen',
+};
+
 describeDb('leads workspace', () => {
   const ctx = useTestContext();
 
@@ -161,8 +168,10 @@ describeDb('leads workspace', () => {
       .update(roles)
       .set({ piiAccess: false })
       .where(eq(roles.id, s.weber.roles.manager.id));
+    await ctx.owner.db.update(leads).set({ answers: [ANSWER] });
     const cookie = await login(ctx, 'miriam@weber.example');
     const list = await api(ctx, cookie).get(`/leads?q=koch`);
+    expect(list.body.leads[0]).not.toHaveProperty('answers');
     expect(list.body.leads[0]).toMatchObject({
       name: 'B. K.',
       email: 'b•••@example.com',
@@ -170,6 +179,7 @@ describeDb('leads workspace', () => {
     });
     const detail = await api(ctx, cookie).get(`/leads/${s.ben.id}`);
     expect(detail.body.lead.name).toBe('B. K.');
+    expect(detail.body.lead.answers).toEqual([{ ...ANSWER, value: null }]);
   });
 
   it('groups leads by status for the board', async () => {
@@ -381,6 +391,12 @@ describeDb('leads workspace', () => {
     const owner = await login(ctx, 'jonas@weber.example');
     const manager = await login(ctx, 'miriam@weber.example');
     await api(ctx, owner).post(`/leads/${s.anna.id}/notes`).send({ text: 'Tel. privat 0170 999' });
+    await ctx.owner.db
+      .update(leads)
+      .set({ answers: [ANSWER] })
+      .where(eq(leads.id, s.anna.id));
+    const detail = await api(ctx, owner).get(`/leads/${s.anna.id}`);
+    expect(detail.body.lead.answers).toEqual([ANSWER]);
 
     expect((await api(ctx, manager).get(`/leads/${s.anna.id}/export`)).status).toBe(403);
     expect((await api(ctx, manager).delete(`/leads/${s.anna.id}`)).status).toBe(403);
@@ -389,6 +405,7 @@ describeDb('leads workspace', () => {
     expect(exported.status).toBe(200);
     expect(exported.headers['content-disposition']).toContain('attachment');
     expect(exported.body.lead).toMatchObject({ name: 'Anna Schmidt', phone: '+491701234567' });
+    expect(exported.body.lead.answers).toEqual([ANSWER]);
     expect(exported.body.consents[0]).toMatchObject({ kind: 'privacy', ip: '203.0.113.0' });
     expect(exported.body.events.some((e: { type: string }) => e.type === 'note')).toBe(true);
 
@@ -396,6 +413,7 @@ describeDb('leads workspace', () => {
     const [row] = await ctx.owner.db.select().from(leads).where(eq(leads.id, s.anna.id));
     expect(row).toMatchObject({ name: '', email: '', phone: '', status: 'new', channel: 'google' });
     expect(row!.anonymizedAt).not.toBeNull();
+    expect(row!.answers).toEqual([]);
     const [consent] = await ctx.owner.db
       .select()
       .from(leadConsents)

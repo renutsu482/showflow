@@ -1,4 +1,4 @@
-import type { ConsentKind, FormFields, Locale } from '@showflow/shared';
+import type { ConsentKind, FormField, FormTexts, Locale } from '@showflow/shared';
 import { CONSENT_KINDS } from '@showflow/shared';
 import { desc, eq, inArray, sql } from 'drizzle-orm';
 
@@ -12,8 +12,9 @@ export interface WidgetForm {
   active: boolean;
   allowedOrigins: string[];
   privacyPolicyUrl: string;
-  fields: FormFields;
-  interestOptions: string[];
+  fields: FormField[];
+  texts: FormTexts;
+  accentColor: string;
 }
 
 /** Looks up a form by its public key, across tenants (security definer function). */
@@ -26,8 +27,9 @@ export async function findWidgetForm(db: Database, publicKey: string): Promise<W
     active: boolean;
     allowed_origins: string[];
     privacy_policy_url: string;
-    fields: FormFields;
-    interest_options: string[];
+    fields: FormField[];
+    texts: FormTexts;
+    accent_color: string;
   }>(sql`select * from find_widget_form(${publicKey})`);
   const row = result.rows[0];
   if (!row) return null;
@@ -39,7 +41,8 @@ export async function findWidgetForm(db: Database, publicKey: string): Promise<W
     allowedOrigins: row.allowed_origins,
     privacyPolicyUrl: row.privacy_policy_url,
     fields: row.fields,
-    interestOptions: row.interest_options,
+    texts: row.texts,
+    accentColor: row.accent_color,
   };
 }
 

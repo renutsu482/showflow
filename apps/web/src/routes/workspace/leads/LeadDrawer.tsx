@@ -2,7 +2,12 @@ import { useMemo, useState, type ReactNode } from 'react';
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import { IconCalendarPlus, IconDots, IconDownload, IconTrash } from '@tabler/icons-react';
-import { LEAD_STATUSES, type AppointmentStatus, type LeadStatus } from '@showflow/shared';
+import {
+  LEAD_STATUSES,
+  type AppointmentStatus,
+  type LeadAnswer,
+  type LeadStatus,
+} from '@showflow/shared';
 import {
   Alert,
   Badge,
@@ -34,11 +39,19 @@ import type {
 } from '../../../api/types';
 import { ConfirmDialog } from '../../../components/ConfirmDialog';
 import { errorMessage } from '../../../components/errors';
-import { formatDateTime } from '../../../i18n/format';
+import { formatDate, formatDateTime, formatNumber } from '../../../i18n/format';
 import { isoTime } from '../../../lib/zoned';
 import { AppointmentDialog } from './AppointmentDialog';
 import { AckBadge, ChannelLabel, LeadStatusChip, PreferredTime } from './LeadBits';
 import styles from './leads.module.css';
+
+function answerText(t: TFunction, { type, value }: LeadAnswer): string {
+  if (value === null) return '•••';
+  if (typeof value === 'boolean') return t(value ? 'leads.answerYes' : 'leads.answerNo');
+  if (typeof value === 'number') return formatNumber(value);
+  if (Array.isArray(value)) return value.join(', ');
+  return type === 'date' ? formatDate(value) : value;
+}
 
 interface Props {
   id: string;
@@ -346,6 +359,19 @@ function LeadBody({
           <p className={styles.hint}>{t('leads.repeats', { count: lead.repeatCount })}</p>
         )}
       </Section>
+
+      {lead.answers.length > 0 && (
+        <Section title={t('leads.sections.answers')}>
+          <dl className={styles.answers}>
+            {lead.answers.map((answer) => (
+              <div key={answer.fieldId}>
+                <dt>{answer.label}</dt>
+                <dd>{answerText(t, answer)}</dd>
+              </div>
+            ))}
+          </dl>
+        </Section>
+      )}
 
       <Section
         title={t('leads.sections.appointments')}

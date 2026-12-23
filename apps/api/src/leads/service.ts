@@ -216,6 +216,10 @@ export async function leadDetail(tx: Transaction, ctx: TenantContext, id: string
       preferredDate: lead.preferredDate,
       timeWindow: lead.timeWindow,
       interest: lead.interest,
+      // The questions may stay visible; what the customer wrote is personal data.
+      answers: ctx.role.piiAccess
+        ? lead.answers
+        : lead.answers.map((answer) => ({ ...answer, value: null })),
       locale: lead.locale,
       channel: lead.channel,
       channelType: lead.channelType,

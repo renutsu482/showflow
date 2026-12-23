@@ -411,6 +411,7 @@ export function leadsRouter(deps: AppDeps): Router {
           name: '',
           email: '',
           phone: '',
+          answers: [],
           referrer: null,
           landingPage: null,
           gclid: null,

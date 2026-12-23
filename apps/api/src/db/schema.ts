@@ -10,7 +10,9 @@ import type {
   AppointmentStatus,
   ChannelType,
   ConsentKind,
-  FormFields,
+  FormField,
+  FormTexts,
+  LeadAnswer,
   LeadStatus,
   Locale,
   NotificationChannel,
@@ -287,11 +289,11 @@ export const forms = pgTable(
       .notNull()
       .default(sql`'{}'::text[]`),
     privacyPolicyUrl: text().notNull(),
-    fields: jsonb().$type<FormFields>().notNull(),
-    interestOptions: text()
-      .array()
-      .notNull()
-      .default(sql`'{}'::text[]`),
+    /** In display order, see formFieldListSchema. */
+    fields: jsonb().$type<FormField[]>().notNull(),
+    texts: jsonb().$type<FormTexts>().notNull(),
+    /** DEFAULT_ACCENT; written out because drizzle-kit cannot load the shared package. */
+    accentColor: text().notNull().default('#1E5A47'),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
@@ -316,6 +318,8 @@ export const leads = pgTable(
     preferredDate: date({ mode: 'string' }),
     timeWindow: text().$type<TimeWindow>(),
     interest: text(),
+    /** Answers to own questions as asked; personal data like name and email. */
+    answers: jsonb().$type<LeadAnswer[]>().notNull().default([]),
     locale: text().$type<Locale>().notNull().default('de'),
     utmSource: text(),
     utmMedium: text(),

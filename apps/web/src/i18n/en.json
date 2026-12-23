@@ -580,7 +580,8 @@
       "source": "Source",
       "consents": "Consents",
       "timeline": "History",
-      "privacy": "Privacy"
+      "privacy": "Privacy",
+      "answers": "Answers from the form"
     },
     "consentGiven": "Given",
     "consentNotGiven": "Not given",
@@ -602,7 +603,9 @@
       "over": "{{name}} over {{status}}.",
       "dropped": "Moved {{name}} to {{status}}.",
       "cancelled": "Move cancelled."
-    }
+    },
+    "answerYes": "Yes",
+    "answerNo": "No"
   },
   "appointments": {
     "calendar": "Appointment calendar",

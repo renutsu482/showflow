@@ -2,10 +2,19 @@ import { z } from 'zod';
 
 import {
   CONSENT_KINDS,
-  DEFAULT_INTEREST_OPTIONS,
+  DEFAULT_ACCENT,
+  MAX_FIELD_OPTIONS,
+  MAX_FORM_FIELDS,
   TIME_WINDOWS,
   type Attribution,
 } from './constants.js';
+import {
+  accentColorSchema,
+  DEFAULT_FORM_FIELDS,
+  EMPTY_FORM_TEXTS,
+  formFieldListSchema,
+  formTextsSchema,
+} from './form-fields.js';
 import { emailSchema, localeSchema, uuidSchema } from './schemas.js';
 
 // --- Origins ------------------------------------------------------------------
@@ -54,34 +63,14 @@ const httpUrlSchema = z
 
 // --- Forms ----------------------------------------------------------------------
 
-const fieldSettingSchema = z.object({
-  enabled: z.boolean(),
-  required: z.boolean(),
-});
-
-export const formFieldsSchema = z.object({
-  preferredDate: fieldSettingSchema,
-  interest: fieldSettingSchema,
-});
-export type FormFields = z.infer<typeof formFieldsSchema>;
-
-export const DEFAULT_FORM_FIELDS: FormFields = {
-  preferredDate: { enabled: true, required: false },
-  interest: { enabled: true, required: false },
-};
-
-const interestOptionsSchema = z
-  .array(z.string().trim().min(1).max(60))
-  .max(20)
-  .transform((values) => [...new Set(values)]);
-
 export const formBodySchema = z.object({
   name: z.string().trim().min(1).max(100),
   active: z.boolean().default(true),
   allowedOrigins: originListSchema.default([]),
   privacyPolicyUrl: httpUrlSchema,
-  fields: formFieldsSchema.default(DEFAULT_FORM_FIELDS),
-  interestOptions: interestOptionsSchema.default([...DEFAULT_INTEREST_OPTIONS]),
+  fields: formFieldListSchema.default(DEFAULT_FORM_FIELDS),
+  texts: formTextsSchema.default(EMPTY_FORM_TEXTS),
+  accentColor: accentColorSchema.default(DEFAULT_ACCENT),
 });
 export type FormBody = z.infer<typeof formBodySchema>;
 
@@ -90,8 +79,9 @@ export const updateFormBodySchema = z.object({
   active: z.boolean().optional(),
   allowedOrigins: originListSchema.optional(),
   privacyPolicyUrl: httpUrlSchema.optional(),
-  fields: formFieldsSchema.optional(),
-  interestOptions: interestOptionsSchema.optional(),
+  fields: formFieldListSchema.optional(),
+  texts: formTextsSchema.optional(),
+  accentColor: accentColorSchema.optional(),
 });
 
 // --- Lead intake ------------------------------------------------------------------
@@ -140,6 +130,19 @@ export const leadIntakeBodySchema = z.object({
     .nullish()
     .transform((v) => v ?? null),
   interest: optionalText(100),
+  /** Answers to own questions by field id; checked against the form by the API. */
+  answers: z
+    .record(
+      z.string().max(30),
+      z.union([
+        z.string().max(8000),
+        z.number(),
+        z.boolean(),
+        z.array(z.string().max(200)).max(MAX_FIELD_OPTIONS),
+      ]),
+    )
+    .refine((answers) => Object.keys(answers).length <= MAX_FORM_FIELDS, 'Too many answers')
+    .default({}),
   name: z.string().trim().min(1).max(200),
   email: emailSchema,
   phone: phoneInputSchema,

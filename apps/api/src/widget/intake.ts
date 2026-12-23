@@ -10,6 +10,7 @@ import { parsePhoneNumberFromString, type CountryCode } from 'libphonenumber-js'
 import { withContext, type Database } from '../db/client.js';
 import { leadConsents, leadEvents, leads, locations } from '../db/schema.js';
 import { badRequest } from '../lib/errors.js';
+import { readAnswers } from './answers.js';
 import { addDays, isCalendarDate, todayIn } from './dates.js';
 import { consentTextsByIds, renderConsent, type WidgetForm } from './forms.js';
 
@@ -36,8 +37,8 @@ export interface IntakeResult {
 
 /**
  * Stores a widget request as a lead with its consents and first events, in the
- * form's tenant. Field rules follow the form settings; values of switched-off
- * fields are dropped.
+ * form's tenant. Field rules follow the form's field list; values of fields it
+ * does not have are dropped.
  */
 export async function createLeadFromWidget(
   db: Database,
@@ -46,16 +47,19 @@ export async function createLeadFromWidget(
   meta: IntakeMeta,
 ): Promise<IntakeResult> {
   const now = meta.now ?? new Date();
-  const { fields } = form;
+  const dateField = form.fields.find((f) => f.type === 'preferredDate');
+  const interestField = form.fields.find((f) => f.type === 'interest');
 
-  const preferredDate = fields.preferredDate.enabled ? body.preferredDate : null;
-  const timeWindow = fields.preferredDate.enabled ? body.timeWindow : null;
-  const interest = fields.interest.enabled ? body.interest : null;
-  if (fields.preferredDate.required && !preferredDate) throw invalid('preferredDate', 'Required');
-  if (fields.interest.required && !interest) throw invalid('interest', 'Required');
-  if (interest && !form.interestOptions.includes(interest)) {
+  const preferredDate = dateField ? body.preferredDate : null;
+  const timeWindow = dateField ? body.timeWindow : null;
+  const interest = interestField ? body.interest : null;
+  if (dateField?.required && !preferredDate) throw invalid('preferredDate', 'Required');
+  if (interestField?.required && !interest) throw invalid('interest', 'Required');
+  if (interest && !interestField?.options.some((o) => o.de === interest)) {
     throw invalid('interest', 'Unknown option');
   }
+  const own = readAnswers(form.fields, body.answers);
+  if (!own.ok) throw badRequest('validation_error', 'Invalid request', own.issues);
 
   return withContext(db, { tenantId: form.tenantId }, async (tx) => {
     const [location] = await tx
@@ -114,6 +118,7 @@ export async function createLeadFromWidget(
         preferredDate,
         timeWindow,
         interest,
+        answers: own.answers,
         locale: body.locale,
         ...body.attribution,
         channel,
