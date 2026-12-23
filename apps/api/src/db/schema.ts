@@ -21,6 +21,7 @@ import type {
   Permissions,
   SystemRoleKey,
   TimeWindow,
+  WebhookDeliveryStatus,
 } from '@showflow/shared';
 import { sql } from 'drizzle-orm';
 import {
@@ -366,6 +367,66 @@ export const leads = pgTable(
       sql`${t.timeWindow} is null or ${t.timeWindow} in ('morning', 'midday', 'afternoon', 'evening')`,
     ),
     check('leads_email_lowercase', sql`${t.email} = lower(${t.email})`),
+  ],
+);
+
+/** Receives every new request of a form. The signing secret is derived, see webhooks/sign.ts. */
+export const webhooks = pgTable(
+  'webhooks',
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    tenantId: uuid()
+      .notNull()
+      .references(() => tenants.id, { onDelete: 'cascade' }),
+    formId: uuid()
+      .notNull()
+      .references(() => forms.id, { onDelete: 'cascade' }),
+    name: text().notNull(),
+    /** May contain a secret path or query: never logged. */
+    url: text().notNull(),
+    active: boolean().notNull().default(true),
+    /** Raised to get a new signing secret. */
+    secretVersion: integer().notNull().default(1),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [index().on(t.tenantId, t.formId)],
+);
+
+/** One row per webhook and request. The sent content is not stored. */
+export const webhookDeliveries = pgTable(
+  'webhook_deliveries',
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    tenantId: uuid()
+      .notNull()
+      .references(() => tenants.id, { onDelete: 'cascade' }),
+    webhookId: uuid()
+      .notNull()
+      .references(() => webhooks.id, { onDelete: 'cascade' }),
+    /** Null for a test with fictional data. */
+    leadId: uuid().references(() => leads.id, { onDelete: 'cascade' }),
+    status: text().$type<WebhookDeliveryStatus>().notNull().default('queued'),
+    attempts: integer().notNull().default(0),
+    /** Not sent before this time; moved ahead while an attempt is running. */
+    nextAttemptAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+    /** HTTP status of the last answer. */
+    responseStatus: integer(),
+    /** Short code of the last failure, e.g. "timeout" or "http_500". */
+    lastError: text(),
+    createdAt: createdAt(),
+    finishedAt: timestamp({ withTimezone: true }),
+  },
+  (t) => [
+    index().on(t.webhookId, t.createdAt),
+    index().on(t.leadId),
+    index('webhook_deliveries_due_index')
+      .on(t.nextAttemptAt)
+      .where(sql`${t.status} = 'queued'`),
+    check(
+      'webhook_deliveries_status',
+      sql`${t.status} in ('queued', 'sent', 'failed', 'cancelled')`,
+    ),
   ],
 );
 

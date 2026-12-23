@@ -322,7 +322,11 @@
       "lead.anonymized": "Personal data deleted",
       "appointment.created": "Appointment booked",
       "appointment.updated": "Appointment changed",
-      "form.deleted": "Form deleted"
+      "form.deleted": "Form deleted",
+      "webhook.created": "Webhook created",
+      "webhook.updated": "Webhook changed",
+      "webhook.secret_rotated": "Webhook secret renewed",
+      "webhook.deleted": "Webhook deleted"
     },
     "entities": {
       "invitation": "Invitation",
@@ -332,7 +336,8 @@
       "role": "Role",
       "form": "Form",
       "lead": "Request",
-      "appointment": "Appointment"
+      "appointment": "Appointment",
+      "webhook": "Webhook"
     },
     "noMatchTitle": "No matching entries",
     "noMatchDescription": "There are no entries for these filters.",
@@ -363,6 +368,8 @@
       "active": "Active",
       "allowedOrigins": "Allowed domains",
       "privacyPolicyUrl": "Privacy policy",
+      "host": "Receiver",
+      "url": "Address (URL)",
       "interestOptions": "Interest options",
       "enabled": "Visible",
       "required": "Required",

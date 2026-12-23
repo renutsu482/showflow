@@ -53,13 +53,17 @@ describe('parseEnv', () => {
     expect(() => parseEnv({ ...base, NODE_ENV: 'staging' })).toThrow(/NODE_ENV/);
   });
 
-  it('requires a form token secret in production only', () => {
-    expect(() => parseEnv({ ...base, NODE_ENV: 'production' })).toThrow(/FORM_TOKEN_SECRET/);
-    const secret = 'x'.repeat(32);
-    expect(
-      parseEnv({ ...base, NODE_ENV: 'production', FORM_TOKEN_SECRET: secret }).FORM_TOKEN_SECRET,
-    ).toBe(secret);
+  it('requires the secrets in production only', () => {
+    const production = { ...base, NODE_ENV: 'production' };
+    expect(() => parseEnv(production)).toThrow(/FORM_TOKEN_SECRET/);
+    expect(() => parseEnv(production)).toThrow(/WEBHOOK_SIGNING_KEY/);
+    const secrets = { FORM_TOKEN_SECRET: 'x'.repeat(32), WEBHOOK_SIGNING_KEY: 'y'.repeat(32) };
+    expect(parseEnv({ ...production, ...secrets })).toMatchObject(secrets);
     expect(parseEnv(base).FORM_TOKEN_SECRET).toHaveLength(64);
+  });
+
+  it('gives API and worker the same webhook key in development', () => {
+    expect(parseEnv(base).WEBHOOK_SIGNING_KEY).toBe(parseEnv(base).WEBHOOK_SIGNING_KEY);
   });
 
   it('strips a trailing slash from the public API URL', () => {

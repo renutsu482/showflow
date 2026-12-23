@@ -61,6 +61,11 @@ const envSchema = z
       .default(fileURLToPath(new URL('../../widget/dist', import.meta.url))),
     /** Signs the load time of widget forms. Required in production. */
     FORM_TOKEN_SECRET: z.string().min(32).optional(),
+    /**
+     * The signing secrets of all webhooks are derived from this key; changing it changes
+     * them all. Required in production, the same value for API and worker.
+     */
+    WEBHOOK_SIGNING_KEY: z.string().min(32).optional(),
     /** Submissions faster than this after loading the form are treated as bots. */
     INTAKE_MIN_SUBMIT_SECONDS: z.coerce.number().int().min(0).max(60).default(3),
     /** A loaded form expires after this many hours. */
@@ -95,12 +100,14 @@ const envSchema = z
         message: 'Must be later than NOTIFY_ACTIVE_FROM_HOUR',
       });
     }
-    if (env.NODE_ENV === 'production' && !env.FORM_TOKEN_SECRET) {
-      ctx.addIssue({
-        code: 'custom',
-        path: ['FORM_TOKEN_SECRET'],
-        message: 'Required in production (at least 32 characters)',
-      });
+    for (const key of ['FORM_TOKEN_SECRET', 'WEBHOOK_SIGNING_KEY'] as const) {
+      if (env.NODE_ENV === 'production' && !env[key]) {
+        ctx.addIssue({
+          code: 'custom',
+          path: [key],
+          message: 'Required in production (at least 32 characters)',
+        });
+      }
     }
   })
   .transform((env) => ({
@@ -109,6 +116,8 @@ const envSchema = z
     PUBLIC_API_URL: env.PUBLIC_API_URL.replace(/\/+$/, ''),
     // Outside production a random secret is fine: open forms just expire on restart.
     FORM_TOKEN_SECRET: env.FORM_TOKEN_SECRET ?? randomBytes(32).toString('hex'),
+    // Not random: API and worker are separate processes and must derive the same secrets.
+    WEBHOOK_SIGNING_KEY: env.WEBHOOK_SIGNING_KEY ?? 'insecure-development-webhook-signing-key',
   }));
 
 export type Env = z.infer<typeof envSchema>;

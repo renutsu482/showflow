@@ -150,6 +150,10 @@ export const AUDIT_ACTIONS = [
   'form.created',
   'form.updated',
   'form.deleted',
+  'webhook.created',
+  'webhook.updated',
+  'webhook.secret_rotated',
+  'webhook.deleted',
   'lead.updated',
   'lead.exported',
   'lead.anonymized',
@@ -183,6 +187,12 @@ export type NotificationChannel = (typeof NOTIFICATION_CHANNELS)[number];
 /** `cancelled`: no longer needed, e.g. an SMS held for quiet hours after the lead was acknowledged. */
 export const NOTIFICATION_STATUSES = ['queued', 'sent', 'failed', 'cancelled'] as const;
 export type NotificationStatus = (typeof NOTIFICATION_STATUSES)[number];
+
+export const MAX_WEBHOOKS_PER_FORM = 10;
+
+/** `cancelled`: no longer needed, e.g. the request was anonymized before it was sent. */
+export const WEBHOOK_DELIVERY_STATUSES = ['queued', 'sent', 'failed', 'cancelled'] as const;
+export type WebhookDeliveryStatus = (typeof WEBHOOK_DELIVERY_STATUSES)[number];
 
 /** Local hours of the requested time windows, [start, end). */
 export const TIME_WINDOW_HOURS: Record<TimeWindow, readonly [number, number]> = {

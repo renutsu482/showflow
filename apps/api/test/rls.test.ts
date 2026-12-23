@@ -3,18 +3,22 @@
  * These tests do not go through the API: they prove isolation holds even if
  * an API query forgot its tenant filter.
  */
+import { DEFAULT_FORM_FIELDS, EMPTY_FORM_TEXTS } from '@showflow/shared';
 import { eq, sql } from 'drizzle-orm';
 import { expect, it } from 'vitest';
 
 import { withContext } from '../src/db/client.js';
 import {
   auditLogs,
+  forms,
   invitations,
   locations,
   memberships,
   roles,
   tenants,
   userLocationScopes,
+  webhookDeliveries,
+  webhooks,
 } from '../src/db/schema.js';
 import { pgErrorCode } from '../src/lib/http.js';
 import { hashToken } from '../src/lib/tokens.js';
@@ -218,6 +222,73 @@ describeDb('row level security', () => {
         }),
       ),
     ).toBe(FOREIGN_KEY_VIOLATION);
+  });
+
+  it('isolates webhooks and their deliveries', async () => {
+    const { a, b } = await twoTenants();
+    const hooks = [];
+    for (const { tenant } of [a, b]) {
+      const [form] = await ctx.owner.db
+        .insert(forms)
+        .values({
+          tenantId: tenant.id,
+          publicKey: tenant.slug,
+          name: 'Website',
+          privacyPolicyUrl: 'https://www.example.com/datenschutz',
+          fields: DEFAULT_FORM_FIELDS,
+          texts: EMPTY_FORM_TEXTS,
+        })
+        .returning();
+      const [hook] = await ctx.owner.db
+        .insert(webhooks)
+        .values({
+          tenantId: tenant.id,
+          formId: form!.id,
+          name: 'CRM',
+          url: 'https://hooks.example.com/',
+        })
+        .returning();
+      await ctx.owner.db
+        .insert(webhookDeliveries)
+        .values({ tenantId: tenant.id, webhookId: hook!.id });
+      hooks.push(hook!);
+    }
+    const [hookA, hookB] = hooks;
+
+    const seen = await withContext(ctx.appDb.db, { tenantId: a.tenant.id }, async (tx) => ({
+      webhooks: await tx.select({ t: webhooks.tenantId }).from(webhooks),
+      deliveries: await tx.select({ t: webhookDeliveries.tenantId }).from(webhookDeliveries),
+    }));
+    expect(seen).toEqual({ webhooks: [{ t: a.tenant.id }], deliveries: [{ t: a.tenant.id }] });
+
+    // Neither another tenant's form nor its webhook can be referenced, even by the owner.
+    expect(
+      await sqlState(
+        ctx.owner.db
+          .update(webhooks)
+          .set({ formId: hookB!.formId })
+          .where(eq(webhooks.id, hookA!.id)),
+      ),
+    ).toBe(FOREIGN_KEY_VIOLATION);
+    expect(
+      await sqlState(
+        ctx.owner.db
+          .insert(webhookDeliveries)
+          .values({ tenantId: a.tenant.id, webhookId: hookB!.id }),
+      ),
+    ).toBe(FOREIGN_KEY_VIOLATION);
+    expect(
+      await sqlState(
+        withContext(ctx.appDb.db, { tenantId: a.tenant.id }, (tx) => tx.delete(webhookDeliveries)),
+      ),
+    ).toBe(INSUFFICIENT_PRIVILEGE);
+    // Deleting the webhook takes its deliveries along.
+    await withContext(ctx.appDb.db, { tenantId: a.tenant.id }, (tx) =>
+      tx.delete(webhooks).where(eq(webhooks.id, hookA!.id)),
+    );
+    expect((await ctx.owner.db.select().from(webhookDeliveries)).map((d) => d.webhookId)).toEqual([
+      hookB!.id,
+    ]);
   });
 
   it('finds invitations by token hash only through the security definer function', async () => {

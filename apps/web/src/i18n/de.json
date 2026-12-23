@@ -322,7 +322,11 @@
       "lead.anonymized": "Personendaten gelöscht",
       "appointment.created": "Termin geplant",
       "appointment.updated": "Termin geändert",
-      "form.deleted": "Formular gelöscht"
+      "form.deleted": "Formular gelöscht",
+      "webhook.created": "Webhook angelegt",
+      "webhook.updated": "Webhook geändert",
+      "webhook.secret_rotated": "Webhook-Schlüssel erneuert",
+      "webhook.deleted": "Webhook gelöscht"
     },
     "entities": {
       "invitation": "Einladung",
@@ -332,7 +336,8 @@
       "role": "Rolle",
       "form": "Formular",
       "lead": "Anfrage",
-      "appointment": "Termin"
+      "appointment": "Termin",
+      "webhook": "Webhook"
     },
     "noMatchTitle": "Keine passenden Einträge",
     "noMatchDescription": "Für diese Filter gibt es keine Einträge.",
@@ -363,6 +368,8 @@
       "active": "Aktiv",
       "allowedOrigins": "Erlaubte Domains",
       "privacyPolicyUrl": "Datenschutzerklärung",
+      "host": "Empfänger",
+      "url": "Adresse (URL)",
       "interestOptions": "Auswahl Interesse",
       "enabled": "Sichtbar",
       "required": "Pflichtfeld",

@@ -12,6 +12,8 @@ export const QUEUES = {
   escalate: 'lead-escalate',
   /** Sends one notification (email or SMS). */
   send: 'notification-send',
+  /** Sends one webhook delivery. */
+  webhook: 'webhook-send',
   /** Safety net: queues jobs that are due but missing, every minute. */
   sweep: 'lead-sweep',
 } as const;
@@ -28,10 +30,16 @@ export interface NotificationJob {
   notificationId: string;
 }
 
+export interface WebhookJob {
+  tenantId: string;
+  deliveryId: string;
+}
+
 export interface JobPayloads {
   'lead-dispatch': LeadJob;
   'lead-escalate': LeadJob;
   'notification-send': NotificationJob;
+  'webhook-send': WebhookJob;
   'lead-sweep': Record<string, never>;
 }
 
