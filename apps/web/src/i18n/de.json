@@ -474,7 +474,8 @@
       "type": "Typ",
       "period": "Zeitraum",
       "hideRepeats": "Wiederholte ausblenden",
-      "clear": "Filter entfernen"
+      "clear": "Filter entfernen",
+      "reset": "Filter zurücksetzen"
     },
     "periods": {
       "all": "Gesamter Zeitraum",
@@ -531,8 +532,9 @@
     "deleteDescription": "Name, E-Mail, Telefon, Notizen und Klick-IDs dieser Anfrage werden dauerhaft gelöscht. Das lässt sich nicht rückgängig machen. Kanal, Status und Datum bleiben für Auswertungen erhalten.",
     "deleteConfirm": "Endgültig löschen",
     "board": {
-      "more_one": "Eine weitere Anfrage – nutzen Sie die Tabelle oder Filter.",
-      "more_other": "{{count}} weitere – nutzen Sie die Tabelle oder Filter.",
+      "more_one": "Eine weitere Anfrage.",
+      "more_other": "{{count}} weitere.",
+      "showAll": "In der Tabelle anzeigen",
       "instructions": "Leertaste nimmt die Karte auf, Pfeiltasten verschieben sie, Leertaste legt sie ab, Escape bricht ab. Enter öffnet die Anfrage.",
       "picked": "{{name}} aufgenommen.",
       "over": "{{name}} über {{status}}.",
@@ -560,6 +562,9 @@
     "markCompleted": "Als erledigt markieren",
     "markNoShow": "Nicht erschienen",
     "cancel": "Termin absagen",
+    "cancelTitle": "Termin absagen?",
+    "cancelDescription": "Der Termin am {{time}} wird abgesagt. Die Kundin oder der Kunde erhält dazu eine E-Mail.",
+    "cancelDescriptionNoMail": "Der Termin am {{time}} wird abgesagt. Es liegt keine E-Mail-Adresse vor; bitte informieren Sie die Kundin oder den Kunden selbst.",
     "none": "Noch kein Termin.",
     "invalid": "Bitte Datum und Uhrzeit prüfen.",
     "previousWeek": "Vorherige Woche",

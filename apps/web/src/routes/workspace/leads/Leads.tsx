@@ -91,35 +91,43 @@ export function Leads() {
       }
       toolbarEnd={viewToggle}
     >
-      {filters.view === 'table' ? (
-        <QueryState query={table}>
-          {() =>
-            table.data && (
-              <LeadsTable
-                page={table.data}
-                filters={filters}
-                onChange={onChange}
-                selectedId={selectedId}
-                onOpen={(lead) => openLead(lead.id)}
-                filtered={activeFilterCount(filters) > 0}
-              />
-            )
-          }
-        </QueryState>
-      ) : (
-        <QueryState query={board}>
-          {() =>
-            board.data && (
-              <LeadsBoard
-                board={board.data}
-                editable={editable}
-                selectedId={selectedId}
-                onOpen={(lead) => openLead(lead.id)}
-              />
-            )
-          }
-        </QueryState>
-      )}
+      <div
+        className={cx(styles.results, filters.view === 'board' && styles.resultsBoard)}
+        // The previous list stays while the next one loads; it must not pass as the new one.
+        data-stale={(filters.view === 'table' ? table : board).isPlaceholderData || undefined}
+        aria-busy={(filters.view === 'table' ? table : board).isPlaceholderData}
+      >
+        {filters.view === 'table' ? (
+          <QueryState query={table}>
+            {() =>
+              table.data && (
+                <LeadsTable
+                  page={table.data}
+                  filters={filters}
+                  onChange={onChange}
+                  selectedId={selectedId}
+                  onOpen={(lead) => openLead(lead.id)}
+                  filtered={activeFilterCount(filters) > 0}
+                />
+              )
+            }
+          </QueryState>
+        ) : (
+          <QueryState query={board}>
+            {() =>
+              board.data && (
+                <LeadsBoard
+                  board={board.data}
+                  editable={editable}
+                  selectedId={selectedId}
+                  onOpen={(lead) => openLead(lead.id)}
+                  onShowAll={(status) => onChange({ view: 'table', status: [status], page: 1 })}
+                />
+              )
+            }
+          </QueryState>
+        )}
+      </div>
 
       {selectedId && (
         <LeadDrawer

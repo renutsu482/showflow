@@ -205,6 +205,79 @@ describe('leads workspace', () => {
     expect(within(column).getByText(/50 weitere/)).toBeInTheDocument();
     expect(screen.getByRole('region', { name: 'Neu' })).toHaveTextContent('Anna Schmidt');
   });
+
+  it('does not apply the hidden status filter to the board and links full columns to the table', async () => {
+    const { calls } = mockApi({
+      'GET /auth/me': ok(makeMe('owner')),
+      'GET /locations': ok({ locations: LOCATIONS }),
+      'GET /leads': ok(page([BEN])),
+      'GET /leads/board': ok({ columns: [{ status: 'contacted', total: 51, leads: [BEN] }] }),
+    });
+    const user = userEvent.setup();
+    const { router } = renderApp('/leads?view=board&status=sale');
+
+    const column = await screen.findByRole('region', { name: 'Kontaktiert' });
+    expect(calls.find((c) => c.path.startsWith('/leads/board'))!.path).not.toContain('status=');
+
+    await user.click(within(column).getByRole('button', { name: 'In der Tabelle anzeigen' }));
+    await waitFor(() => expect(router.state.location.search).toBe('?status=contacted'));
+  });
+
+  it('offers a reset when the filters match nothing', async () => {
+    mockApi({
+      'GET /auth/me': ok(makeMe('owner')),
+      'GET /locations': ok({ locations: LOCATIONS }),
+      'GET /leads': ok(page([])),
+    });
+    const user = userEvent.setup();
+    const { router } = renderApp('/leads?status=sale&q=xyz');
+
+    expect(await screen.findByText('Keine Treffer')).toBeInTheDocument();
+    expect(screen.getByRole('searchbox')).toHaveValue('xyz');
+    await user.click(screen.getAllByRole('button', { name: 'Filter zurücksetzen' })[0]!);
+    await waitFor(() => expect(router.state.location.search).toBe(''));
+    expect(screen.getByRole('searchbox')).toHaveValue('');
+  });
+
+  it('asks before it cancels an appointment', async () => {
+    const { calls } = mockApi({
+      'GET /auth/me': ok(makeMe('owner')),
+      'GET /locations': ok({ locations: LOCATIONS }),
+      'GET /leads': ok(page([ANNA])),
+      'GET /leads/lead-anna': ok({
+        ...DETAIL,
+        appointments: [
+          {
+            id: 'a1',
+            locationId: LOCATION_IDS.hamburg,
+            locationName: 'Hamburg',
+            startsAt: '2027-01-15T13:00:00Z',
+            endsAt: '2027-01-15T14:00:00Z',
+            status: 'scheduled',
+            note: null,
+          },
+        ],
+      }),
+      'PATCH /appointments/a1': ok({ appointment: { id: 'a1' } }),
+    });
+    const user = userEvent.setup();
+    renderApp('/leads?lead=lead-anna');
+
+    const drawer = await screen.findByRole('dialog', { name: /Anna Schmidt/ });
+    await user.click(within(drawer).getByRole('button', { name: 'Terminaktionen' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Termin absagen' }));
+    const confirm = await screen.findByRole('alertdialog', { name: 'Termin absagen?' });
+    expect(confirm).toHaveTextContent('15.01.2027, 14:00');
+    expect(calls.some((c) => c.method === 'PATCH')).toBe(false);
+
+    await user.click(within(confirm).getByRole('button', { name: 'Termin absagen' }));
+    await waitFor(() =>
+      expect(calls.find((c) => c.method === 'PATCH')?.body).toEqual({
+        status: 'cancelled',
+        notifyCustomer: true,
+      }),
+    );
+  });
 });
 
 describe('appointments calendar', () => {

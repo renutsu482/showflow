@@ -12,7 +12,14 @@ import { CHANNEL_TYPES, LEAD_STATUSES } from '@showflow/shared';
 import { Chip, Menu } from '@showflow/ui';
 
 import type { Location } from '../../../api/types';
-import { PERIODS, filterSummary as summary, toggle, type LeadFilters } from './filters';
+import {
+  NO_FILTERS,
+  PERIODS,
+  activeFilterCount,
+  filterSummary as summary,
+  toggle,
+  type LeadFilters,
+} from './filters';
 import styles from './leads.module.css';
 
 interface Props {
@@ -27,6 +34,12 @@ interface Props {
 export function LeadFiltersBar({ filters, onChange, locations, showStatus }: Props) {
   const { t } = useTranslation();
   const [search, setSearch] = useState(filters.q);
+  // The URL changed without typing (back button, reset): the box follows it.
+  const [applied, setApplied] = useState(filters.q);
+  if (applied !== filters.q) {
+    setApplied(filters.q);
+    setSearch(filters.q);
+  }
 
   // Search applies after a short pause in typing.
   useEffect(() => {
@@ -164,6 +177,10 @@ export function LeadFiltersBar({ filters, onChange, locations, showStatus }: Pro
       >
         {t('leads.filters.hideRepeats')}
       </Chip>
+
+      {activeFilterCount(filters) > 0 && (
+        <Chip onClick={() => onChange(NO_FILTERS)}>{t('leads.filters.reset')}</Chip>
+      )}
     </div>
   );
 }

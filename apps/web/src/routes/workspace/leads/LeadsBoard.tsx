@@ -26,6 +26,8 @@ interface Props {
   editable: boolean;
   selectedId: string | null;
   onOpen: (lead: LeadListItem) => void;
+  /** Opens the table with only this status, for columns that hold more than the board shows. */
+  onShowAll: (status: LeadStatus) => void;
 }
 
 function Card({
@@ -39,6 +41,7 @@ function Card({
   selected: boolean;
   onOpen: () => void;
 }) {
+  const { t } = useTranslation();
   const { attributes, listeners, setNodeRef, transform, isDragging } = useDraggable({
     id: lead.id,
     data: { status: lead.status, name: lead.name },
@@ -63,7 +66,7 @@ function Card({
         <AckBadge lead={lead} />
       </div>
       <div className={styles.cardMeta}>
-        <span>{lead.locationName ?? '—'}</span>
+        <span>{lead.locationName ?? t('common.notSet')}</span>
         <ChannelLabel channel={lead.channel} type={lead.channelType} />
       </div>
       <div className={styles.cardTime}>{formatDateTime(lead.createdAt)}</div>
@@ -74,9 +77,11 @@ function Card({
 function Column({
   column,
   children,
+  onShowAll,
 }: {
   column: LeadBoard['columns'][number];
   children: React.ReactNode;
+  onShowAll: () => void;
 }) {
   const { t } = useTranslation();
   const { setNodeRef, isOver } = useDroppable({ id: column.status });
@@ -93,7 +98,10 @@ function Column({
       <div className={styles.cards}>{children}</div>
       {column.total > column.leads.length && (
         <p className={styles.more}>
-          {t('leads.board.more', { count: column.total - column.leads.length })}
+          {t('leads.board.more', { count: column.total - column.leads.length })}{' '}
+          <button type="button" className={styles.link} onClick={onShowAll}>
+            {t('leads.board.showAll')}
+          </button>
         </p>
       )}
     </section>
@@ -101,7 +109,7 @@ function Column({
 }
 
 /** Kanban by status. Dragging a card sets the status; also works with the keyboard. */
-export function LeadsBoard({ board, editable, selectedId, onOpen }: Props) {
+export function LeadsBoard({ board, editable, selectedId, onOpen, onShowAll }: Props) {
   const { t } = useTranslation();
   const move = useMoveLead();
   const sensors = useSensors(
@@ -154,7 +162,7 @@ export function LeadsBoard({ board, editable, selectedId, onOpen }: Props) {
       >
         <div className={styles.board}>
           {board.columns.map((column) => (
-            <Column key={column.status} column={column}>
+            <Column key={column.status} column={column} onShowAll={() => onShowAll(column.status)}>
               {column.leads.map((lead) => (
                 <Card
                   key={lead.id}

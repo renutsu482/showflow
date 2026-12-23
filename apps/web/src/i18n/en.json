@@ -474,7 +474,8 @@
       "type": "Type",
       "period": "Period",
       "hideRepeats": "Hide repeats",
-      "clear": "Remove filter"
+      "clear": "Remove filter",
+      "reset": "Reset filters"
     },
     "periods": {
       "all": "All time",
@@ -531,8 +532,9 @@
     "deleteDescription": "Name, email, phone, notes and click ids of this request are deleted for good. This cannot be undone. Channel, status and date stay for reports.",
     "deleteConfirm": "Delete for good",
     "board": {
-      "more_one": "One more – use the table or filters.",
-      "more_other": "{{count}} more – use the table or filters.",
+      "more_one": "One more.",
+      "more_other": "{{count}} more.",
+      "showAll": "Show in the table",
       "instructions": "Space picks the card up, arrow keys move it, space drops it, Escape cancels. Enter opens the request.",
       "picked": "Picked up {{name}}.",
       "over": "{{name}} over {{status}}.",
@@ -560,6 +562,9 @@
     "markCompleted": "Mark as completed",
     "markNoShow": "No-show",
     "cancel": "Cancel appointment",
+    "cancelTitle": "Cancel this appointment?",
+    "cancelDescription": "The appointment on {{time}} will be cancelled. The customer gets an email about it.",
+    "cancelDescriptionNoMail": "The appointment on {{time}} will be cancelled. There is no email address on file; please tell the customer yourself.",
     "none": "No appointment yet.",
     "invalid": "Please check date and time.",
     "previousWeek": "Previous week",

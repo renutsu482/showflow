@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   IconBuildingStore,
@@ -16,7 +16,7 @@ import type { LeadSortField } from '@showflow/shared';
 import type { LeadListItem, LeadsPage } from '../../../api/types';
 import { DataTable, type Column } from '../../../components/DataTable';
 import { formatDateTime, formatNumber } from '../../../i18n/format';
-import type { LeadFilters } from './filters';
+import { NO_FILTERS, type LeadFilters } from './filters';
 import { AckBadge, ChannelLabel, LeadName, LeadStatusChip, PreferredTime } from './LeadBits';
 import styles from './leads.module.css';
 
@@ -86,19 +86,33 @@ export function LeadsTable({ page, filters, onChange, selectedId, onOpen, filter
     [t],
   );
 
+  const pages = Math.max(1, Math.ceil(page.total / page.pageSize));
+  // A page past the end (old link, or the list got shorter) goes to the last one.
+  const pastEnd = page.leads.length === 0 && page.page > pages;
+  useEffect(() => {
+    if (pastEnd) onChange({ page: pages });
+  }, [pastEnd, pages, onChange]);
+
+  if (pastEnd) return null;
   if (page.leads.length === 0) {
     return (
       <EmptyState
         icon={<IconInbox size={18} />}
         title={filtered ? t('leads.emptyFilteredTitle') : t('leads.emptyTitle')}
         description={filtered ? t('leads.emptyFilteredDescription') : t('leads.emptyDescription')}
+        action={
+          filtered && (
+            <Button size="sm" onClick={() => onChange(NO_FILTERS)}>
+              {t('leads.filters.reset')}
+            </Button>
+          )
+        }
       />
     );
   }
 
   const first = (page.page - 1) * page.pageSize + 1;
   const last = first + page.leads.length - 1;
-  const pages = Math.max(1, Math.ceil(page.total / page.pageSize));
 
   return (
     <>
@@ -112,7 +126,12 @@ export function LeadsTable({ page, filters, onChange, selectedId, onOpen, filter
         minWidth={960}
         sort={{ id: filters.sort, dir: filters.dir }}
         onSortChange={(sort) =>
-          onChange({ sort: sort.id as LeadSortField, dir: sort.dir, page: 1 })
+          onChange({
+            sort: sort.id as LeadSortField,
+            // A name list starts at A; dates and statuses start with the newest.
+            dir: sort.id === 'name' && filters.sort !== 'name' ? 'asc' : sort.dir,
+            page: 1,
+          })
         }
         sortLabel={(header) => t('leads.sortBy', { column: header })}
       />

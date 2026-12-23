@@ -172,6 +172,7 @@ function LeadBody({
   const [cancelReason, setCancelReason] = useState<string | null>(null);
   const [booking, setBooking] = useState<LeadAppointment | 'new' | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [cancelling, setCancelling] = useState<LeadAppointment | null>(null);
   const [exportError, setExportError] = useState<unknown>(null);
 
   const timeline = useMemo<TimelineItem[]>(
@@ -296,7 +297,9 @@ function LeadBody({
         <dl className={styles.facts}>
           <dt>{t('leads.fields.email')}</dt>
           <dd>
-            {lead.email.includes('•') ? (
+            {!lead.email ? (
+              t('common.notSet')
+            ) : lead.email.includes('•') ? (
               lead.email
             ) : (
               <a href={`mailto:${lead.email}`}>{lead.email}</a>
@@ -304,7 +307,13 @@ function LeadBody({
           </dd>
           <dt>{t('leads.fields.phone')}</dt>
           <dd>
-            {lead.phone.includes('•') ? lead.phone : <a href={`tel:${lead.phone}`}>{lead.phone}</a>}
+            {!lead.phone ? (
+              t('common.notSet')
+            ) : lead.phone.includes('•') ? (
+              lead.phone
+            ) : (
+              <a href={`tel:${lead.phone}`}>{lead.phone}</a>
+            )}
           </dd>
           <dt>{t('leads.fields.language')}</dt>
           <dd>{t(`languages.${lead.locale}`)}</dd>
@@ -411,7 +420,8 @@ function LeadBody({
                           id: 'cancel',
                           label: t('appointments.cancel'),
                           danger: true,
-                          onSelect: () => setAppointmentStatus(a, 'cancelled'),
+                          // Cancelling writes to the customer, so it asks first.
+                          onSelect: () => setCancelling(a),
                         },
                       ]}
                     />
@@ -564,6 +574,26 @@ function LeadBody({
           onClose={() => setBooking(null)}
         />
       )}
+
+      <ConfirmDialog
+        open={cancelling !== null}
+        title={t('appointments.cancelTitle')}
+        description={t(
+          lead.email ? 'appointments.cancelDescription' : 'appointments.cancelDescriptionNoMail',
+          { time: cancelling ? formatDateTime(cancelling.startsAt) : '' },
+        )}
+        confirmLabel={t('appointments.cancel')}
+        pending={updateAppointment.isPending}
+        error={updateAppointment.isError ? errorMessage(t, updateAppointment.error) : null}
+        onCancel={() => setCancelling(null)}
+        onConfirm={() =>
+          cancelling &&
+          updateAppointment.mutate(
+            { id: cancelling.id, status: 'cancelled', notifyCustomer: true },
+            { onSuccess: () => setCancelling(null) },
+          )
+        }
+      />
 
       <ConfirmDialog
         open={confirmDelete}

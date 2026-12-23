@@ -22,6 +22,8 @@
 
 .search:focus-within {
   border-color: var(--color-accent);
+  outline: 2px solid var(--color-focus);
+  outline-offset: 1px;
 }
 
 .search input {
@@ -61,6 +63,32 @@
 .viewActive {
   background: var(--color-accent-tint);
   color: var(--color-accent);
+}
+
+/* The list while the next filter result loads */
+
+.results {
+  min-height: 100%;
+  transition: opacity var(--duration-fast) var(--easing);
+}
+
+.resultsBoard {
+  height: 100%;
+}
+
+.results[data-stale] {
+  opacity: 0.5;
+}
+
+@media (pointer: coarse) {
+  .search {
+    height: var(--size-control);
+  }
+
+  .viewButton {
+    height: calc(var(--size-control) - 2px);
+    padding: 0 var(--space-3);
+  }
 }
 
 /* Cells */

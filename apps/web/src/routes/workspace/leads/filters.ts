@@ -128,7 +128,8 @@ export function periodRange(period: Period, now = new Date()): { from?: string; 
 /** Query string for the leads API. */
 export function apiSearch(filters: LeadFilters, options: { paged: boolean }): string {
   return leadsSearch({
-    status: filters.status,
+    // The board's columns are the statuses, and its toolbar has no status filter.
+    status: options.paged ? filters.status : [],
     locationId: filters.locationId,
     channelType: filters.channelType,
     q: filters.q.trim() || undefined,
@@ -138,9 +139,20 @@ export function apiSearch(filters: LeadFilters, options: { paged: boolean }): st
   });
 }
 
+/** Every filter off; view and sort stay. */
+export const NO_FILTERS = {
+  status: [],
+  locationId: [],
+  channelType: [],
+  period: 'all',
+  q: '',
+  hideRepeats: false,
+  page: 1,
+} satisfies Partial<LeadFilters>;
+
 export function activeFilterCount(filters: LeadFilters): number {
   return (
-    (filters.status.length > 0 ? 1 : 0) +
+    (filters.view === 'table' && filters.status.length > 0 ? 1 : 0) +
     (filters.locationId.length > 0 ? 1 : 0) +
     (filters.channelType.length > 0 ? 1 : 0) +
     (filters.period !== 'all' ? 1 : 0) +
