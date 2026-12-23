@@ -205,6 +205,25 @@ describe('overview dashboard', () => {
     expect(router.state.location.search).toBe('?lead=lead-anna');
   });
 
+  it('sorts the channels by a clicked column', async () => {
+    const small = { ...OVERVIEW.channels[0]!, channel: 'bing', requests: 4, sales: 2 };
+    mockApi({
+      'GET /auth/me': ok(makeMe('owner')),
+      'GET /locations': ok({ locations: LOCATIONS }),
+      'GET /overview': ok({ ...OVERVIEW, channels: [OVERVIEW.channels[0]!, small] }),
+    });
+    const user = userEvent.setup();
+    renderApp('/overview');
+
+    const section = await screen.findByRole('region', { name: 'Kanäle' });
+    const first = () => within(section).getAllByRole('row')[1]!;
+    expect(first()).toHaveTextContent('google');
+    await user.click(
+      within(section).getByRole('button', { name: 'Sortieren nach Abschlussquote' }),
+    );
+    expect(first()).toHaveTextContent('bing');
+  });
+
   it('explains an empty period once and offers the way back', async () => {
     mockApi({
       'GET /auth/me': ok(makeMe('owner')),

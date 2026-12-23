@@ -164,7 +164,12 @@ export function membersRouter(deps: AppDeps): Router {
         action: 'member.updated',
         entityType: 'membership',
         entityId: id,
-        metadata: { fromRoleId: current.role.id, toRoleId: role.id, locationIds },
+        metadata: {
+          userId: current.membership.userId,
+          fromRoleId: current.role.id,
+          toRoleId: role.id,
+          locationIds,
+        },
       });
     });
     res.status(204).end();

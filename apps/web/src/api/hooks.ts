@@ -246,13 +246,14 @@ export function useRoles(enabled = true) {
 
 const AUDIT_PAGE_SIZE = 50;
 
-export function useAuditLog() {
+/** `search`: filters as a query string, see leadsSearch. */
+export function useAuditLog(search: string) {
   return useInfiniteQuery({
-    queryKey: keys.audit,
+    queryKey: [...keys.audit, search],
     initialPageParam: null as number | null,
     queryFn: ({ pageParam, signal }) =>
       api<AuditPage>(
-        `/audit-log?limit=${AUDIT_PAGE_SIZE}${pageParam ? `&before=${pageParam}` : ''}`,
+        `/audit-log?limit=${AUDIT_PAGE_SIZE}${pageParam ? `&before=${pageParam}` : ''}${search && `&${search}`}`,
         { signal },
       ),
     getNextPageParam: (page) => page.nextBefore,
@@ -275,6 +276,14 @@ export function useSaveForm() {
       id
         ? api<FormsResponse>(`/forms/${id}`, { method: 'PATCH', body })
         : api<FormsResponse>('/forms', { method: 'POST', body }),
+    onSuccess: () => client.invalidateQueries({ queryKey: keys.forms }),
+  });
+}
+
+export function useDeleteForm() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => api<void>(`/forms/${id}`, { method: 'DELETE' }),
     onSuccess: () => client.invalidateQueries({ queryKey: keys.forms }),
   });
 }

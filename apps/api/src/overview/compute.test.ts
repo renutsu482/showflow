@@ -20,6 +20,7 @@ function lead(overrides: Partial<OverviewLead> = {}): OverviewLead {
     createdAt: at('2026-12-21T09:00:00Z'),
     acknowledgedAt: null,
     escalatedAt: null,
+    anonymized: false,
     reachedStatuses: [],
     appointmentCount: 0,
     completedAppointmentCount: 0,
@@ -54,6 +55,13 @@ describe('overview numbers', () => {
     expect(furthestRank(lead({ appointmentCount: 1 }))).toBe(2);
     expect(furthestRank(lead({ appointmentCount: 1, completedAppointmentCount: 1 }))).toBe(3);
     expect(furthestRank(lead({ status: 'cancelled' }))).toBe(0);
+  });
+
+  it('does not count a request without personal data as open', () => {
+    const rows = [lead(), lead({ anonymized: true })];
+    const result = computeOverview(rows, [], hours);
+    expect(result.openUnacknowledged).toBe(1);
+    expect(result.totals.requests).toBe(2);
   });
 
   it('builds totals, funnel, channels and branches', () => {

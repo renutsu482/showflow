@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
 import type { WidgetForm } from '../../api/types';
-import { makeMe, mockApi, ok, renderApp } from '../../test/utils';
+import { fail, makeMe, mockApi, ok, renderApp } from '../../test/utils';
 
 const SCRIPT_URL = 'https://api.showflow.example/widget.js';
 
@@ -128,6 +128,26 @@ describe('forms', () => {
     await user.click(within(drawer).getByRole('button', { name: 'Abbrechen' }));
     const discard = screen.getByRole('alertdialog', { name: 'Änderungen verwerfen?' });
     await user.click(within(discard).getByRole('button', { name: 'Verwerfen' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  });
+
+  it('deletes a form after a confirmation and explains when it cannot', async () => {
+    let inUse = true;
+    mockApi({
+      'GET /auth/me': ok(makeMe('marketing')),
+      'GET /forms': ok({ forms: [FORM], embed: { scriptUrl: SCRIPT_URL } }),
+      'DELETE /forms/f-website': () => (inUse ? fail(409, 'form_in_use') : { status: 204 }),
+    });
+    const user = userEvent.setup();
+    renderApp('/settings/forms');
+
+    await user.click(await screen.findByRole('row', { name: /Website/ }));
+    await user.click(screen.getByRole('button', { name: 'Löschen' }));
+    const confirm = screen.getByRole('alertdialog', { name: 'Website löschen?' });
+    await user.click(within(confirm).getByRole('button', { name: 'Löschen' }));
+    expect(await within(confirm).findByText(/nur deaktivieren/)).toBeInTheDocument();
+    inUse = false;
+    await user.click(within(confirm).getByRole('button', { name: 'Löschen' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   });
 

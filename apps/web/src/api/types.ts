@@ -105,6 +105,8 @@ export interface AuditEntry {
   requestId: string | null;
   createdAt: string;
   actor: { id: string; name: string } | null;
+  /** For membership entries: whose membership, also after it ended. */
+  memberName?: string | null;
 }
 
 export interface AuditPage {

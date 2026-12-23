@@ -53,6 +53,8 @@ const GAP = 4;
 const EDGE = 8;
 /** Matches min-width in Menu.module.css; keeps the popover inside the viewport. */
 const MIN_WIDTH = 200;
+/** Near the bottom edge a menu runs out of view rather than shrinking to one row. */
+const MIN_HEIGHT = 160;
 
 /** Menu button following the WAI-ARIA menu pattern. */
 export function Menu({
@@ -85,8 +87,11 @@ export function Menu({
     if (!rect) return;
     setPosition({
       ...(placement === 'top'
-        ? { bottom: window.innerHeight - rect.top + GAP }
-        : { top: rect.bottom + GAP }),
+        ? { bottom: window.innerHeight - rect.top + GAP, maxHeight: rect.top - GAP - EDGE }
+        : {
+            top: rect.bottom + GAP,
+            maxHeight: Math.max(MIN_HEIGHT, window.innerHeight - rect.bottom - GAP - EDGE),
+          }),
       ...(align === 'end'
         ? { right: Math.max(EDGE, window.innerWidth - rect.right) }
         : { left: Math.max(EDGE, Math.min(rect.left, window.innerWidth - MIN_WIDTH - EDGE)) }),

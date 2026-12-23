@@ -1,19 +1,21 @@
 import { useMemo, useState } from 'react';
-import { Link } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import {
   IconActivity,
   IconBox,
+  IconCalendar,
   IconClock,
   IconHistory,
   IconNetwork,
   IconRefresh,
   IconUser,
 } from '@tabler/icons-react';
-import { Alert, Badge, Button, Drawer, EmptyState } from '@showflow/ui';
+import { AUDIT_ACTIONS } from '@showflow/shared';
+import { Alert, Badge, Button, Chip, Drawer, EmptyState, Menu } from '@showflow/ui';
 
-import { useAuditLog, useMembers } from '../../api/hooks';
+import { leadsSearch, useAuditLog, useLocations, useMembers, useRoles } from '../../api/hooks';
 import type { AuditEntry } from '../../api/types';
 import { can } from '../../auth/access';
 import { useSession } from '../../auth/guards';
@@ -22,14 +24,22 @@ import { errorMessage } from '../../components/errors';
 import { Page } from '../../components/Page';
 import { QueryState } from '../../components/QueryState';
 import { formatTimestamp } from '../../i18n/format';
+import {
+  PERIODS,
+  filterSummary,
+  periodRange,
+  toggle,
+  type Period,
+} from '../workspace/leads/filters';
+import { AuditDetails, auditFields } from './AuditDetails';
 import styles from './settings.module.css';
 
 const actionLabel = (t: TFunction, action: string) =>
   t(`audit.actions.${action}`, { defaultValue: action });
 
-/** Entries to notice when scanning: failed sign-ins, and data that left or was removed. */
+/** Entries to notice when scanning: data that left or was removed. */
 const NOTABLE = new Set([
-  'auth.login_failed',
+  'form.deleted',
   'lead.exported',
   'lead.anonymized',
   'location.deleted',
@@ -45,21 +55,22 @@ function leadIdOf(entry: AuditEntry): string | null {
 }
 
 /**
- * Name of the object at that time, if the entry recorded one. Members and requests are
- * people: their names stay out of the log, current members are looked up.
+ * Name of the object at that time, if the entry recorded one. Requests are customers:
+ * their names stay out of the log.
  */
-function entityName(entry: AuditEntry, memberNames: Map<string, string>): string | null {
-  if (entry.entityType === 'membership') return memberNames.get(entry.entityId ?? '') ?? null;
-  const changes = entry.metadata?.changes as Record<string, unknown> | null | undefined;
-  const name = entry.metadata?.name ?? changes?.name;
+function entityName(entry: AuditEntry): string | null {
+  if (entry.memberName) return entry.memberName;
+  type Named = { name?: unknown } | null | undefined;
+  const { name: own, changes, after, before } = entry.metadata ?? {};
+  const name = own ?? (changes as Named)?.name ?? (after as Named)?.name ?? (before as Named)?.name;
   return typeof name === 'string' && name ? name : null;
 }
 
-const entityLabel = (t: TFunction, entry: AuditEntry, memberNames: Map<string, string>) =>
+const entityLabel = (t: TFunction, entry: AuditEntry) =>
   entry.entityType
     ? [
         t(`audit.entities.${entry.entityType}`, { defaultValue: entry.entityType }),
-        entityName(entry, memberNames) ?? entry.entityId?.slice(0, 8),
+        entityName(entry) ?? entry.entityId?.slice(0, 8),
       ]
         .filter(Boolean)
         .join(' · ')
@@ -68,12 +79,36 @@ const entityLabel = (t: TFunction, entry: AuditEntry, memberNames: Map<string, s
 export function AuditLog() {
   const { t } = useTranslation();
   const me = useSession();
-  const log = useAuditLog();
+  const [params, setParams] = useSearchParams();
+  const actions = (params.get('action') ?? '')
+    .split(',')
+    .filter((a) => (AUDIT_ACTIONS as readonly string[]).includes(a));
+  const period = PERIODS.find((p) => p === params.get('period')) ?? 'all';
   const members = useMembers(can(me, ['users', 'view']));
-  const memberNames = useMemo(
-    () => new Map((members.data ?? []).map((m) => [m.id, m.name])),
-    [members.data],
+  // An unknown person in the URL is not a filter; until the list is there it is left alone.
+  const actorParam = params.get('user');
+  const actor = members.data?.find((m) => m.userId === actorParam);
+  const log = useAuditLog(
+    leadsSearch({
+      action: actions,
+      actorId: actor?.userId,
+      ...periodRange({ period, from: '', to: '' }),
+    }),
   );
+  const roles = useRoles();
+  const locations = useLocations();
+  const filtered = actions.length > 0 || Boolean(actor) || period !== 'all';
+  const set = (key: 'action' | 'user' | 'period', value: string) =>
+    setParams(
+      (current) => {
+        const next = new URLSearchParams(current);
+        if (value) next.set(key, value);
+        else next.delete(key);
+        return next;
+      },
+      { replace: true },
+    );
+  const reset = () => setParams(new URLSearchParams(), { replace: true });
   const [selected, setSelected] = useState<AuditEntry | null>(null);
   const entries = useMemo(() => log.data?.pages.flatMap((p) => p.entries) ?? [], [log.data]);
 
@@ -107,7 +142,7 @@ export function AuditLog() {
         header: t('audit.entity'),
         icon: <IconBox size={14} />,
         muted: true,
-        cell: (e) => entityLabel(t, e, memberNames),
+        cell: (e) => entityLabel(t, e),
       },
       {
         id: 'ip',
@@ -117,11 +152,80 @@ export function AuditLog() {
         cell: (e) => e.ip ?? t('common.notSet'),
       },
     ],
-    [t, memberNames],
+    [t],
   );
 
-  const selectedName = selected && entityName(selected, memberNames);
+  const selectedName = selected && entityName(selected);
   const selectedLead = selected && can(me, ['leads', 'view']) ? leadIdOf(selected) : null;
+
+  const toolbar = (
+    <>
+      <Menu
+        label={t('leads.filters.period')}
+        trigger={(props) => (
+          <Chip
+            {...props}
+            icon={<IconCalendar size={14} />}
+            active={period !== 'all'}
+            onRemove={period !== 'all' ? () => set('period', '') : undefined}
+            removeLabel={t('leads.filters.clear')}
+          >
+            {period === 'all' ? t('leads.filters.period') : t(`leads.periods.${period}`)}
+          </Chip>
+        )}
+        items={PERIODS.map((p: Period) => ({
+          id: p,
+          label: t(`leads.periods.${p}`),
+          checked: period === p,
+          onSelect: () => set('period', p === 'all' ? '' : p),
+        }))}
+      />
+      {members.data && (
+        <Menu
+          label={t('audit.actor')}
+          trigger={(props) => (
+            <Chip
+              {...props}
+              icon={<IconUser size={14} />}
+              active={Boolean(actor)}
+              onRemove={actor ? () => set('user', '') : undefined}
+              removeLabel={t('leads.filters.clear')}
+            >
+              {actor?.name ?? t('audit.actor')}
+            </Chip>
+          )}
+          items={members.data.map((m) => ({
+            id: m.userId,
+            label: m.name,
+            checked: actor?.userId === m.userId,
+            onSelect: () => set('user', m.userId),
+          }))}
+        />
+      )}
+      <Menu
+        multiple
+        label={t('audit.action')}
+        trigger={(props) => (
+          <Chip
+            {...props}
+            icon={<IconActivity size={14} />}
+            active={actions.length > 0}
+            onRemove={actions.length > 0 ? () => set('action', '') : undefined}
+            removeLabel={t('leads.filters.clear')}
+          >
+            {filterSummary(actions, (a) => actionLabel(t, a), t('audit.action'))}
+          </Chip>
+        )}
+        items={AUDIT_ACTIONS.map((a) => ({
+          id: a,
+          label: actionLabel(t, a),
+          checked: actions.includes(a),
+          onSelect: () => set('action', toggle(actions, a as string).join(',')),
+        }))}
+      />
+      {filtered && <Chip onClick={reset}>{t('leads.filters.reset')}</Chip>}
+    </>
+  );
 
   return (
     <Page
@@ -137,6 +241,7 @@ export function AuditLog() {
           {t('audit.refresh')}
         </Button>
       }
+      toolbar={toolbar}
     >
       <div className={styles.notice}>
         <Alert tone="info">{t('audit.retention')}</Alert>
@@ -146,8 +251,15 @@ export function AuditLog() {
           entries.length === 0 ? (
             <EmptyState
               icon={<IconHistory size={18} />}
-              title={t('audit.emptyTitle')}
-              description={t('audit.emptyDescription')}
+              title={t(filtered ? 'audit.noMatchTitle' : 'audit.emptyTitle')}
+              description={t(filtered ? 'audit.noMatchDescription' : 'audit.emptyDescription')}
+              action={
+                filtered && (
+                  <Button size="sm" onClick={reset}>
+                    {t('leads.filters.reset')}
+                  </Button>
+                )
+              }
             />
           ) : (
             <>
@@ -207,11 +319,16 @@ export function AuditLog() {
             <dd>{selected.userAgent ?? t('common.notSet')}</dd>
             <dt>{t('audit.requestId')}</dt>
             <dd>{selected.requestId ?? t('common.notSet')}</dd>
-            {selected.metadata && Object.keys(selected.metadata).length > 0 && (
+            {auditFields(selected.metadata).length > 0 && (
               <>
                 <dt>{t('audit.metadata')}</dt>
                 <dd>
-                  <pre className={styles.code}>{JSON.stringify(selected.metadata, null, 2)}</pre>
+                  <AuditDetails
+                    entry={selected}
+                    members={members.data ?? []}
+                    roles={roles.data ?? []}
+                    locations={locations.data ?? []}
+                  />
                 </dd>
               </>
             )}

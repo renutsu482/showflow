@@ -31,7 +31,7 @@ import {
 } from '@showflow/shared';
 
 import { isApiError } from '../../api/client';
-import { useForms, useSaveForm } from '../../api/hooks';
+import { useDeleteForm, useForms, useSaveForm } from '../../api/hooks';
 import type { WidgetForm } from '../../api/types';
 import { can } from '../../auth/access';
 import { useSession } from '../../auth/guards';
@@ -203,6 +203,8 @@ function FormDrawer({
   const [submitted, setSubmitted] = useState(false);
   const [copied, setCopied] = useState<'done' | 'failed' | null>(null);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
+  const remove = useDeleteForm();
+  const [confirmDelete, setConfirmDelete] = useState(false);
 
   const dirty = canEdit && JSON.stringify(draft) !== JSON.stringify(toDraft(form));
   const requestClose = () => (dirty ? setConfirmDiscard(true) : onClose());
@@ -282,6 +284,11 @@ function FormDrawer({
       footer={
         canEdit && (
           <>
+            {form && (
+              <Button variant="danger" onClick={() => setConfirmDelete(true)}>
+                {t('common.delete')}
+              </Button>
+            )}
             <Button onClick={requestClose}>{t('common.cancel')}</Button>
             <Button type="submit" form={formId} variant="primary" loading={save.isPending}>
               {t('common.save')}
@@ -415,6 +422,23 @@ function FormDrawer({
         onCancel={() => setConfirmDiscard(false)}
         onConfirm={onClose}
       />
+      {form && (
+        <ConfirmDialog
+          open={confirmDelete}
+          title={t('forms.deleteTitle', { name: form.name })}
+          description={t('forms.deleteDescription')}
+          confirmLabel={t('common.delete')}
+          pending={remove.isPending}
+          error={
+            remove.isError ? errorMessage(t, remove.error, { form_in_use: t('forms.inUse') }) : null
+          }
+          onCancel={() => {
+            remove.reset();
+            setConfirmDelete(false);
+          }}
+          onConfirm={() => remove.mutate(form.id, { onSuccess: onClose })}
+        />
+      )}
     </Drawer>
   );
 }

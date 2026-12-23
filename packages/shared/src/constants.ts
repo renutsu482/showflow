@@ -71,6 +71,34 @@ export const WIDGET_MESSAGE = {
   submitted: 'showflow:submitted',
 } as const;
 
+/** Actions a tenant can find in its audit log (failed sign-ins and resets have no tenant). */
+export const AUDIT_ACTIONS = [
+  'auth.login',
+  'auth.logout',
+  'auth.switch_tenant',
+  'user.profile_updated',
+  'invitation.created',
+  'invitation.accepted',
+  'invitation.revoked',
+  'member.updated',
+  'member.removed',
+  'role.created',
+  'role.updated',
+  'role.deleted',
+  'location.created',
+  'location.updated',
+  'location.deleted',
+  'form.created',
+  'form.updated',
+  'form.deleted',
+  'lead.updated',
+  'lead.exported',
+  'lead.anonymized',
+  'appointment.created',
+  'appointment.updated',
+] as const;
+export type AuditAction = (typeof AUDIT_ACTIONS)[number];
+
 /** What a notification is about. */
 export const NOTIFICATION_KINDS = [
   'new_lead',

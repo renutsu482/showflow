@@ -274,7 +274,10 @@
     "locationsRequired": "Wählen Sie mindestens einen Standort.",
     "lastOwner": "Ein Arbeitsbereich braucht mindestens einen Inhaber.",
     "noInvitations": "Keine offenen Einladungen",
-    "noInvitationsDescription": "Neue Einladungen sind sieben Tage gültig."
+    "noInvitationsDescription": "Neue Einladungen sind sieben Tage gültig.",
+    "resendLabel": "Einladung an {{email}} erneut senden",
+    "resent": "Die Einladung an {{email}} wurde erneut gesendet. Der alte Link ist ungültig.",
+    "resendFailed": "Die Einladung an {{email}} wurde nicht gesendet."
   },
   "audit": {
     "title": "Audit-Log",
@@ -318,7 +321,8 @@
       "lead.exported": "Anfrage exportiert",
       "lead.anonymized": "Personendaten gelöscht",
       "appointment.created": "Termin geplant",
-      "appointment.updated": "Termin geändert"
+      "appointment.updated": "Termin geändert",
+      "form.deleted": "Formular gelöscht"
     },
     "entities": {
       "invitation": "Einladung",
@@ -329,6 +333,43 @@
       "form": "Formular",
       "lead": "Anfrage",
       "appointment": "Termin"
+    },
+    "noMatchTitle": "Keine passenden Einträge",
+    "noMatchDescription": "Für diese Filter gibt es keine Einträge.",
+    "yes": "Ja",
+    "no": "Nein",
+    "fields": {
+      "name": "Name",
+      "street": "Straße",
+      "postalCode": "PLZ",
+      "city": "Ort",
+      "country": "Land",
+      "timezone": "Zeitzone",
+      "leadContactMembershipId": "Filialleitung",
+      "backupContactMembershipId": "Vertretung",
+      "escalationMinutes": "Eskalation (Minuten)",
+      "status": "Status",
+      "moved": "Zeit oder Filiale geändert",
+      "interest": "Interesse",
+      "preferredDate": "Wunschtermin",
+      "locationId": "Filiale",
+      "locationIds": "Standorte",
+      "roleId": "Rolle",
+      "fromRoleId": "Bisherige Rolle",
+      "toRoleId": "Neue Rolle",
+      "invitationId": "Einladung",
+      "newAccount": "Neues Konto",
+      "fields": "Felder",
+      "active": "Aktiv",
+      "allowedOrigins": "Erlaubte Domains",
+      "privacyPolicyUrl": "Datenschutzerklärung",
+      "interestOptions": "Auswahl Interesse",
+      "enabled": "Sichtbar",
+      "required": "Pflichtfeld",
+      "permissions": "Rechte",
+      "piiAccess": "Personenbezogene Daten sichtbar",
+      "locationScoped": "Nur zugewiesene Standorte",
+      "phone": "Mobilnummer"
     }
   },
   "forms": {
@@ -371,7 +412,10 @@
     "copied": "Kopiert.",
     "copyFailed": "Kopieren nicht möglich. Bitte markieren Sie den Code und kopieren Sie ihn von Hand.",
     "storageTitle": "Datenspeicherung im Browser",
-    "storageText": "Das Widget speichert standardmäßig nichts im Browser Ihrer Besucher und nutzt nur die Herkunft des aktuellen Seitenaufrufs. Erteilt ein Besucher in Ihrem Cookie-Banner seine Einwilligung, rufen Sie grantConsent() auf: Dann merkt sich das Widget die Herkunft des ersten Besuchs 30 Tage lang im localStorage. Bei Widerruf rufen Sie revokeConsent() auf; der Eintrag wird gelöscht."
+    "storageText": "Das Widget speichert standardmäßig nichts im Browser Ihrer Besucher und nutzt nur die Herkunft des aktuellen Seitenaufrufs. Erteilt ein Besucher in Ihrem Cookie-Banner seine Einwilligung, rufen Sie grantConsent() auf: Dann merkt sich das Widget die Herkunft des ersten Besuchs 30 Tage lang im localStorage. Bei Widerruf rufen Sie revokeConsent() auf; der Eintrag wird gelöscht.",
+    "deleteTitle": "{{name}} löschen?",
+    "deleteDescription": "Der Einbettungscode funktioniert danach nicht mehr. Das lässt sich nicht rückgängig machen.",
+    "inUse": "Über dieses Formular sind Anfragen eingegangen. Es lässt sich nur deaktivieren."
   },
   "profile": {
     "title": "Profil",

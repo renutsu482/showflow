@@ -8,7 +8,7 @@ import { writeAudit } from '../audit/audit.js';
 import { withContext } from '../db/client.js';
 import { forms } from '../db/schema.js';
 import { badRequest, conflict, notFound } from '../lib/errors.js';
-import { isUniqueViolation, parseId } from '../lib/http.js';
+import { isForeignKeyViolation, isUniqueViolation, parseId } from '../lib/http.js';
 import { dbContext, requireAuth, requirePermission, tenantContext } from '../middleware/auth.js';
 import type { AppDeps } from '../types.js';
 
@@ -25,8 +25,8 @@ function assertInterestOptions(form: Pick<FormBody, 'fields' | 'interestOptions'
 export const generatePublicKey = () => randomBytes(12).toString('base64url');
 
 /**
- * Widget forms of the tenant. Forms are deactivated rather than deleted, so
- * leads keep the form they came from.
+ * Widget forms of the tenant. Only a form without requests can be
+ * deleted, the others are deactivated: leads keep the form they came from.
  */
 export function formsRouter(deps: AppDeps): Router {
   const { db, env } = deps;
@@ -98,6 +98,30 @@ export function formsRouter(deps: AppDeps): Router {
       if (isUniqueViolation(err)) throw nameTaken();
       throw err;
     }
+  });
+
+  router.delete('/forms/:id', auth, requirePermission(['forms', 'edit']), async (req, res) => {
+    const ctx = tenantContext(req);
+    const id = parseId(req.params.id);
+    await withContext(db, dbContext(ctx), async (tx) => {
+      const [deleted] = await tx
+        .delete(forms)
+        .where(and(eq(forms.tenantId, ctx.tenantId), eq(forms.id, id)))
+        .returning({ name: forms.name });
+      if (!deleted) throw notFound();
+      await writeAudit(tx, req.auditContext, {
+        tenantId: ctx.tenantId,
+        actorUserId: ctx.userId,
+        action: 'form.deleted',
+        entityType: 'form',
+        entityId: id,
+        metadata: { name: deleted.name },
+      });
+    }).catch((err: unknown) => {
+      if (isForeignKeyViolation(err)) throw conflict('form_in_use', 'The form has requests');
+      throw err;
+    });
+    res.status(204).end();
   });
 
   return router;

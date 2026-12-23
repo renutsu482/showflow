@@ -23,6 +23,8 @@ export interface OverviewLead {
   createdAt: Date;
   acknowledgedAt: Date | null;
   escalatedAt: Date | null;
+  /** Personal data was deleted: it still counts, but nobody can act on it. */
+  anonymized: boolean;
   /** Every status the request was ever moved to. */
   reachedStatuses: LeadStatus[];
   appointmentCount: number;
@@ -177,7 +179,7 @@ export function computeOverview(
   return {
     totals: totals(rows),
     openUnacknowledged: rows.filter(
-      (r) => r.lead.acknowledgedAt === null && r.lead.status !== 'cancelled',
+      (r) => r.lead.acknowledgedAt === null && r.lead.status !== 'cancelled' && !r.lead.anonymized,
     ).length,
     funnel,
     channels,

@@ -305,7 +305,8 @@ export const leads = pgTable(
     tenantId: uuid()
       .notNull()
       .references(() => tenants.id, { onDelete: 'cascade' }),
-    formId: uuid().references(() => forms.id, { onDelete: 'set null' }),
+    /** No action on delete: a form that received requests cannot be deleted. */
+    formId: uuid().references(() => forms.id),
     locationId: uuid().references(() => locations.id, { onDelete: 'set null' }),
     name: text().notNull(),
     /** Lower-cased. */

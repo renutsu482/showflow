@@ -274,7 +274,10 @@
     "locationsRequired": "Select at least one location.",
     "lastOwner": "A workspace needs at least one owner.",
     "noInvitations": "No open invitations",
-    "noInvitationsDescription": "New invitations are valid for seven days."
+    "noInvitationsDescription": "New invitations are valid for seven days.",
+    "resendLabel": "Resend invitation to {{email}}",
+    "resent": "The invitation to {{email}} was sent again. The old link no longer works.",
+    "resendFailed": "The invitation to {{email}} was not sent."
   },
   "audit": {
     "title": "Audit log",
@@ -318,7 +321,8 @@
       "lead.exported": "Request exported",
       "lead.anonymized": "Personal data deleted",
       "appointment.created": "Appointment booked",
-      "appointment.updated": "Appointment changed"
+      "appointment.updated": "Appointment changed",
+      "form.deleted": "Form deleted"
     },
     "entities": {
       "invitation": "Invitation",
@@ -329,6 +333,43 @@
       "form": "Form",
       "lead": "Request",
       "appointment": "Appointment"
+    },
+    "noMatchTitle": "No matching entries",
+    "noMatchDescription": "There are no entries for these filters.",
+    "yes": "Yes",
+    "no": "No",
+    "fields": {
+      "name": "Name",
+      "street": "Street",
+      "postalCode": "Postal code",
+      "city": "City",
+      "country": "Country",
+      "timezone": "Time zone",
+      "leadContactMembershipId": "Branch lead",
+      "backupContactMembershipId": "Backup",
+      "escalationMinutes": "Escalation (minutes)",
+      "status": "Status",
+      "moved": "Time or branch changed",
+      "interest": "Interest",
+      "preferredDate": "Preferred date",
+      "locationId": "Branch",
+      "locationIds": "Branches",
+      "roleId": "Role",
+      "fromRoleId": "Previous role",
+      "toRoleId": "New role",
+      "invitationId": "Invitation",
+      "newAccount": "New account",
+      "fields": "Fields",
+      "active": "Active",
+      "allowedOrigins": "Allowed domains",
+      "privacyPolicyUrl": "Privacy policy",
+      "interestOptions": "Interest options",
+      "enabled": "Visible",
+      "required": "Required",
+      "permissions": "Permissions",
+      "piiAccess": "Personal data visible",
+      "locationScoped": "Assigned branches only",
+      "phone": "Mobile number"
     }
   },
   "forms": {
@@ -371,7 +412,10 @@
     "copied": "Copied.",
     "copyFailed": "Copying is not possible. Please select the code and copy it by hand.",
     "storageTitle": "Storage in the browser",
-    "storageText": "By default the widget stores nothing in your visitors’ browsers and only uses the source of the current page view. When a visitor consents in your cookie banner, call grantConsent(): the widget then remembers the source of the first visit for 30 days in localStorage. When consent is withdrawn, call revokeConsent(); the entry is deleted."
+    "storageText": "By default the widget stores nothing in your visitors’ browsers and only uses the source of the current page view. When a visitor consents in your cookie banner, call grantConsent(): the widget then remembers the source of the first visit for 30 days in localStorage. When consent is withdrawn, call revokeConsent(); the entry is deleted.",
+    "deleteTitle": "Delete {{name}}?",
+    "deleteDescription": "The embed code stops working. This cannot be undone.",
+    "inUse": "This form has received requests. It can only be deactivated."
   },
   "profile": {
     "title": "Profile",

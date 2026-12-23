@@ -2,6 +2,7 @@ import { z } from 'zod';
 
 import {
   APPOINTMENT_STATUSES,
+  AUDIT_ACTIONS,
   CHANNEL_TYPES,
   LEAD_SORT_FIELDS,
   LEAD_STATUSES,
@@ -133,9 +134,24 @@ export const updateLocationBodySchema = z.object({
   escalationMinutes: z.number().int().min(1).max(1440).optional(),
 });
 
+// --- Query strings ----------------------------------------------------------------
+
+export const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+/** Comma-separated list in a query string, e.g. status=new,contacted. */
+export const csv = <T extends z.ZodType<unknown, string>>(item: T) =>
+  z
+    .string()
+    .transform((v) => v.split(',').filter(Boolean))
+    .pipe(z.array(item).max(50));
+
 // --- Audit log ------------------------------------------------------------------
 
 export const auditLogQuerySchema = z.object({
+  action: csv(z.enum(AUDIT_ACTIONS)).optional(),
+  actorId: uuidSchema.optional(),
+  /** First and last day (Europe/Berlin). */
+  from: isoDate.optional(),
+  to: isoDate.optional(),
   limit: z.coerce.number().int().min(1).max(200).default(50),
   /** Cursor: id of the last entry of the previous page. */
   before: z.coerce.number().int().positive().optional(),
@@ -156,14 +172,6 @@ export const ackBodySchema = z.object({
 });
 
 // --- Leads workspace --------------------------------------------------------------
-
-export const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
-/** Comma-separated list in a query string, e.g. status=new,contacted. */
-export const csv = <T extends z.ZodType<unknown, string>>(item: T) =>
-  z
-    .string()
-    .transform((v) => v.split(',').filter(Boolean))
-    .pipe(z.array(item).max(50));
 
 export const leadsQuerySchema = z.object({
   status: csv(z.enum(LEAD_STATUSES)).optional(),

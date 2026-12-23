@@ -340,6 +340,30 @@ describeDb('members, roles, locations and audit log', () => {
   });
 
   describeDb('audit log', () => {
+    it('filters by action, person and day, and names removed members', async () => {
+      const { lead } = await weberSetup();
+      const owner = await login(ctx, 'jonas@weber.example');
+      await login(ctx, 'miriam@weber.example');
+      expect((await api(ctx, owner).delete(`/members/${lead.membership.id}`)).status).toBe(204);
+      const get = async (query: string) => {
+        const res = await api(ctx, owner).get(`/audit-log?${query}`);
+        return res.body.entries as Array<{
+          action: string;
+          memberName: string | null;
+          actor: { id: string };
+        }>;
+      };
+
+      const removed = await get('action=member.removed');
+      expect(removed).toHaveLength(1);
+      expect(removed[0]!.memberName).toBe('lars');
+      const own = await get(`actorId=${removed[0]!.actor.id}&action=auth.login,member.removed`);
+      expect(own.map((e) => e.action)).toEqual(['member.removed', 'auth.login']);
+      expect(await get('to=2020-01-01')).toEqual([]);
+      expect(await get('from=2020-01-01')).toHaveLength(3);
+      expect((await api(ctx, owner).get('/audit-log?action=nope')).status).toBe(400);
+    });
+
     it('shows only the tenant’s own entries, newest first, with paging', async () => {
       await weberSetup();
       const brandt = await createTenant(ctx, 'Möbelhaus Brandt', 'brandt');

@@ -122,7 +122,7 @@ invitation link. Everyone else joins through invitations sent from within the te
 | `PATCH /auth/me` (own name and mobile number)       | signed in                   |
 | `POST /ack/lookup`, `POST /ack`                     | public (link token)         |
 | `GET /forms`                                        | forms: view                 |
-| `POST /forms`, `PATCH /forms/:id`                   | forms: edit                 |
+| `POST /forms`, `PATCH, DELETE /forms/:id`           | forms: edit                 |
 | `GET /widget.js`, `GET /widget/f/:key`              | public (widget)             |
 | `GET /widget/f/:key/config`                         | public (allowed origin)     |
 | `POST /widget/f/:key/leads`                         | public (signed token)       |

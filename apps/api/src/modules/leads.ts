@@ -55,7 +55,7 @@ const BOARD_COLUMN_SIZE = 50;
 
 const STAFF_KINDS = ['new_lead', 'escalation'] as const;
 
-function dayStart(isoDate: string, offsetDays = 0): Date {
+export function dayStart(isoDate: string, offsetDays = 0): Date {
   const [y, m, d] = isoDate.split('-').map(Number) as [number, number, number];
   return zonedTime(y, m, d + offsetDays, 0, 0, FILTER_TIME_ZONE);
 }

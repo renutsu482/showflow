@@ -9,6 +9,7 @@
   z-index: var(--z-menu);
   min-width: 200px;
   max-width: min(320px, calc(100vw - 16px));
+  overflow-y: auto;
   padding: var(--space-1);
   border: var(--border-width) solid var(--color-border);
   border-radius: var(--radius-panel);

@@ -28,7 +28,7 @@ import { Button, Chip, EmptyState, Menu } from '@showflow/ui';
 import { useLocations, useOverview } from '../../../api/hooks';
 import { can } from '../../../auth/access';
 import { useSession } from '../../../auth/guards';
-import { DataTable, type Column } from '../../../components/DataTable';
+import { DataTable, type Column, type SortState } from '../../../components/DataTable';
 import { Page } from '../../../components/Page';
 import { QueryState } from '../../../components/QueryState';
 import { formatDate, formatDateTime, formatNumber } from '../../../i18n/format';
@@ -60,6 +60,20 @@ import styles from './overview.module.css';
 const rate = (part: number, whole: number) => (whole > 0 ? part / whole : null);
 const day = (iso: string) => formatDate(`${iso}T12:00:00Z`);
 
+const CHANNEL_VALUES: Record<string, (row: OverviewChannelRow) => number> = {
+  requests: (row) => row.requests,
+  appointments: (row) => row.appointments,
+  visited: (row) => row.visited,
+  sales: (row) => row.sales,
+  closeRate: (row) => rate(row.sales, row.requests) ?? 0,
+};
+
+function sortChannels(rows: OverviewChannelRow[], sort: SortState): OverviewChannelRow[] {
+  const value = CHANNEL_VALUES[sort.id]!;
+  const sign = sort.dir === 'asc' ? 1 : -1;
+  return [...rows].sort((a, b) => sign * (value(a) - value(b)));
+}
+
 /** Channels shown before "show all": enough for the usual sources, short enough to scan. */
 const CHANNEL_ROWS = 8;
 
@@ -81,8 +95,14 @@ export function Overview() {
   }, [params, locations.data]);
   const overview = useOverview(overviewSearch(filters));
   const [allChannels, setAllChannels] = useState(false);
+  const [channelSort, setChannelSort] = useState<SortState>({ id: 'requests', dir: 'desc' });
   const canOpenLeads = can(me, ['leads', 'view']);
   const data = overview.data;
+  // Sorted before the list is cut, so the short list holds the top of that column.
+  const channels = useMemo(
+    () => sortChannels(data?.channels ?? [], channelSort),
+    [data?.channels, channelSort],
+  );
 
   const onChange = useCallback(
     (patch: Partial<OverviewFilters>) =>
@@ -137,6 +157,7 @@ export function Overview() {
       },
       {
         id: 'requests',
+        sortable: true,
         header: t('overview.kpi.requests'),
         icon: <IconHash size={14} />,
         align: 'end',
@@ -144,6 +165,7 @@ export function Overview() {
       },
       {
         id: 'appointments',
+        sortable: true,
         header: t('overview.kpi.appointments'),
         icon: <IconHash size={14} />,
         align: 'end',
@@ -151,6 +173,7 @@ export function Overview() {
       },
       {
         id: 'visited',
+        sortable: true,
         header: t('overview.kpi.visited'),
         icon: <IconHash size={14} />,
         align: 'end',
@@ -158,6 +181,7 @@ export function Overview() {
       },
       {
         id: 'sales',
+        sortable: true,
         header: t('overview.kpi.sales'),
         icon: <IconHash size={14} />,
         align: 'end',
@@ -165,6 +189,7 @@ export function Overview() {
       },
       {
         id: 'closeRate',
+        sortable: true,
         header: t('overview.kpi.closeRate'),
         icon: <IconPercentage size={14} />,
         align: 'end',
@@ -504,7 +529,10 @@ export function Overview() {
                     <Section title={t('overview.channels')}>
                       <DataTable
                         label={t('overview.channels')}
-                        data={allChannels ? data.channels : data.channels.slice(0, CHANNEL_ROWS)}
+                        data={allChannels ? channels : channels.slice(0, CHANNEL_ROWS)}
+                        sort={channelSort}
+                        onSortChange={setChannelSort}
+                        sortLabel={(header) => t('leads.sortBy', { column: header })}
                         columns={channelColumns}
                         getRowId={(row) => `${row.channelType}:${row.channel}`}
                         selectedId={

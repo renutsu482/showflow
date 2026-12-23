@@ -209,6 +209,35 @@ describe('users', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   });
 
+  it('sends an open invitation again', async () => {
+    const invitation = {
+      id: 'i-1',
+      email: 'neu@kuechenstudio-weber.example',
+      roleId: ROLES[0]!.id,
+      locationIds: [],
+      locale: 'de',
+      expiresAt: '2027-01-05T10:00:00Z',
+      createdAt: '2026-12-22T10:00:00Z',
+    };
+    const { calls } = mockApi({
+      ...handlers(),
+      'GET /invitations': ok({ invitations: [invitation] }),
+      'POST /invitations': { status: 201, body: { invitation } },
+    });
+    const user = userEvent.setup();
+    renderApp('/settings/users');
+
+    await user.click(await screen.findByRole('button', { name: /Offene Einladungen/ }));
+    await user.click(await screen.findByRole('button', { name: /erneut senden/ }));
+    expect(await screen.findByText(/wurde erneut gesendet/)).toBeInTheDocument();
+    expect(calls.find((c) => c.method === 'POST')?.body).toEqual({
+      email: invitation.email,
+      roleId: invitation.roleId,
+      locationIds: [],
+      locale: 'de',
+    });
+  });
+
   it('invites a store lead only with at least one location', async () => {
     const { calls } = mockApi({
       ...handlers(),
@@ -329,6 +358,66 @@ describe('audit log', () => {
 
     await user.click(first);
     expect(within(screen.getByRole('dialog')).getByText('req-9')).toBeInTheDocument();
+  });
+
+  it('filters by action and puts the recorded values into words', async () => {
+    const { calls } = mockApi({
+      'GET /auth/me': ok(makeMe('owner')),
+      'GET /members': ok({ members: MEMBERS }),
+      'GET /roles': ok({ roles: ROLES }),
+      'GET /locations': ok({ locations: LOCATIONS }),
+      'GET /audit-log': ok({
+        entries: [
+          {
+            id: 9,
+            action: 'role.updated',
+            entityType: 'role',
+            entityId: 'r-1',
+            metadata: {
+              before: { name: 'Aushilfe', permissions: { leads: 'view', forms: 'none' } },
+              after: { name: 'Aushilfe', permissions: { leads: 'edit', forms: 'none' } },
+            },
+            ip: null,
+            userAgent: null,
+            requestId: null,
+            createdAt: '2026-12-21T13:30:00Z',
+            actor: null,
+          },
+          {
+            id: 8,
+            action: 'member.removed',
+            entityType: 'membership',
+            entityId: 'm-gone',
+            memberName: 'Petra Lang',
+            metadata: { userId: 'u-gone', roleId: 'r-gone' },
+            ip: null,
+            userAgent: null,
+            requestId: null,
+            createdAt: '2026-12-21T13:00:00Z',
+            actor: null,
+          },
+        ],
+        nextBefore: null,
+      }),
+    });
+    const user = userEvent.setup();
+    const { router } = renderApp('/settings/audit-log');
+
+    // The membership is gone, the person is still named.
+    expect(await screen.findByRole('row', { name: /Mitglied · Petra Lang/ })).toBeInTheDocument();
+    await user.click(screen.getByRole('row', { name: /Rolle · Aushilfe/ }));
+    // Only what changed.
+    const drawer = screen.getByRole('dialog');
+    expect(within(drawer).getByText('Rechte: Anfragen: Ansehen → Bearbeiten')).toBeInTheDocument();
+    expect(within(drawer).queryByText(/^Name:/)).toBeNull();
+    await user.keyboard('{Escape}');
+
+    await user.click(screen.getByRole('button', { name: 'Aktion' }));
+    await user.click(screen.getByRole('menuitemcheckbox', { name: 'Mitglied entfernt' }));
+    await waitFor(() =>
+      expect(calls.map((c) => c.path)).toContain('/audit-log?limit=50&action=member.removed'),
+    );
+    expect(router.state.location.search).toBe('?action=member.removed');
   });
 
   it('keeps the entries and says so when loading older ones fails', async () => {

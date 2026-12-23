@@ -311,6 +311,18 @@ describeDb('widget and lead intake', () => {
     expect(foreign).toEqual({ leads: [], consents: [], events: [], forms: [] });
   });
 
+  it('does not delete a form that received requests', async () => {
+    const s = await setup();
+    expect((await submit(lead(s))).status).toBe(201);
+    await createMember(ctx, s.weber, 'tobias@weber.example', 'marketing');
+    const marketing = await login(ctx, 'tobias@weber.example');
+    const res = await api(ctx, marketing).delete(`/forms/${s.form.id}`);
+    expect(res.status).toBe(409);
+    expect(res.body.error.code).toBe('form_in_use');
+    const [row] = await ctx.owner.db.select({ formId: leads.formId }).from(leads);
+    expect(row!.formId).toBe(s.form.id);
+  });
+
   it('rate limits submissions per IP', async () => {
     const s = await setup();
     const statuses: number[] = [];
@@ -369,11 +381,20 @@ describeDb('forms API', () => {
       (await api(ctx, storeLead).post('/forms').send({ name: 'X', privacyPolicyUrl: SITE })).status,
     ).toBe(403);
 
+    const path = `/forms/${created.body.form.id}`;
+    expect((await api(ctx, storeLead).delete(path)).status).toBe(403);
+    const brandt = await createTenant(ctx, 'Möbelhaus Brandt', 'brandt');
+    await createMember(ctx, brandt, 'katrin@brandt.example', 'owner');
+    const foreign = await login(ctx, 'katrin@brandt.example');
+    expect((await api(ctx, foreign).delete(path)).status).toBe(404);
+    expect((await api(ctx, marketing).delete(path)).status).toBe(204);
+    expect((await api(ctx, marketing).get('/forms')).body.forms).toHaveLength(0);
+
     const actions = await ctx.owner.db
       .select({ action: auditLogs.action })
       .from(auditLogs)
       .where(eq(auditLogs.entityType, 'form'))
       .orderBy(asc(auditLogs.id));
-    expect(actions.map((a) => a.action)).toEqual(['form.created', 'form.updated']);
+    expect(actions.map((a) => a.action)).toEqual(['form.created', 'form.updated', 'form.deleted']);
   });
 });

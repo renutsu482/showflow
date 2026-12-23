@@ -7,6 +7,7 @@ import {
   IconCalendar,
   IconMail,
   IconPlus,
+  IconSend,
   IconShieldLock,
   IconTrash,
   IconUsers,
@@ -100,6 +101,8 @@ export function Users() {
   const roles = useRoles();
   const locations = useLocations();
   const revoke = useRevokeInvitation();
+  const resend = useCreateInvitation();
+  const { mutate: sendAgain, isPending: resending, variables: resent } = resend;
   const locationNames = useLocationNames(locations.data);
 
   const roleById = useMemo(() => new Map((roles.data ?? []).map((r) => [r.id, r])), [roles.data]);
@@ -115,9 +118,6 @@ export function Users() {
             <Avatar name={m.name} size="sm" />
             {m.name}
             {m.userId === me.user.id && <Badge>{t('users.you')}</Badge>}
-            {!m.hasPhone && isNotified(m, locations.data ?? []) && (
-              <Badge tone="warning">{t('users.noPhoneShort')}</Badge>
-            )}
           </span>
         ),
       },
@@ -126,7 +126,15 @@ export function Users() {
         header: t('users.email'),
         icon: <IconMail size={14} />,
         muted: true,
-        cell: (m) => m.email,
+        // The warning is here because the name column is fixed and cuts it off on phones.
+        cell: (m) => (
+          <span className={styles.nameCell}>
+            {m.email}
+            {!m.hasPhone && isNotified(m, locations.data ?? []) && (
+              <Badge tone="warning">{t('users.noPhoneShort')}</Badge>
+            )}
+          </span>
+        ),
       },
       {
         id: 'role',
@@ -184,18 +192,39 @@ export function Users() {
               header: '',
               align: 'end' as const,
               cell: (i: Invitation) => (
-                <IconButton
-                  size="sm"
-                  icon={<IconTrash size={14} />}
-                  label={t('users.revokeLabel', { email: i.email })}
-                  onClick={() => setRevoking(i)}
-                />
+                <span className={styles.nameCell}>
+                  <IconButton
+                    size="sm"
+                    icon={<IconSend size={14} />}
+                    label={t('users.resendLabel', { email: i.email })}
+                    disabled={resending}
+                    // Inviting the same address again replaces the open invitation.
+                    onClick={() => {
+                      setNotice(null);
+                      sendAgain(
+                        {
+                          email: i.email,
+                          roleId: i.roleId,
+                          locationIds: i.locationIds,
+                          locale: i.locale,
+                        },
+                        { onSuccess: () => setNotice(t('users.resent', { email: i.email })) },
+                      );
+                    }}
+                  />
+                  <IconButton
+                    size="sm"
+                    icon={<IconTrash size={14} />}
+                    label={t('users.revokeLabel', { email: i.email })}
+                    onClick={() => setRevoking(i)}
+                  />
+                </span>
               ),
             },
           ]
         : []),
     ],
-    [t, roleById, locationNames, canEdit],
+    [t, roleById, locationNames, canEdit, resending, sendAgain],
   );
 
   const viewChip = (id: View, label: string, count: number | undefined) => (
@@ -244,6 +273,13 @@ export function Users() {
       {notice && (
         <div className={styles.notice}>
           <Alert tone="success">{notice}</Alert>
+        </div>
+      )}
+      {resend.isError && view === 'invitations' && (
+        <div className={styles.notice}>
+          <Alert tone="error" title={t('users.resendFailed', { email: resent?.email })}>
+            {errorMessage(t, resend.error, errorCodes(t))}
+          </Alert>
         </div>
       )}
       {view === 'members' ? (
