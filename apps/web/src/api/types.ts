@@ -1,6 +1,7 @@
 import type {
   AppointmentStatus,
   ChannelType,
+  ConsentKind,
   FormDesign,
   FormField,
   FormTexts,
@@ -131,6 +132,16 @@ export interface WidgetForm {
   design: FormDesign;
   createdAt: string;
   updatedAt: string;
+}
+
+/** What the form preview shows besides the form's own settings. */
+export interface PreviewData {
+  locale: Locale;
+  company: string;
+  locations: Array<{ id: string; name: string; city: string }>;
+  timeWindows: TimeWindow[];
+  dateRange: { min: string; max: string };
+  consents: Record<ConsentKind, { id: string; text: string }>;
 }
 
 export interface WebhookDelivery {

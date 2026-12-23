@@ -11,6 +11,7 @@ import type {
   CreateInvitationBody,
   FormBody,
   LeadStatus,
+  Locale,
   LocationBody,
   Overview,
   UpdateAppointmentBody,
@@ -35,6 +36,7 @@ import type {
   Me,
   Member,
   MemberOption,
+  PreviewData,
   Role,
   Webhook,
   WebhookDelivery,
@@ -44,6 +46,7 @@ export const keys = {
   me: meKey,
   locations: ['locations'] as const,
   forms: ['forms'] as const,
+  previewData: (locale: string) => ['forms', 'preview-data', locale] as const,
   webhooks: (formId: string) => ['webhooks', formId] as const,
   deliveries: (webhookId: string) => ['webhook-deliveries', webhookId] as const,
   members: ['members'] as const,
@@ -282,6 +285,22 @@ export function useSaveForm() {
         ? api<FormsResponse>(`/forms/${id}`, { method: 'PATCH', body })
         : api<FormsResponse>('/forms', { method: 'POST', body }),
     onSuccess: () => client.invalidateQueries({ queryKey: keys.forms }),
+  });
+}
+
+export function useCopyForm() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => api<FormsResponse>(`/forms/${id}/copy`, { method: 'POST' }),
+    onSuccess: () => client.invalidateQueries({ queryKey: keys.forms }),
+  });
+}
+
+/** Branches, consent texts and dates for the form preview. */
+export function usePreviewData(locale: Locale) {
+  return useQuery({
+    queryKey: keys.previewData(locale),
+    queryFn: () => api<PreviewData>(`/forms/preview-data?lang=${locale}`),
   });
 }
 

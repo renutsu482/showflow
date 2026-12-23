@@ -1,9 +1,12 @@
 import {
+  FIELD_WIDTHS,
   hasOptions,
+  hasPlaceholder,
   isContent,
   isLocked,
   MAX_FIELD_OPTIONS,
   STANDARD_TEXTS,
+  type FieldWidth,
   type FormField,
   type FormTexts,
   type LocalText,
@@ -17,6 +20,7 @@ import {
   FormStack,
   IconButton,
   Input,
+  Select,
   Textarea,
 } from '@showflow/ui';
 import { useEffect, useRef } from 'react';
@@ -194,6 +198,14 @@ export function FieldSettings({
               maxLength={300}
               onChange={(help) => onChange({ help })}
             />
+            {hasPlaceholder(field.type) && (
+              <LocalInput
+                label={t('forms.editor.placeholder')}
+                value={field.placeholder}
+                maxLength={100}
+                onChange={(placeholder) => onChange({ placeholder })}
+              />
+            )}
             <Checkbox
               label={t('forms.editor.required')}
               checked={field.required}
@@ -209,6 +221,16 @@ export function FieldSettings({
             onChange={(options) => onChange({ options })}
           />
         )}
+        <Field label={t('forms.editor.width')} hint={t('forms.editor.widthHint')}>
+          <Select
+            value={field.width}
+            options={FIELD_WIDTHS.map((value) => ({
+              value,
+              label: t(`forms.editor.widths.${value}`),
+            }))}
+            onChange={(e) => onChange({ width: e.target.value as FieldWidth })}
+          />
+        </Field>
       </FormStack>
     </div>
   );
@@ -222,19 +244,13 @@ const FORM_TEXTS = [
   { key: 'thanksText', standard: 'successText', maxLength: 500, long: true },
 ] as const;
 
-/** Texts and color of the form itself. */
+/** Texts of the form itself. */
 export function FormTextSettings({
   texts,
-  accentColor,
-  colorError,
-  onTexts,
-  onColor,
+  onChange,
 }: {
   texts: FormTexts;
-  accentColor: string;
-  colorError?: string;
-  onTexts: (texts: FormTexts) => void;
-  onColor: (color: string) => void;
+  onChange: (key: keyof FormTexts, value: LocalText) => void;
 }) {
   const { t } = useTranslation();
   return (
@@ -248,30 +264,9 @@ export function FormTextSettings({
           standard={{ de: STANDARD_TEXTS.de[standard], en: STANDARD_TEXTS.en[standard] }}
           maxLength={maxLength}
           long={'long' in rest}
-          onChange={(value) => onTexts({ ...texts, [key]: value })}
+          onChange={(value) => onChange(key, value)}
         />
       ))}
-      <div className={styles.color}>
-        <Field
-          label={t('forms.editor.color')}
-          hint={t('forms.editor.colorHint')}
-          error={colorError}
-        >
-          <Input
-            value={accentColor}
-            maxLength={7}
-            spellCheck={false}
-            onChange={(e) => onColor(e.target.value.trim())}
-          />
-        </Field>
-        <input
-          type="color"
-          className={styles.swatch}
-          aria-label={t('forms.editor.pickColor')}
-          value={/^#[0-9a-f]{6}$/i.test(accentColor) ? accentColor : '#000000'}
-          onChange={(e) => onColor(e.target.value)}
-        />
-      </div>
     </FormStack>
   );
 }

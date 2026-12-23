@@ -150,13 +150,16 @@
   margin: 0 auto var(--space-3);
 }
 
-.languages {
+.toggle {
   display: flex;
   gap: var(--space-1);
+}
+
+.canvasBar > .toggle {
   margin-left: auto;
 }
 
-.language {
+.toggleItem {
   min-height: var(--size-control-sm);
   padding: 0 var(--space-2);
   border: var(--border-width) solid transparent;
@@ -167,7 +170,7 @@
   cursor: pointer;
 }
 
-.languageActive {
+.toggleActive {
   border-color: var(--color-border);
   background: var(--color-bg-surface);
   color: var(--color-text);
@@ -215,12 +218,27 @@
   margin: 0;
   padding: 0;
   list-style: none;
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  align-items: start;
 }
 
 .card {
+  grid-column: span 6;
   position: relative;
   border: var(--border-width) solid transparent;
   border-radius: var(--radius-control);
+}
+
+/* Below this width the widget shows one field per row, too. */
+@media (min-width: 560px) {
+  .cardHalf {
+    grid-column: span 3;
+  }
+
+  .cardThird {
+    grid-column: span 2;
+  }
 }
 
 .cardButton {
@@ -433,6 +451,91 @@
   cursor: pointer;
 }
 
+.slider {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: var(--space-1) var(--space-2);
+}
+
+.slider label {
+  font-weight: var(--font-weight-medium);
+}
+
+.slider span {
+  color: var(--color-text-secondary);
+}
+
+.slider input {
+  grid-column: span 2;
+  width: 100%;
+  height: var(--size-control-sm);
+  margin: 0;
+  accent-color: var(--color-accent);
+}
+
+.themes {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+
+.theme {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--space-1);
+  padding: var(--space-1);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-control);
+  background: var(--color-bg-surface);
+  color: inherit;
+  font: inherit;
+  font-size: var(--font-size-sm);
+  cursor: pointer;
+}
+
+.theme:hover:not(:disabled) {
+  border-color: var(--palette-gray-300);
+}
+
+.themeSample {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--space-2);
+  border: var(--border-width) solid var(--color-border-light);
+  border-radius: 2px;
+  font-size: var(--font-size-md);
+}
+
+.themeSample span {
+  width: 20px;
+  height: 10px;
+  border-radius: 2px;
+}
+
+/* Widget preview ------------------------------------------------------------------------ */
+
+.previewBar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.previewArea {
+  padding: var(--space-4);
+  border-radius: var(--radius-control);
+  background: var(--color-bg-app);
+}
+
+.previewFrame {
+  display: block;
+  width: 100%;
+  margin: 0 auto;
+  border: 0;
+}
+
 .embedTab {
   display: flex;
   flex-direction: column;
@@ -464,7 +567,7 @@
   }
 
   .tab,
-  .language {
+  .toggleItem {
     min-height: var(--size-control-touch);
   }
 }

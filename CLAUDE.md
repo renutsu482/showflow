@@ -110,4 +110,5 @@ Approved by the user on 2026-12-23. Design and plan: `docs/superpowers/specs/` a
   - The widget draws them (`apps/widget/src/frame/design.ts`, `frame.css`) and tells the loader the form's width (`loader/index.ts`). Existing forms look the same.
   - The page `/widget/preview/form` is the real widget without a form: the editor sends it the unsaved one by `postMessage` (`WIDGET_MESSAGE.preview`); only the web app may frame it, and it sends nothing. `GET /forms/preview-data` has the branches and consent texts for it.
   - `POST /forms/:id/copy` copies a form as an inactive one with a new embed key and without webhooks.
+  - The page is called "Form Builder". The editor (`apps/web/src/routes/settings/forms/`) has a preview with the real widget (`PreviewDialog.tsx`, `PreviewFrame.tsx`), a design tab with themes (`DesignTab.tsx`, `themes.ts`), undo and redo (`history.ts`), and width and placeholder per field. The list copies forms.
 - Deploy note: migration `0013` replaces the function `find_widget_form`: stop API and worker, run `pnpm db:migrate`, then start the new version.

@@ -1,20 +1,22 @@
-import { useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
 import {
   IconAbc,
   IconCalendar,
+  IconCopy,
   IconForms,
   IconPlus,
   IconToggleRight,
   IconWorld,
 } from '@tabler/icons-react';
-import { Badge, Button, EmptyState } from '@showflow/ui';
+import { Alert, Badge, Button, EmptyState, IconButton } from '@showflow/ui';
 
-import { useForms } from '../../api/hooks';
+import { useCopyForm, useForms } from '../../api/hooks';
 import type { WidgetForm } from '../../api/types';
 import { can } from '../../auth/access';
 import { useSession } from '../../auth/guards';
+import { errorMessage } from '../../components/errors';
 import { DataTable, type Column } from '../../components/DataTable';
 import { Page } from '../../components/Page';
 import { QueryState } from '../../components/QueryState';
@@ -28,7 +30,12 @@ export function Forms() {
   const query = useForms();
   const navigate = useNavigate();
   const [creating, setCreating] = useState(false);
-  const open = (form: WidgetForm) => void navigate(`/settings/forms/${form.id}`);
+  const open = useCallback(
+    (form: WidgetForm) => void navigate(`/settings/forms/${form.id}`),
+    [navigate],
+  );
+  const copy = useCopyForm();
+  const { mutate: copyForm, isPending: copying } = copy;
 
   const columns = useMemo<Column<WidgetForm>[]>(
     () => [
@@ -63,8 +70,29 @@ export function Forms() {
         icon: <IconCalendar size={14} />,
         cell: (f) => formatDate(f.createdAt),
       },
+      ...(canEdit
+        ? [
+            {
+              id: 'copy',
+              header: '',
+              align: 'end' as const,
+              cell: (f: WidgetForm) => (
+                <IconButton
+                  size="sm"
+                  icon={<IconCopy size={14} />}
+                  label={t('forms.copyForm', { name: f.name })}
+                  disabled={copying}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    copyForm(f.id, { onSuccess: ({ form }) => form && open(form) });
+                  }}
+                />
+              ),
+            },
+          ]
+        : []),
     ],
-    [t],
+    [t, canEdit, copying, copyForm, open],
   );
 
   const forms = query.data?.forms ?? [];
@@ -85,6 +113,11 @@ export function Forms() {
       icon={<IconForms size={16} stroke={1.75} />}
       actions={createButton}
     >
+      {copy.isError && (
+        <Alert tone="error">
+          {errorMessage(t, copy.error, { name_taken: t('forms.nameTaken') })}
+        </Alert>
+      )}
       <QueryState query={query}>
         {() =>
           forms.length > 0 ? (

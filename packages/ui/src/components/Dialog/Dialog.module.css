@@ -34,6 +34,10 @@
   max-width: 560px;
 }
 
+.panel[data-size='large'] {
+  max-width: 1040px;
+}
+
 .panel:focus {
   outline: none;
 }

@@ -1,12 +1,13 @@
 import { DEFAULT_DESIGN, DEFAULT_FORM_FIELDS, type FormField } from '@showflow/shared';
 import { describe, expect, it } from 'vitest';
 
-import type { WidgetForm } from '../../../api/types';
+import type { PreviewData, WidgetForm } from '../../../api/types';
 import {
   addField,
   draftErrors,
   moveField,
   patchField,
+  previewConfig,
   removeField,
   toBody,
   toDraft,
@@ -89,6 +90,40 @@ describe('form draft', () => {
       privacyPolicyUrl: 'datenschutz',
     });
     expect([...errors.keys()]).toEqual(['accentColor', 'name', 'origins', 'privacyPolicyUrl']);
+  });
+
+  it('reports design colors that cannot be read', () => {
+    const errors = draftErrors({
+      ...toDraft(FORM),
+      design: { ...DEFAULT_DESIGN, text: '#999999', fieldBorder: 'grau' },
+    });
+    expect([...errors]).toEqual([
+      ['design.background', 'forms.errors.contrast'],
+      ['design.fieldBackground', 'forms.errors.contrast'],
+      ['design.fieldBorder', 'forms.errors.colorValue'],
+    ]);
+  });
+
+  it('previews an unfinished draft', () => {
+    const draft = {
+      ...toDraft(FORM),
+      accentColor: '#12',
+      privacyPolicyUrl: 'javascript:alert(1)',
+      design: { ...DEFAULT_DESIGN, radius: 12, background: '#' },
+    };
+    const data = {
+      locale: 'de' as const,
+      company: 'Küchenstudio Weber',
+      locations: [],
+      timeWindows: [],
+      dateRange: { min: '2026-12-21', max: '2027-12-21' },
+      consents: {} as PreviewData['consents'],
+    };
+    const config = previewConfig(draft, data, 'Musterfiliale');
+    expect(config.accentColor).toBe('#1E5A47');
+    expect(config.design).toEqual({ ...DEFAULT_DESIGN, radius: 12 });
+    expect(config.privacyPolicyUrl).toBe('#');
+    expect(config.locations).toEqual([{ id: 'sample', name: 'Musterfiliale', city: '' }]);
   });
 
   it('sends clean lists', () => {

@@ -49,7 +49,7 @@
     "locations": "Standorte",
     "users": "Benutzer",
     "roles": "Rollen",
-    "forms": "Formulare",
+    "forms": "Form Builder",
     "adAccounts": "Werbekonten",
     "auditLog": "Audit-Log"
   },
@@ -102,7 +102,7 @@
     "appointments": "Termine",
     "followups": "Wiedervorlagen",
     "reports": "Berichte",
-    "forms": "Formulare",
+    "forms": "Form Builder",
     "ad_accounts": "Werbekonten",
     "settings": "Einstellungen",
     "users": "Benutzer"
@@ -378,11 +378,13 @@
       "locationScoped": "Nur zugewiesene Standorte",
       "phone": "Mobilnummer",
       "texts": "Texte",
-      "accentColor": "Akzentfarbe"
+      "accentColor": "Akzentfarbe",
+      "design": "Design",
+      "copiedFrom": "Kopie von"
     }
   },
   "forms": {
-    "title": "Formulare",
+    "title": "Form Builder",
     "create": "Formular anlegen",
     "createTitle": "Neues Formular",
     "table": "Formulare",
@@ -437,12 +439,15 @@
       "label": "Bitte eine deutsche Bezeichnung eingeben.",
       "options": "Bitte mindestens eine Option angeben, jede mit deutschem Text.",
       "optionsDiffer": "Jede Option darf nur einmal vorkommen.",
-      "color": "Diese Farbe hat zu wenig Kontrast zu Weiß oder ist kein Wert wie #1E5A47."
+      "color": "Diese Farbe hat zu wenig Kontrast zu Weiß oder ist kein Wert wie #1E5A47.",
+      "colorValue": "Bitte einen Farbwert wie #1E5A47 eingeben.",
+      "contrast": "Der Text ist auf dieser Farbe schwer lesbar. Bitte eine der beiden Farben ändern."
     },
     "editor": {
       "all": "Alle Formulare",
       "tabs": {
-        "edit": "Bearbeiten",
+        "edit": "Felder",
+        "design": "Design",
         "webhooks": "Verknüpfungen",
         "embed": "Einbetten"
       },
@@ -457,7 +462,6 @@
       "preview": "Vorschau",
       "previewLanguage": "Sprache der Vorschau",
       "settings": "Einstellungen",
-      "textsAndColor": "Texte und Farbe",
       "drag": "Zum Verschieben ziehen",
       "edit": "{{name}} bearbeiten",
       "up": "{{name}} nach oben",
@@ -487,9 +491,26 @@
         "thanksTitle": "Danke-Titel",
         "thanksText": "Danke-Text"
       },
-      "color": "Akzentfarbe",
-      "colorHint": "Für Schaltfläche und Auswahl, z. B. #1E5A47.",
-      "pickColor": "Farbe auswählen"
+      "formTexts": "Texte des Formulars",
+      "undo": "Rückgängig",
+      "redo": "Wiederholen",
+      "previewFrame": "Vorschau des Formulars",
+      "previewHint": "So sehen Besucher das Formular, auch mit ungespeicherten Änderungen. Testeingaben werden nicht gespeichert.",
+      "restart": "Neu beginnen",
+      "device": "Gerät",
+      "devices": {
+        "desktop": "Desktop",
+        "phone": "Handy"
+      },
+      "sampleBranch": "Musterfiliale",
+      "placeholder": "Platzhalter",
+      "width": "Breite",
+      "widthHint": "Schmale Felder stehen nebeneinander. Auf dem Handy hat jedes Feld die ganze Breite.",
+      "widths": {
+        "full": "Ganze Zeile",
+        "half": "Halbe Zeile",
+        "third": "Drittel der Zeile"
+      }
     },
     "webhooks": {
       "intro": "Jede neue Anfrage aus diesem Formular wird automatisch an die Webhooks gesendet, z. B. an Zapier, Make oder Ihr CRM.",
@@ -544,6 +565,64 @@
         "redirect": "Der Empfänger hat mit einer Weiterleitung geantwortet. Bitte tragen Sie die endgültige Adresse ein.",
         "status": "Der Empfänger hat mit Status {{status}} geantwortet."
       }
+    },
+    "copyForm": "{{name}} kopieren",
+    "design": {
+      "themes": "Vorlagen",
+      "themeNames": {
+        "standard": "Standard",
+        "airy": "Luftig",
+        "warm": "Warm",
+        "elegant": "Elegant",
+        "dark": "Dunkel"
+      },
+      "colors": "Farben",
+      "layout": "Layout",
+      "fields": "Eingabefelder",
+      "type": "Schrift",
+      "accent": "Akzentfarbe",
+      "accentHint": "Für Schaltfläche und Auswahl.",
+      "pick": "Farbe auswählen: {{name}}",
+      "background": "Hintergrund",
+      "text": "Text",
+      "fieldBackground": "Feldhintergrund",
+      "fieldBorder": "Rahmen",
+      "width": "Breite des Formulars",
+      "spacing": "Abstände",
+      "labels": "Beschriftung",
+      "button": "Schaltfläche",
+      "border": "Rahmen um das Formular",
+      "fieldSize": "Höhe",
+      "radius": "Eckenradius",
+      "font": "Schriftart",
+      "fontSize": "Schriftgröße",
+      "options": {
+        "fieldSize": {
+          "small": "Klein",
+          "medium": "Mittel",
+          "large": "Groß"
+        },
+        "spacing": {
+          "tight": "Eng",
+          "normal": "Normal",
+          "wide": "Weit"
+        },
+        "labels": {
+          "top": "Über dem Feld",
+          "left": "Neben dem Feld"
+        },
+        "button": {
+          "left": "Links",
+          "center": "Mittig",
+          "full": "Ganze Breite"
+        },
+        "font": {
+          "sans": "Serifenlos",
+          "serif": "Serif",
+          "rounded": "Weich"
+        }
+      },
+      "reset": "Zurücksetzen"
     }
   },
   "profile": {

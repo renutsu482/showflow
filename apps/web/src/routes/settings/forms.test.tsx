@@ -50,6 +50,26 @@ describe('forms', () => {
     await waitFor(() => expect(router.state.location.pathname).toBe('/settings/forms/f-website'));
   });
 
+  it('copies a form and opens the copy', async () => {
+    let forms: WidgetForm[] = [FORM];
+    mockApi({
+      'GET /auth/me': ok(makeMe('marketing')),
+      'GET /forms': () => ok({ forms, embed }),
+      'POST /forms/f-website/copy': () => {
+        const form = { ...FORM, id: 'f-copy', name: 'Website (Kopie)', active: false };
+        forms = [...forms, form];
+        return { status: 201, body: { form, embed } };
+      },
+    });
+    const user = userEvent.setup();
+    const { router } = renderApp('/settings/forms');
+    await user.click(await screen.findByRole('button', { name: 'Website kopieren' }));
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Website (Kopie)' }),
+    ).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/settings/forms/f-copy');
+  });
+
   it('creates a form from name and privacy policy and opens it', async () => {
     let forms: WidgetForm[] = [];
     const { calls } = mockApi({
@@ -85,7 +105,6 @@ describe('forms', () => {
       fields: DEFAULT_FORM_FIELDS,
       texts: EMPTY_FORM_TEXTS,
       accentColor: DEFAULT_ACCENT,
-      design: DEFAULT_DESIGN,
     });
     expect(await screen.findByRole('heading', { level: 1, name: 'Landingpage' })).toBeVisible();
   });

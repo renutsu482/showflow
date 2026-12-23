@@ -15,6 +15,8 @@ export interface DialogProps {
   role?: 'dialog' | 'alertdialog';
   /** Pinned to the top instead of centred, e.g. the command palette. */
   placement?: 'center' | 'top';
+  /** Large for content that needs room, e.g. a preview. */
+  size?: 'default' | 'large';
 }
 
 export function Dialog({
@@ -26,6 +28,7 @@ export function Dialog({
   footer,
   role = 'dialog',
   placement = 'center',
+  size = 'default',
 }: DialogProps) {
   const panelRef = useRef<HTMLDivElement>(null);
   const titleId = useId();
@@ -39,6 +42,7 @@ export function Dialog({
       <div
         ref={panelRef}
         className={styles.panel}
+        data-size={size}
         role={role}
         aria-modal="true"
         aria-labelledby={titleId}

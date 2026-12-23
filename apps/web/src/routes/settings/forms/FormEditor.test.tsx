@@ -1,16 +1,18 @@
-import { act, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {
   DEFAULT_ACCENT,
   DEFAULT_DESIGN,
   DEFAULT_FORM_FIELDS,
   EMPTY_FORM_TEXTS,
+  WIDGET_MESSAGE,
   type FormBody,
 } from '@showflow/shared';
 import { describe, expect, it, vi } from 'vitest';
 
-import type { WidgetForm } from '../../../api/types';
+import type { PreviewData, WidgetForm } from '../../../api/types';
 import { fail, makeMe, mockApi, ok, renderApp } from '../../../test/utils';
+import { THEMES } from './themes';
 
 const embed = { scriptUrl: 'https://api.showflow.example/widget.js' };
 const PATH = '/settings/forms/f-website';
@@ -30,6 +32,19 @@ const FORM: WidgetForm = {
   updatedAt: '2026-12-01T09:00:00Z',
 };
 
+const PREVIEW_DATA: PreviewData = {
+  locale: 'de',
+  company: 'Küchenstudio Weber',
+  locations: [{ id: 'l-hamburg', name: 'Hamburg', city: 'Hamburg' }],
+  timeWindows: ['morning'],
+  dateRange: { min: '2026-12-21', max: '2027-12-21' },
+  consents: {
+    privacy: { id: 'c-p', text: 'Datenschutz' },
+    marketing: { id: 'c-m', text: 'Angebote' },
+    sms: { id: 'c-s', text: 'SMS' },
+  },
+};
+
 async function open(me = makeMe('marketing'), wide = true) {
   vi.stubGlobal('matchMedia', () => ({
     matches: wide,
@@ -42,6 +57,7 @@ async function open(me = makeMe('marketing'), wide = true) {
   const { calls } = mockApi({
     'GET /auth/me': ok(me),
     'GET /forms': () => ok({ forms: form ? [form] : [], embed }),
+    'GET /forms/preview-data': ok(PREVIEW_DATA),
     'PATCH /forms/f-website': (body) => {
       form = { ...form!, ...(body as object) };
       return ok({ form, embed });
@@ -140,14 +156,133 @@ describe('form editor', () => {
     await user.click(pick('Name'));
     await user.click(screen.getByRole('tab', { name: 'Einbetten' }));
     await user.click(screen.getByRole('button', { name: 'Speichern' }));
-    expect(screen.getByRole('tab', { name: 'Bearbeiten' })).toHaveAttribute(
-      'aria-selected',
-      'true',
-    );
+    expect(screen.getByRole('tab', { name: 'Felder' })).toHaveAttribute('aria-selected', 'true');
     expect(
       within(settings()).getByText('Bitte eine deutsche Bezeichnung eingeben.'),
     ).toBeInTheDocument();
     expect(saved()).toEqual([]);
+  });
+
+  it('gives a field a width and a placeholder', async () => {
+    const { user, saved } = await open();
+    await user.click(pick('Name'));
+    await user.selectOptions(within(settings()).getByLabelText(/^Breite/), 'half');
+    await user.type(
+      within(settings()).getByLabelText('Platzhalter (Deutsch)'),
+      'Vor- und Nachname',
+    );
+    expect(pick('Name').closest('li')).toHaveClass('cardHalf');
+    expect(within(canvas()).getByText('Vor- und Nachname')).toBeInTheDocument();
+    // A date shows the browser's own hint.
+    await user.click(pick('Wunschtermin'));
+    expect(within(settings()).queryByLabelText('Platzhalter (Deutsch)')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Speichern' }));
+    await screen.findByText('Änderungen gespeichert.');
+    expect(saved()[0]!.fields!.find((f) => f.id === 'name')).toMatchObject({
+      width: 'half',
+      placeholder: { de: 'Vor- und Nachname', en: '' },
+    });
+  });
+
+  it('takes changes back and does them again', async () => {
+    const { user } = await open();
+    const undoButton = screen.getByRole('button', { name: 'Rückgängig' });
+    const redoButton = screen.getByRole('button', { name: 'Wiederholen' });
+    expect(undoButton).toBeDisabled();
+    await user.click(pick('Interesse'));
+    await user.click(screen.getByRole('button', { name: 'Interesse löschen' }));
+    await user.click(undoButton);
+    expect(order()).toContain('Interesse');
+    expect(screen.queryByText('Nicht gespeichert')).not.toBeInTheDocument();
+    await user.click(redoButton);
+    expect(order()).not.toContain('Interesse');
+
+    // Saving keeps the history: the form then differs from the saved one.
+    await user.click(screen.getByRole('button', { name: 'Speichern' }));
+    await screen.findByText('Änderungen gespeichert.');
+    act(() => (document.activeElement as HTMLElement).blur());
+    await user.keyboard('{Control>}z{/Control}');
+    expect(order()).toContain('Interesse');
+    expect(screen.getByText('Nicht gespeichert')).toBeInTheDocument();
+
+    // Inside a text field the browser's own undo applies.
+    await user.click(within(settings()).getByLabelText('Titel (Deutsch)'));
+    await user.keyboard('{Control>}{Shift>}z{/Shift}{/Control}');
+    expect(order()).toContain('Interesse');
+  });
+
+  it('styles the form with a theme and single settings', async () => {
+    const { user, saved } = await open();
+    await user.click(screen.getByRole('tab', { name: 'Design' }));
+    await user.click(screen.getByRole('button', { name: 'Dunkel' }));
+    const dark = THEMES.find((theme) => theme.id === 'dark')!;
+    expect(screen.getByLabelText(/^Hintergrund/)).toHaveValue(dark.design.background);
+    fireEvent.change(screen.getByRole('slider', { name: 'Breite des Formulars' }), {
+      target: { value: '800' },
+    });
+    await user.selectOptions(screen.getByLabelText(/^Beschriftung/), 'left');
+    await user.click(screen.getByRole('button', { name: 'Speichern' }));
+    await screen.findByText('Änderungen gespeichert.');
+    expect(saved()[0]).toEqual({
+      accentColor: dark.accentColor,
+      design: { ...dark.design, width: 800, labels: 'left' },
+    });
+    await user.click(screen.getByRole('button', { name: 'Zurücksetzen' }));
+    expect(screen.getByLabelText(/^Hintergrund/)).toHaveValue('#FFFFFF');
+  });
+
+  it('opens the design tab when a color cannot be read', async () => {
+    const { user, saved } = await open();
+    await user.click(screen.getByRole('tab', { name: 'Design' }));
+    const text = screen.getByLabelText(/^Text/);
+    await user.clear(text);
+    await user.type(text, '#AAAAAA');
+    await user.click(screen.getByRole('tab', { name: 'Felder' }));
+    await user.click(screen.getByRole('button', { name: 'Speichern' }));
+    expect(screen.getByRole('tab', { name: 'Design' })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getAllByText(/Text ist auf dieser Farbe schwer lesbar/)).toHaveLength(2);
+    expect(saved()).toEqual([]);
+  });
+
+  it('previews the unsaved form in the real widget', async () => {
+    const { user } = await open();
+    await user.type(within(settings()).getByLabelText('Titel (Deutsch)'), 'Beratung');
+    await user.click(screen.getByRole('button', { name: 'Vorschau' }));
+    const dialog = screen.getByRole('dialog', { name: 'Vorschau' });
+    const frame = await within(dialog).findByTitle<HTMLIFrameElement>('Vorschau des Formulars');
+    const url = new URL(frame.src);
+    expect(url.origin + url.pathname).toBe('https://api.showflow.example/widget/preview/form');
+    expect(url.searchParams.get('origin')).toBe(location.origin);
+
+    const post = vi.spyOn(frame.contentWindow!, 'postMessage').mockImplementation(() => undefined);
+    const receive = (data: object, origin = url.origin) =>
+      act(() => {
+        window.dispatchEvent(
+          new MessageEvent('message', { data, origin, source: frame.contentWindow }),
+        );
+      });
+    receive({ type: WIDGET_MESSAGE.ready }, 'https://evil.example');
+    expect(post).not.toHaveBeenCalled();
+    receive({ type: WIDGET_MESSAGE.ready });
+    expect(post).toHaveBeenCalledWith(
+      {
+        type: WIDGET_MESSAGE.preview,
+        config: expect.objectContaining({
+          company: 'Küchenstudio Weber',
+          texts: { ...EMPTY_FORM_TEXTS, title: { de: 'Beratung', en: '' } },
+        }),
+      },
+      url.origin,
+    );
+    receive({ type: WIDGET_MESSAGE.resize, height: 812.4 });
+    expect(frame.style.height).toBe('813px');
+
+    expect(frame.style.maxWidth).toBe('640px');
+    await user.click(within(dialog).getByRole('button', { name: 'Handy' }));
+    expect(frame.style.maxWidth).toBe('375px');
+    await user.click(within(dialog).getByRole('button', { name: 'English' }));
+    const english = await within(dialog).findByTitle<HTMLIFrameElement>('Vorschau des Formulars');
+    expect(new URL(english.src).searchParams.get('lang')).toBe('en');
   });
 
   it('shows texts in both languages and refuses a color that is hard to read', async () => {
@@ -156,6 +291,7 @@ describe('form editor', () => {
     expect(screen.getByText('Beratung anfragen')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'English' }));
     expect(order()[0]).toBe('Branch');
+    await user.click(screen.getByRole('tab', { name: 'Design' }));
     const color = within(settings()).getByLabelText(/^Akzentfarbe/);
     await user.clear(color);
     await user.type(color, '#FFEE00');

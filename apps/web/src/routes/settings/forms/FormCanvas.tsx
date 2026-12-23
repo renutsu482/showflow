@@ -23,7 +23,7 @@ import type { Draft } from './draft';
 import styles from './editor.module.css';
 import { shownLabel, shownText } from './fieldTypes';
 
-/** Selection value for the form's own texts and color. */
+/** Selection value for the form's own texts. */
 export const FORM_SETTINGS = 'form';
 /** Drop target behind the last field. */
 export const END = 'end';
@@ -57,6 +57,7 @@ function Control({ field, locale }: { field: FormField; locale: Locale }) {
   }
   return (
     <span className={cx(styles.fakeInput, field.type === 'textarea' && styles.fakeTextarea)}>
+      {field.placeholder[locale] || field.placeholder.de}
       {hasOptions(field.type) &&
         field.options
           .map((option) => option[locale] || option.de)
@@ -123,6 +124,8 @@ function FieldCard({
       ref={setDropRef}
       className={cx(
         styles.card,
+        field.width === 'half' && styles.cardHalf,
+        field.width === 'third' && styles.cardThird,
         selected && styles.cardSelected,
         error && styles.cardError,
         isDragging && styles.cardDragging,
@@ -241,12 +244,8 @@ export function FormCanvas({
     <div className={styles.sheet}>
       <button
         type="button"
-        className={cx(
-          styles.sheetHead,
-          selected === FORM_SETTINGS && styles.cardSelected,
-          errors.has('accentColor') && styles.cardError,
-        )}
-        aria-label={t('forms.editor.textsAndColor')}
+        className={cx(styles.sheetHead, selected === FORM_SETTINGS && styles.cardSelected)}
+        aria-label={t('forms.editor.formTexts')}
         aria-current={selected === FORM_SETTINGS || undefined}
         onClick={() => onSelect(FORM_SETTINGS)}
       >

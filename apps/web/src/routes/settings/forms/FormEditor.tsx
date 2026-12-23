@@ -8,8 +8,15 @@ import {
   type DragEndEvent,
 } from '@dnd-kit/core';
 import type { FormFieldType, Locale } from '@showflow/shared';
-import { IconArrowLeft, IconForms, IconPlus } from '@tabler/icons-react';
-import { Alert, Button, cx, Drawer, Menu, Spinner } from '@showflow/ui';
+import {
+  IconArrowBackUp,
+  IconArrowForwardUp,
+  IconArrowLeft,
+  IconEye,
+  IconForms,
+  IconPlus,
+} from '@tabler/icons-react';
+import { Alert, Button, cx, Drawer, IconButton, Menu, Spinner } from '@showflow/ui';
 import { useEffect, useState, useSyncExternalStore, type KeyboardEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, Navigate, useBlocker, useParams } from 'react-router';
@@ -35,15 +42,20 @@ import {
   toDraft,
   type Draft,
 } from './draft';
+import { DesignSettings } from './DesignTab';
 import styles from './editor.module.css';
 import { EmbedTab } from './EmbedTab';
 import { FieldPalette } from './FieldPalette';
 import { FieldSettings, FormTextSettings } from './FieldSettings';
 import { FIELD_ICONS, PALETTE_GROUPS, shownLabel } from './fieldTypes';
 import { END, FORM_SETTINGS, FormCanvas } from './FormCanvas';
+import { record, redo, startEditing, undo } from './history';
+import { LanguageToggle } from './LanguageToggle';
+import { PreviewDialog } from './PreviewDialog';
+import { PreviewFrame } from './PreviewFrame';
 import { WebhooksTab } from './WebhooksTab';
 
-const TABS = ['edit', 'webhooks', 'embed'] as const;
+const TABS = ['edit', 'design', 'webhooks', 'embed'] as const;
 type Tab = (typeof TABS)[number];
 const EMBED_SETTINGS = ['name', 'origins', 'privacyPolicyUrl'];
 
@@ -58,6 +70,13 @@ const useWide = () =>
     },
     () => wideQuery()?.matches ?? true,
   );
+
+/** Where Ctrl+Z belongs to the browser or to something on top of the editor. */
+const hasOwnUndo = (target: EventTarget | null) =>
+  target instanceof Element &&
+  target.closest(
+    'input:not([type="range"], [type="checkbox"], [type="color"]), textarea, [aria-modal="true"]',
+  ) !== null;
 
 export function FormEditor() {
   const { t } = useTranslation();
@@ -92,13 +111,17 @@ function Editor({ form, scriptUrl }: { form: WidgetForm; scriptUrl: string }) {
 
   // Compared with what was loaded or saved here: a refetch must not touch the draft.
   const [saved, setSaved] = useState(() => toDraft(form));
-  const [draft, setDraft] = useState(saved);
+  const [editing, setEditing] = useState(() => startEditing(saved));
+  const { draft } = editing;
+  const setDraft = (next: (draft: Draft) => Draft) =>
+    setEditing((e) => ({ ...e, draft: next(e.draft) }));
   const [submitted, setSubmitted] = useState(false);
   const [tab, setTab] = useState<Tab>('edit');
   const [locale, setLocale] = useState<Locale>(i18n.language === 'en' ? 'en' : 'de');
   const [selected, setSelected] = useState(FORM_SETTINGS);
   const [newId, setNewId] = useState<string | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [previewing, setPreviewing] = useState(false);
   const [dragged, setDragged] = useState<string | null>(null);
 
   const { fields } = draft;
@@ -117,7 +140,24 @@ function Editor({ form, scriptUrl }: { form: WidgetForm; scriptUrl: string }) {
     return () => window.removeEventListener('beforeunload', ask);
   }, [dirty]);
 
-  const change = (patch: Partial<Draft>) => setDraft((d) => ({ ...d, ...patch }));
+  useEffect(() => {
+    if (!canEdit) return;
+    const onKey = (event: globalThis.KeyboardEvent) => {
+      if (!(event.ctrlKey || event.metaKey) || event.altKey || hasOwnUndo(event.target)) return;
+      const key = event.key.toLowerCase();
+      if (key !== 'z' && key !== 'y') return;
+      event.preventDefault();
+      setEditing(key === 'y' || event.shiftKey ? redo : undo);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [canEdit]);
+
+  /** Changes with the same key in quick succession are one undo step. */
+  const change = (patch: Partial<Draft>, key: string | null = null) => {
+    const now = Date.now();
+    setEditing((e) => record(e, patch, key, now));
+  };
   const select = (id: string) => {
     setSelected(id);
     setNewId(null);
@@ -142,14 +182,15 @@ function Editor({ form, scriptUrl }: { form: WidgetForm; scriptUrl: string }) {
     const first = draftErrors(draft).keys().next().value;
     if (first !== undefined) {
       if (EMBED_SETTINGS.includes(first)) setTab('embed');
+      else if (first === 'accentColor' || first.startsWith('design.')) setTab('design');
       else {
         setTab('edit');
-        select(first === 'accentColor' ? FORM_SETTINGS : first);
+        select(first);
       }
       return;
     }
     if (Object.keys(changedBody(draft, saved)).length === 0) {
-      setDraft(saved);
+      setDraft(() => saved);
       setSubmitted(false);
       return;
     }
@@ -205,15 +246,19 @@ function Editor({ form, scriptUrl }: { form: WidgetForm; scriptUrl: string }) {
           field={field}
           error={errors.get(field.id)}
           isNew={field.id === newId}
-          onChange={(patch) => change({ fields: patchField(fields, field.id, patch) })}
+          onChange={(patch) =>
+            change(
+              { fields: patchField(fields, field.id, patch) },
+              `${field.id}.${Object.keys(patch)[0]}`,
+            )
+          }
         />
       ) : (
         <FormTextSettings
           texts={draft.texts}
-          accentColor={draft.accentColor}
-          colorError={errors.has('accentColor') ? t(errors.get('accentColor')!) : undefined}
-          onTexts={(texts) => change({ texts })}
-          onColor={(accentColor) => change({ accentColor })}
+          onChange={(key, value) =>
+            change({ texts: { ...draft.texts, [key]: value } }, `texts.${key}`)
+          }
         />
       )}
     </fieldset>
@@ -224,16 +269,37 @@ function Editor({ form, scriptUrl }: { form: WidgetForm; scriptUrl: string }) {
       title={form.name}
       icon={<IconForms size={16} stroke={1.75} />}
       actions={
-        canEdit && (
-          <>
-            <span role="status" className={styles.saveState}>
-              {dirty ? t('forms.editor.unsaved') : save.isSuccess ? t('common.saved') : ''}
-            </span>
+        <>
+          {canEdit && (
+            <>
+              <span role="status" className={styles.saveState}>
+                {dirty ? t('forms.editor.unsaved') : save.isSuccess ? t('common.saved') : ''}
+              </span>
+              <IconButton
+                size="sm"
+                icon={<IconArrowBackUp size={16} />}
+                label={t('forms.editor.undo')}
+                disabled={editing.past.length === 0}
+                onClick={() => setEditing(undo)}
+              />
+              <IconButton
+                size="sm"
+                icon={<IconArrowForwardUp size={16} />}
+                label={t('forms.editor.redo')}
+                disabled={editing.future.length === 0}
+                onClick={() => setEditing(redo)}
+              />
+            </>
+          )}
+          <Button size="sm" icon={<IconEye size={14} />} onClick={() => setPreviewing(true)}>
+            {t('forms.editor.preview')}
+          </Button>
+          {canEdit && (
             <Button variant="primary" size="sm" loading={save.isPending} onClick={onSave}>
               {t('common.save')}
             </Button>
-          </>
-        )
+          )}
+        </>
       }
       toolbar={
         <>
@@ -285,8 +351,24 @@ function Editor({ form, scriptUrl }: { form: WidgetForm; scriptUrl: string }) {
             errors={errors}
             nameTaken={nameTaken}
             canEdit={canEdit}
-            onChange={change}
+            onChange={(patch) => change(patch, Object.keys(patch)[0])}
           />
+        ) : tab === 'design' ? (
+          <div className={styles.columns}>
+            {wide && (
+              <div className={styles.canvas}>
+                <div className={styles.canvasBar}>
+                  <LanguageToggle value={locale} onChange={setLocale} />
+                </div>
+                <PreviewFrame draft={draft} scriptUrl={scriptUrl} locale={locale} />
+              </div>
+            )}
+            <section className={styles.settings} aria-label={t('forms.editor.settings')}>
+              <fieldset disabled={!canEdit} className={styles.settingsBody}>
+                <DesignSettings draft={draft} errors={errors} onChange={change} />
+              </fieldset>
+            </section>
+          </div>
         ) : (
           <DndContext
             sensors={sensors}
@@ -329,24 +411,7 @@ function Editor({ form, scriptUrl }: { form: WidgetForm; scriptUrl: string }) {
                       })}
                     />
                   )}
-                  <div
-                    role="group"
-                    aria-label={t('forms.editor.previewLanguage')}
-                    className={styles.languages}
-                  >
-                    {(['de', 'en'] as const).map((value) => (
-                      <button
-                        key={value}
-                        type="button"
-                        lang={value}
-                        aria-pressed={locale === value}
-                        className={cx(styles.language, locale === value && styles.languageActive)}
-                        onClick={() => setLocale(value)}
-                      >
-                        {value === 'de' ? 'Deutsch' : 'English'}
-                      </button>
-                    ))}
-                  </div>
+                  <LanguageToggle value={locale} onChange={setLocale} />
                 </div>
                 <FormCanvas
                   draft={draft}
@@ -364,7 +429,7 @@ function Editor({ form, scriptUrl }: { form: WidgetForm; scriptUrl: string }) {
               {wide ? (
                 <section className={styles.settings} aria-label={t('forms.editor.settings')}>
                   <h2 className={styles.columnTitle}>
-                    {t(field ? 'forms.editor.settings' : 'forms.editor.textsAndColor')}
+                    {t(field ? 'forms.editor.settings' : 'forms.editor.formTexts')}
                   </h2>
                   {settingsContent}
                 </section>
@@ -372,7 +437,7 @@ function Editor({ form, scriptUrl }: { form: WidgetForm; scriptUrl: string }) {
                 <Drawer
                   open={drawerOpen}
                   onClose={() => setDrawerOpen(false)}
-                  title={t(field ? 'forms.editor.settings' : 'forms.editor.textsAndColor')}
+                  title={t(field ? 'forms.editor.settings' : 'forms.editor.formTexts')}
                   closeLabel={t('common.close')}
                 >
                   {settingsContent}
@@ -385,6 +450,15 @@ function Editor({ form, scriptUrl }: { form: WidgetForm; scriptUrl: string }) {
           </DndContext>
         )}
       </div>
+      {previewing && (
+        <PreviewDialog
+          draft={draft}
+          scriptUrl={scriptUrl}
+          locale={locale}
+          onLocale={setLocale}
+          onClose={() => setPreviewing(false)}
+        />
+      )}
       <ConfirmDialog
         open={blocker.state === 'blocked'}
         title={t('common.discardTitle')}

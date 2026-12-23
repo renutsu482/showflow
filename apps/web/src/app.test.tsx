@@ -108,7 +108,7 @@ describe('role-based navigation', () => {
     const links = within(nav)
       .getAllByRole('link')
       .map((a) => a.textContent);
-    expect(links).toEqual(['Übersicht', 'Berichte', 'Formulare', 'Werbekonten']);
+    expect(links).toEqual(['Übersicht', 'Berichte', 'Form Builder', 'Werbekonten']);
 
     await router.navigate('/settings/users');
     expect(await screen.findByRole('heading', { name: 'Kein Zugriff' })).toBeInTheDocument();

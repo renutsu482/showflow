@@ -49,7 +49,7 @@
     "locations": "Locations",
     "users": "Users",
     "roles": "Roles",
-    "forms": "Forms",
+    "forms": "Form Builder",
     "adAccounts": "Ad accounts",
     "auditLog": "Audit log"
   },
@@ -102,7 +102,7 @@
     "appointments": "Appointments",
     "followups": "Follow-ups",
     "reports": "Reports",
-    "forms": "Forms",
+    "forms": "Form Builder",
     "ad_accounts": "Ad accounts",
     "settings": "Settings",
     "users": "Users"
@@ -378,11 +378,13 @@
       "locationScoped": "Assigned branches only",
       "phone": "Mobile number",
       "texts": "Texts",
-      "accentColor": "Accent color"
+      "accentColor": "Accent color",
+      "design": "Design",
+      "copiedFrom": "Copy of"
     }
   },
   "forms": {
-    "title": "Forms",
+    "title": "Form Builder",
     "create": "Create form",
     "createTitle": "New form",
     "table": "Forms",
@@ -437,12 +439,15 @@
       "label": "Please enter a German label.",
       "options": "Please add at least one option, each with a German text.",
       "optionsDiffer": "Each option may appear only once.",
-      "color": "This color has too little contrast on white or is not a value like #1E5A47."
+      "color": "This color has too little contrast on white or is not a value like #1E5A47.",
+      "colorValue": "Please enter a color value such as #1E5A47.",
+      "contrast": "The text is hard to read on this color. Please change one of the two colors."
     },
     "editor": {
       "all": "All forms",
       "tabs": {
-        "edit": "Edit",
+        "edit": "Fields",
+        "design": "Design",
         "webhooks": "Connections",
         "embed": "Embed"
       },
@@ -457,7 +462,6 @@
       "preview": "Preview",
       "previewLanguage": "Preview language",
       "settings": "Settings",
-      "textsAndColor": "Texts and color",
       "drag": "Drag to move",
       "edit": "Edit {{name}}",
       "up": "Move {{name}} up",
@@ -487,9 +491,26 @@
         "thanksTitle": "Thank-you title",
         "thanksText": "Thank-you text"
       },
-      "color": "Accent color",
-      "colorHint": "For the button and selections, e.g. #1E5A47.",
-      "pickColor": "Pick a color"
+      "formTexts": "Form texts",
+      "undo": "Undo",
+      "redo": "Redo",
+      "previewFrame": "Preview of the form",
+      "previewHint": "This is what visitors see, including unsaved changes. Test entries are not saved.",
+      "restart": "Start over",
+      "device": "Device",
+      "devices": {
+        "desktop": "Desktop",
+        "phone": "Phone"
+      },
+      "sampleBranch": "Sample branch",
+      "placeholder": "Placeholder",
+      "width": "Width",
+      "widthHint": "Narrow fields sit side by side. On phones every field has the full width.",
+      "widths": {
+        "full": "Full row",
+        "half": "Half a row",
+        "third": "A third of the row"
+      }
     },
     "webhooks": {
       "intro": "Every new request from this form is sent to the webhooks automatically, e.g. to Zapier, Make or your CRM.",
@@ -544,6 +565,64 @@
         "redirect": "The receiver answered with a redirect. Please enter the final address.",
         "status": "The receiver answered with status {{status}}."
       }
+    },
+    "copyForm": "Copy {{name}}",
+    "design": {
+      "themes": "Themes",
+      "themeNames": {
+        "standard": "Standard",
+        "airy": "Airy",
+        "warm": "Warm",
+        "elegant": "Elegant",
+        "dark": "Dark"
+      },
+      "colors": "Colors",
+      "layout": "Layout",
+      "fields": "Inputs",
+      "type": "Typography",
+      "accent": "Accent color",
+      "accentHint": "For the button and selections.",
+      "pick": "Pick a color: {{name}}",
+      "background": "Background",
+      "text": "Text",
+      "fieldBackground": "Input background",
+      "fieldBorder": "Border",
+      "width": "Form width",
+      "spacing": "Spacing",
+      "labels": "Labels",
+      "button": "Button",
+      "border": "Border around the form",
+      "fieldSize": "Height",
+      "radius": "Corner radius",
+      "font": "Font",
+      "fontSize": "Font size",
+      "options": {
+        "fieldSize": {
+          "small": "Small",
+          "medium": "Medium",
+          "large": "Large"
+        },
+        "spacing": {
+          "tight": "Tight",
+          "normal": "Normal",
+          "wide": "Wide"
+        },
+        "labels": {
+          "top": "Above the field",
+          "left": "Beside the field"
+        },
+        "button": {
+          "left": "Left",
+          "center": "Centered",
+          "full": "Full width"
+        },
+        "font": {
+          "sans": "Sans serif",
+          "serif": "Serif",
+          "rounded": "Soft"
+        }
+      },
+      "reset": "Reset"
     }
   },
   "profile": {

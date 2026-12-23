@@ -1,10 +1,15 @@
 import {
   builtInField,
+  contrast,
+  DEFAULT_ACCENT,
+  DEFAULT_DESIGN,
   hasOptions,
   isAccentColor,
   isBuiltIn,
+  isHexColor,
   isLocked,
   MAX_FORM_FIELDS,
+  MIN_CONTRAST,
   normalizeOrigin,
   type FormBody,
   type FormDesign,
@@ -13,7 +18,7 @@ import {
   type FormTexts,
 } from '@showflow/shared';
 
-import type { WidgetForm } from '../../../api/types';
+import type { PreviewData, WidgetForm } from '../../../api/types';
 
 /** What the editor changes. Domains stay the typed text until they are saved. */
 export interface Draft {
@@ -140,11 +145,46 @@ function fieldError(field: FormField): string | undefined {
   return new Set(values).size === values.length ? undefined : 'forms.errors.optionsDiffer';
 }
 
+const DESIGN_COLORS = ['background', 'text', 'fieldBackground', 'fieldBorder'] as const;
+
+const designErrors = (design: FormDesign): [string, string | undefined][] =>
+  DESIGN_COLORS.map((key) => {
+    const needsContrast = key === 'background' || key === 'fieldBackground';
+    if (!isHexColor(design[key])) return [`design.${key}`, 'forms.errors.colorValue'];
+    return [
+      `design.${key}`,
+      needsContrast && isHexColor(design.text) && contrast(design.text, design[key]) < MIN_CONTRAST
+        ? 'forms.errors.contrast'
+        : undefined,
+    ];
+  });
+
+/** What the widget needs to show the draft, even one that cannot be saved yet. */
+export function previewConfig(draft: Draft, data: PreviewData, sampleBranch: string) {
+  const { fields, texts, accentColor, design, privacyPolicyUrl } = toBody(draft);
+  const colors = DESIGN_COLORS.map((key) => [
+    key,
+    isHexColor(design[key]) ? design[key] : DEFAULT_DESIGN[key],
+  ]);
+  return {
+    ...data,
+    token: '',
+    locations:
+      data.locations.length > 0 ? data.locations : [{ id: 'sample', name: sampleBranch, city: '' }],
+    fields,
+    texts,
+    accentColor: isAccentColor(accentColor) ? accentColor : DEFAULT_ACCENT,
+    design: { ...design, ...Object.fromEntries(colors) } as FormDesign,
+    privacyPolicyUrl: isHttpUrl(privacyPolicyUrl) ? privacyPolicyUrl : '#',
+  };
+}
+
 /** Messages (i18n keys) by field id or setting, in the order they appear on the page. */
 export function draftErrors(draft: Draft): Map<string, string> {
   const all: [string, string | undefined][] = [
     ...draft.fields.map((f): [string, string | undefined] => [f.id, fieldError(f)]),
     ['accentColor', isAccentColor(draft.accentColor) ? undefined : 'forms.errors.color'],
+    ...designErrors(draft.design),
     ['name', draft.name.trim() ? undefined : 'validation.required'],
     ['origins', invalidOrigin(draft.origins) === undefined ? undefined : 'forms.invalidDomain'],
     ['privacyPolicyUrl', urlError(draft.privacyPolicyUrl)],
