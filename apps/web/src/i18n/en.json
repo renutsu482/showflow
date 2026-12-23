@@ -90,7 +90,10 @@
     "locationScope": "Locations",
     "scopeAssigned": "Assigned only",
     "scopeAll": "All",
-    "readOnlyNotice": "Editing roles and creating new ones will come in a later version.",
+    "readOnlyNotice": "Roles decide who may see and edit which areas. The roles themselves are fixed.",
+    "toUsers": "Assign roles under Users",
+    "members": "Members",
+    "yours": "Your role",
     "custom": "Custom role"
   },
   "modules": {

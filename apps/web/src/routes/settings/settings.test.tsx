@@ -262,9 +262,26 @@ describe('users', () => {
 
 describe('roles', () => {
   it('shows the permission matrix read-only', async () => {
-    mockApi({ 'GET /auth/me': ok(makeMe('owner')), 'GET /roles': ok({ roles: ROLES }) });
+    mockApi({
+      'GET /auth/me': ok(makeMe('owner')),
+      'GET /roles': ok({ roles: ROLES }),
+      'GET /members': ok({ members: MEMBERS }),
+    });
     renderApp('/settings/roles');
     const table = await screen.findByRole('table', { name: 'Berechtigungen nach Rolle' });
+    expect(within(table).getByRole('columnheader', { name: /Inhaber/ })).toHaveTextContent(
+      'Ihre Rolle',
+    );
+    const counts = await within(table).findByRole('row', { name: /^Mitglieder/ });
+    expect(
+      within(counts)
+        .getAllByRole('cell')
+        .map((c) => c.textContent),
+    ).toEqual(ROLES.map((r) => String(MEMBERS.filter((m) => m.roleId === r.id).length)));
+    expect(screen.getByRole('link', { name: 'Rollen unter Benutzer zuweisen' })).toHaveAttribute(
+      'href',
+      '/settings/users',
+    );
     const users = within(table).getByRole('row', { name: /^Benutzer/ });
     expect(
       within(users)

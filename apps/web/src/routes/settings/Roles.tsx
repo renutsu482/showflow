@@ -1,9 +1,13 @@
+import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { IconShieldLock } from '@tabler/icons-react';
 import { MODULES, type AccessLevel } from '@showflow/shared';
 import { Alert, Badge, TBody, THead, Table, Td, Th, Tr, type Tone } from '@showflow/ui';
 
-import { useRoles } from '../../api/hooks';
+import { useMembers, useRoles } from '../../api/hooks';
+import { can } from '../../auth/access';
+import { useSession } from '../../auth/guards';
+import { formatNumber } from '../../i18n/format';
 import { Page } from '../../components/Page';
 import { QueryState } from '../../components/QueryState';
 import { roleName } from '../../components/roleName';
@@ -14,12 +18,19 @@ const ACCESS_TONE: Record<AccessLevel, Tone> = { none: 'neutral', view: 'info', 
 /** Read-only permission matrix; editing roles comes in a later phase. */
 export function Roles() {
   const { t } = useTranslation();
+  const me = useSession();
   const roles = useRoles();
+  // Who holds a role is user data; the row shows only with access to it.
+  const canSeeUsers = can(me, ['users', 'view']);
+  const members = useMembers(canSeeUsers);
 
   return (
     <Page title={t('roles.title')} icon={<IconShieldLock size={16} stroke={1.75} />}>
       <div className={styles.notice}>
-        <Alert tone="info">{t('roles.readOnlyNotice')}</Alert>
+        <Alert tone="info">
+          {t('roles.readOnlyNotice')}{' '}
+          {canSeeUsers && <Link to="/settings/users">{t('roles.toUsers')}</Link>}
+        </Alert>
       </div>
       <QueryState query={roles}>
         {() => {
@@ -30,13 +41,27 @@ export function Roles() {
                 <Tr>
                   <Th>{t('roles.module')}</Th>
                   {list.map((role) => (
-                    <Th key={role.id} title={role.isSystem ? undefined : t('roles.custom')}>
-                      {roleName(t, role)}
+                    <Th key={role.id}>
+                      <span className={styles.nameCell}>
+                        {roleName(t, role)}
+                        {!role.isSystem && <Badge>{t('roles.custom')}</Badge>}
+                        {role.id === me.role?.id && <Badge tone="accent">{t('roles.yours')}</Badge>}
+                      </span>
                     </Th>
                   ))}
                 </Tr>
               </THead>
               <TBody>
+                {members.data && (
+                  <Tr>
+                    <Th scope="row">{t('roles.members')}</Th>
+                    {list.map((role) => (
+                      <Td key={role.id}>
+                        {formatNumber(members.data.filter((m) => m.roleId === role.id).length)}
+                      </Td>
+                    ))}
+                  </Tr>
+                )}
                 {MODULES.map((module) => (
                   <Tr key={module}>
                     <Th scope="row">{t(`modules.${module}`)}</Th>
@@ -54,7 +79,7 @@ export function Roles() {
                   <Th scope="row">{t('roles.piiAccess')}</Th>
                   {list.map((role) => (
                     <Td key={role.id}>
-                      <Badge tone={role.piiAccess ? 'accent' : 'warning'}>
+                      <Badge tone={role.piiAccess ? 'accent' : 'neutral'}>
                         {role.piiAccess ? t('roles.piiVisible') : t('roles.piiMasked')}
                       </Badge>
                     </Td>

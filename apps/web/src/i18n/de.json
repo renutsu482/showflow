@@ -90,7 +90,10 @@
     "locationScope": "Standorte",
     "scopeAssigned": "Nur zugewiesene",
     "scopeAll": "Alle",
-    "readOnlyNotice": "Rollen können in einer späteren Version bearbeitet und neu angelegt werden.",
+    "readOnlyNotice": "Rollen legen fest, wer welche Bereiche sehen und bearbeiten darf. Die Rollen selbst sind vorgegeben.",
+    "toUsers": "Rollen unter Benutzer zuweisen",
+    "members": "Mitglieder",
+    "yours": "Ihre Rolle",
     "custom": "Eigene Rolle"
   },
   "modules": {
