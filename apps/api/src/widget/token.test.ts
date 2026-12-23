@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { checkFormToken, signFormToken } from './token.js';
+import { checkFormToken, renewFormToken, signFormToken } from './token.js';
 
 const secret = 's'.repeat(32);
 const limits = { minAgeMs: 3_000, maxAgeMs: 24 * 3_600_000 };
@@ -31,6 +31,25 @@ describe('form token', () => {
         now,
       ),
     ).toEqual({ ok: false, reason: 'expired' });
+  });
+
+  it('renews an expired token so that it can be used at once', () => {
+    const renewed = (old: unknown) =>
+      checkFormToken(
+        secret,
+        'form-a',
+        renewFormToken(secret, 'form-a', old, limits, now),
+        limits,
+        now,
+      );
+    const expired = signFormToken(secret, 'form-a', now - 25 * 3_600_000);
+    expect(renewed(expired).ok).toBe(true);
+    // Nothing else skips the minimum fill time.
+    const tooFast = { ok: false, reason: 'too_fast' };
+    expect(renewed(undefined)).toEqual(tooFast);
+    expect(renewed('garbage')).toEqual(tooFast);
+    expect(renewed(signFormToken(secret, 'form-b', now - 25 * 3_600_000))).toEqual(tooFast);
+    expect(renewed(signFormToken(secret, 'form-a', now - 1_000))).toEqual(tooFast);
   });
 
   it('rejects tokens of another form, secret or a changed time', () => {

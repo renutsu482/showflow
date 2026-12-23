@@ -168,7 +168,7 @@ describe('widget form', () => {
     fillValid();
     await submitForm();
     expect(root.querySelector('[role="alert"]')!.textContent).toBe(MESSAGES.de.expired);
-    expect(deps.refreshToken).toHaveBeenCalled();
+    expect(deps.refreshToken).toHaveBeenCalledWith('token-1');
     await submitForm();
     expect(submit.mock.calls[1]![0].token).toBe('token-2');
   });

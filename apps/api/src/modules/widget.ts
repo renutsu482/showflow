@@ -28,7 +28,7 @@ import {
 } from '../widget/forms.js';
 import { createLeadFromWidget } from '../widget/intake.js';
 import { assetVersion, frameCsp, framePage } from '../widget/page.js';
-import { checkFormToken, signFormToken } from '../widget/token.js';
+import { checkFormToken, renewFormToken } from '../widget/token.js';
 
 const originNotAllowed = () =>
   new AppError(403, 'origin_not_allowed', 'This website may not embed the form');
@@ -48,6 +48,10 @@ export function widgetRouter(deps: AppDeps): Router {
   const router = Router();
   const assetsDir = env.WIDGET_ASSETS_DIR;
   const version = assetVersion(assetsDir);
+  const tokenLimits = {
+    minAgeMs: env.INTAKE_MIN_SUBMIT_SECONDS * 1000,
+    maxAgeMs: env.INTAKE_MAX_FORM_AGE_HOURS * 3_600_000,
+  };
 
   const activeForm = async (key: string): Promise<WidgetForm> => {
     const form = await findWidgetForm(db, key);
@@ -105,7 +109,7 @@ export function widgetRouter(deps: AppDeps): Router {
     const today = todayIn('Europe/Berlin');
     res.setHeader('Cache-Control', 'no-store');
     res.json({
-      token: signFormToken(env.FORM_TOKEN_SECRET, req.params.key),
+      token: renewFormToken(env.FORM_TOKEN_SECRET, req.params.key, req.query.token, tokenLimits),
       locale,
       company: form.tenantName,
       locations: branches,
@@ -143,10 +147,7 @@ export function widgetRouter(deps: AppDeps): Router {
       return;
     }
 
-    const check = checkFormToken(env.FORM_TOKEN_SECRET, key, body.token, {
-      minAgeMs: env.INTAKE_MIN_SUBMIT_SECONDS * 1000,
-      maxAgeMs: env.INTAKE_MAX_FORM_AGE_HOURS * 3_600_000,
-    });
+    const check = checkFormToken(env.FORM_TOKEN_SECRET, key, body.token, tokenLimits);
     if (!check.ok) {
       if (check.reason === 'too_fast') {
         req.log.warn({ formId: form.id, reason: 'too_fast' }, 'widget submission discarded');

@@ -43,8 +43,9 @@ new ResizeObserver(() => {
 const message = (text: string, role: 'status' | 'alert' = 'status') =>
   root.replaceChildren(el('p', { class: 'notice', role, text }));
 
-async function loadConfig(): Promise<FormConfig> {
+async function loadConfig(oldToken?: string): Promise<FormConfig> {
   const query = new URLSearchParams({ origin: parentOrigin, lang: locale });
+  if (oldToken) query.set('token', oldToken);
   const res = await fetch(`${basePath}/config?${query}`, { credentials: 'omit' });
   if (!res.ok) throw Object.assign(new Error('config failed'), { status: res.status });
   return (await res.json()) as FormConfig;
@@ -93,7 +94,7 @@ function show(config: FormConfig, typed?: FormData): void {
     parentOrigin,
     attribution: () => attribution,
     submit,
-    refreshToken: async () => (await loadConfig()).token,
+    refreshToken: async (old) => (await loadConfig(old)).token,
     onSubmitted: () => post({ type: WIDGET_MESSAGE.submitted }),
     reload: async (typed) => {
       // The old token stays: a new one would make a quick second attempt look like a bot.

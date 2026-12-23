@@ -12,8 +12,8 @@ export interface FormDeps {
   parentOrigin: string;
   attribution: () => Attribution;
   submit: (request: LeadRequest) => Promise<SubmitResult>;
-  /** Fetches a fresh load token after the form expired. */
-  refreshToken: () => Promise<string>;
+  /** Exchanges the load token for a fresh one after the form expired. */
+  refreshToken: (old: string) => Promise<string>;
   onSubmitted: () => void;
   /** Shows the form as it is now, after the business changed it, with what was typed. */
   reload: (typed: FormData) => Promise<void>;
@@ -493,7 +493,7 @@ export function renderForm(root: HTMLElement, deps: FormDeps): void {
         return;
       }
       if (result.code === 'form_expired' || result.code === 'invalid_token') {
-        token = await deps.refreshToken();
+        token = await deps.refreshToken(token);
         showAlert(t.expired);
       } else if (result.status === 429) showAlert(t.rateLimited);
       else if (result.status === 403) showAlert(t.notAllowed);

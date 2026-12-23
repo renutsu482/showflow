@@ -237,6 +237,17 @@ describeDb('widget and lead intake', () => {
     expect(ctx.jobs.jobs).toHaveLength(0);
   });
 
+  it('stores a request sent again right after the form expired', async () => {
+    const s = await setup();
+    const old = token(25 * 3_600_000);
+    expect((await submit(lead(s, { token: old }))).body.error.code).toBe('form_expired');
+    const res = await request(ctx.app).get(
+      `/widget/f/${KEY}/config?${new URLSearchParams({ origin: SITE, token: old })}`,
+    );
+    expect((await submit(lead(s, { token: res.body.token }))).status).toBe(201);
+    expect(await storedLeads()).toHaveLength(1);
+  });
+
   it('rejects expired, invalid and foreign tokens', async () => {
     const s = await setup();
     const expired = await submit(lead(s, { token: token(25 * 3_600_000) }));
