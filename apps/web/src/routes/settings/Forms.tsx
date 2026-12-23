@@ -35,6 +35,7 @@ import { useForms, useSaveForm } from '../../api/hooks';
 import type { WidgetForm } from '../../api/types';
 import { can } from '../../auth/access';
 import { useSession } from '../../auth/guards';
+import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { DataTable, type Column } from '../../components/DataTable';
 import { errorMessage } from '../../components/errors';
 import { Page } from '../../components/Page';
@@ -64,9 +65,12 @@ export function Forms() {
         icon: <IconWorld size={14} />,
         muted: true,
         cell: (f) =>
-          f.allowedOrigins.length > 0
-            ? f.allowedOrigins.map((o) => o.replace(/^https?:\/\//, '')).join(', ')
-            : t('forms.noDomains'),
+          f.allowedOrigins.length > 0 ? (
+            f.allowedOrigins.map((o) => o.replace(/^https?:\/\//, '')).join(', ')
+          ) : (
+            // "Active" next to this would read as working; it is shown nowhere.
+            <Badge tone="warning">{t('forms.noDomains')}</Badge>
+          ),
       },
       {
         id: 'status',
@@ -116,6 +120,7 @@ export function Forms() {
               data={forms}
               columns={columns}
               getRowId={(f) => f.id}
+              minWidth={640}
               selectedId={editing?.mode === 'edit' ? editing.form.id : null}
               onRowActivate={(form) => setEditing({ mode: 'edit', form })}
             />
@@ -196,7 +201,11 @@ function FormDrawer({
   const save = useSaveForm();
   const [draft, setDraft] = useState<Draft>(() => toDraft(form));
   const [submitted, setSubmitted] = useState(false);
-  const [copied, setCopied] = useState(false);
+  const [copied, setCopied] = useState<'done' | 'failed' | null>(null);
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
+
+  const dirty = canEdit && JSON.stringify(draft) !== JSON.stringify(toDraft(form));
+  const requestClose = () => (dirty ? setConfirmDiscard(true) : onClose());
 
   const set = <K extends keyof Draft>(key: K, value: Draft[K]) =>
     setDraft((d) => ({ ...d, [key]: value }));
@@ -220,13 +229,19 @@ function FormDrawer({
       : isHttpUrl(draft.privacyPolicyUrl.trim())
         ? undefined
         : t('forms.invalidUrl'),
+    // An enabled "interest" field without options would be an empty select in the widget.
+    interestOptions:
+      !draft.fields.interest.enabled ||
+      (lines(draft.interestOptions).length >= 1 && lines(draft.interestOptions).length <= 20)
+        ? undefined
+        : t('forms.interestOptionsRange'),
   };
   const nameTaken = isApiError(save.error, 409, 'name_taken');
 
   const onSubmit = (event: FormEvent) => {
     event.preventDefault();
     setSubmitted(true);
-    if (errors.name || errors.origins || errors.privacyPolicyUrl) return;
+    if (Object.values(errors).some(Boolean)) return;
     const body: FormBody = {
       name: draft.name.trim(),
       active: draft.active,
@@ -248,21 +263,26 @@ function FormDrawer({
 
   const code = form ? embedCode(scriptUrl, form.publicKey) : '';
   const copy = async () => {
-    await navigator.clipboard.writeText(code);
-    setCopied(true);
+    try {
+      await navigator.clipboard.writeText(code);
+      setCopied('done');
+    } catch {
+      // No clipboard access (permission, or a page without https): say so.
+      setCopied('failed');
+    }
   };
   const formId = 'widget-form';
 
   return (
     <Drawer
       open
-      onClose={onClose}
+      onClose={requestClose}
       title={form ? form.name : t('forms.createTitle')}
       closeLabel={t('common.close')}
       footer={
         canEdit && (
           <>
-            <Button onClick={onClose}>{t('common.cancel')}</Button>
+            <Button onClick={requestClose}>{t('common.cancel')}</Button>
             <Button type="submit" form={formId} variant="primary" loading={save.isPending}>
               {t('common.save')}
             </Button>
@@ -285,7 +305,11 @@ function FormDrawer({
                 {t('forms.copy')}
               </Button>
               <span role="status" className={styles.copied}>
-                {copied ? t('forms.copied') : ''}
+                {copied === 'done'
+                  ? t('forms.copied')
+                  : copied === 'failed'
+                    ? t('forms.copyFailed')
+                    : ''}
               </span>
             </div>
             <Alert tone="info" title={t('forms.storageTitle')}>
@@ -320,7 +344,11 @@ function FormDrawer({
               />
               <Field
                 label={t('forms.domains')}
-                hint={t('forms.domainsHint')}
+                hint={
+                  lines(draft.origins).length === 0
+                    ? `${t('forms.noDomainsHint')} ${t('forms.domainsHint')}`
+                    : t('forms.domainsHint')
+                }
                 error={submitted ? errors.origins : undefined}
               >
                 <Textarea
@@ -363,7 +391,11 @@ function FormDrawer({
                 ))}
               </Fieldset>
               {draft.fields.interest.enabled && (
-                <Field label={t('forms.interestOptions')} hint={t('forms.interestOptionsHint')}>
+                <Field
+                  label={t('forms.interestOptions')}
+                  hint={t('forms.interestOptionsHint')}
+                  error={submitted ? errors.interestOptions : undefined}
+                >
                   <Textarea
                     rows={5}
                     value={draft.interestOptions}
@@ -375,6 +407,14 @@ function FormDrawer({
           </fieldset>
         </form>
       </FormStack>
+      <ConfirmDialog
+        open={confirmDiscard}
+        title={t('common.discardTitle')}
+        description={t('common.discardDescription')}
+        confirmLabel={t('common.discard')}
+        onCancel={() => setConfirmDiscard(false)}
+        onConfirm={onClose}
+      />
     </Drawer>
   );
 }

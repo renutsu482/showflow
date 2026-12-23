@@ -97,6 +97,36 @@ describe('forms', () => {
     expect(await screen.findByRole('dialog', { name: 'Landingpage' })).toBeInTheDocument();
   });
 
+  it('warns about a form without a domain, wants interest options and asks before it drops changes', async () => {
+    const { calls } = mockApi({
+      'GET /auth/me': ok(makeMe('owner')),
+      'GET /forms': ok({
+        forms: [{ ...FORM, allowedOrigins: [] }],
+        embed: { scriptUrl: SCRIPT_URL },
+      }),
+    });
+    const user = userEvent.setup();
+    renderApp('/settings/forms');
+
+    const row = await screen.findByRole('row', { name: /Website/ });
+    expect(row).toHaveTextContent('Formular wird nirgends angezeigt');
+    await user.click(row);
+    const drawer = screen.getByRole('dialog', { name: 'Website' });
+    expect(within(drawer).getByLabelText(/^Erlaubte Domains/)).toHaveAccessibleDescription(
+      /auf keiner Website angezeigt/,
+    );
+
+    await user.clear(within(drawer).getByLabelText(/^Auswahl für/));
+    await user.click(within(drawer).getByRole('button', { name: 'Speichern' }));
+    expect(within(drawer).getByText(/Bitte 1 bis 20 Optionen/)).toBeInTheDocument();
+    expect(calls.some((c) => c.method === 'PATCH')).toBe(false);
+
+    await user.click(within(drawer).getByRole('button', { name: 'Abbrechen' }));
+    const discard = screen.getByRole('alertdialog', { name: 'Änderungen verwerfen?' });
+    await user.click(within(discard).getByRole('button', { name: 'Verwerfen' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  });
+
   it('is read-only for roles that may only view forms', async () => {
     const me = makeMe('manager');
     me.role = { ...me.role!, permissions: { ...me.role!.permissions, forms: 'view' } };
