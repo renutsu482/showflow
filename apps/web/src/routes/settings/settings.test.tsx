@@ -93,6 +93,41 @@ describe('locations', () => {
     });
   });
 
+  it('warns about a missing branch lead and asks before it drops changes', async () => {
+    const { calls } = mockApi({
+      'GET /auth/me': ok(makeMe('owner')),
+      'GET /locations': ok({
+        locations: [{ ...LOCATIONS[0]!, leadContactMembershipId: null }],
+      }),
+      'GET /members/options': ok({ members: OPTIONS }),
+    });
+    const user = userEvent.setup();
+    renderApp('/settings/locations');
+
+    const row = await screen.findByRole('row', { name: /Berlin/ });
+    expect(row).toHaveTextContent('Nicht festgelegt');
+    await user.click(row);
+    const drawer = screen.getByRole('dialog', { name: 'Berlin' });
+    expect(within(drawer).getByLabelText(/^Filialleitung/)).toHaveAccessibleDescription(
+      /niemand sofort eine Nachricht/,
+    );
+
+    // The same person in both roles is refused.
+    await waitFor(() => expect(within(drawer).getByLabelText(/^Vertretung/)).toBeEnabled());
+    await user.selectOptions(within(drawer).getByLabelText(/^Filialleitung/), 'm-sabine');
+    await user.selectOptions(within(drawer).getByLabelText(/^Vertretung/), 'm-sabine');
+    await user.click(within(drawer).getByRole('button', { name: 'Speichern' }));
+    expect(within(drawer).getByLabelText(/^Vertretung/)).toHaveAccessibleDescription(
+      /verschiedene Personen/,
+    );
+    expect(calls.some((c) => c.method === 'PATCH')).toBe(false);
+
+    await user.click(within(drawer).getByRole('button', { name: 'Abbrechen' }));
+    const confirm = screen.getByRole('alertdialog', { name: 'Änderungen verwerfen?' });
+    await user.click(within(confirm).getByRole('button', { name: 'Verwerfen' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  });
+
   it('confirms before deleting a location', async () => {
     const { calls } = mockApi({
       'GET /auth/me': ok(makeMe('owner')),

@@ -10,7 +10,10 @@
     "optional": "optional",
     "saved": "Änderungen gespeichert.",
     "loadMore": "Mehr laden",
-    "readOnly": "Sie haben hier nur Leserechte."
+    "readOnly": "Sie haben hier nur Leserechte.",
+    "discardTitle": "Änderungen verwerfen?",
+    "discardDescription": "Ihre Änderungen wurden noch nicht gespeichert.",
+    "discard": "Verwerfen"
   },
   "errors": {
     "generic": "Etwas ist schiefgelaufen. Bitte versuchen Sie es erneut.",
@@ -210,6 +213,9 @@
     "contactHint": "Erhält neue Anfragen sofort per E-Mail und SMS.",
     "backupHint": "Wird benachrichtigt, wenn die Filialleitung nicht rechtzeitig bestätigt.",
     "noContact": "Nicht festgelegt",
+    "noLeadContactHint": "Ohne Filialleitung erhält bei einer neuen Anfrage niemand sofort eine Nachricht.",
+    "sameContact": "Vertretung und Filialleitung müssen verschiedene Personen sein.",
+    "escalationHint": "Bestätigt in dieser Zeit niemand die Anfrage, werden Vertretung und Inhaber benachrichtigt.",
     "escalation": "Eskalation",
     "escalationMinutes": "Eskalation nach (Minuten)",
     "escalationValue": "{{count}} Min.",

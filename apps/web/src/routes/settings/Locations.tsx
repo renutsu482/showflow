@@ -11,6 +11,7 @@ import {
 } from '@tabler/icons-react';
 import {
   Alert,
+  Badge,
   Button,
   Drawer,
   EmptyState,
@@ -41,6 +42,11 @@ import styles from './settings.module.css';
 
 const COUNTRIES = ['DE', 'AT', 'CH'] as const;
 const TIME_ZONES = ['Europe/Berlin', 'Europe/Vienna', 'Europe/Zurich'];
+const ZONE_OF: Record<string, string> = {
+  DE: 'Europe/Berlin',
+  AT: 'Europe/Vienna',
+  CH: 'Europe/Zurich',
+};
 
 type Editing = { mode: 'create' } | { mode: 'edit'; location: Location } | null;
 
@@ -54,7 +60,9 @@ export function Locations() {
 
   const memberName = useMemo(() => {
     const byId = new Map((members.data ?? []).map((m) => [m.id, m.name]));
-    return (id: string | null) => (id ? (byId.get(id) ?? t('common.notSet')) : t('common.notSet'));
+    return (id: string | null) =>
+      // Until the names are there, a set contact must not read as a missing one.
+      !id ? t('common.notSet') : !members.data ? '…' : (byId.get(id) ?? t('common.notSet'));
   }, [members.data, t]);
 
   const columns = useMemo<Column<Location>[]>(
@@ -73,7 +81,13 @@ export function Locations() {
         id: 'lead',
         header: t('locations.leadContact'),
         icon: <IconUser size={14} />,
-        cell: (l) => memberName(l.leadContactMembershipId),
+        // Without a branch lead nobody hears of a new request at once.
+        cell: (l) =>
+          l.leadContactMembershipId ? (
+            memberName(l.leadContactMembershipId)
+          ) : (
+            <Badge tone="warning">{t('locations.noContact')}</Badge>
+          ),
       },
       {
         id: 'backup',
@@ -117,6 +131,7 @@ export function Locations() {
               data={locations.data}
               columns={columns}
               getRowId={(l) => l.id}
+              minWidth={720}
               selectedId={editing?.mode === 'edit' ? editing.location.id : null}
               onRowActivate={(location) => setEditing({ mode: 'edit', location })}
             />
@@ -125,6 +140,13 @@ export function Locations() {
               icon={<IconBuildingStore size={18} />}
               title={t('locations.emptyTitle')}
               description={t('locations.emptyDescription')}
+              action={
+                canEdit && (
+                  <Button size="sm" onClick={() => setEditing({ mode: 'create' })}>
+                    {t('locations.create')}
+                  </Button>
+                )
+              }
             />
           )
         }
@@ -135,6 +157,7 @@ export function Locations() {
           key={editing.mode === 'edit' ? editing.location.id : 'new'}
           location={editing.mode === 'edit' ? editing.location : null}
           members={members.data ?? []}
+          membersLoading={members.isPending}
           canEdit={canEdit}
           onClose={() => setEditing(null)}
         />
@@ -160,11 +183,13 @@ function toForm(location: Location | null): LocationBody {
 function LocationDrawer({
   location,
   members,
+  membersLoading,
   canEdit,
   onClose,
 }: {
   location: Location | null;
   members: MemberOption[];
+  membersLoading: boolean;
   canEdit: boolean;
   onClose: () => void;
 }) {
@@ -174,6 +199,11 @@ function LocationDrawer({
   const [form, setForm] = useState<LocationBody>(() => toForm(location));
   const [submitted, setSubmitted] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
+
+  // Escape, the overlay and "cancel" must not throw typed changes away unasked.
+  const dirty = canEdit && JSON.stringify(form) !== JSON.stringify(toForm(location));
+  const requestClose = () => (dirty ? setConfirmDiscard(true) : onClose());
 
   const set = <K extends keyof LocationBody>(key: K, value: LocationBody[K]) =>
     setForm((f) => ({ ...f, [key]: value }));
@@ -186,13 +216,19 @@ function LocationDrawer({
       form.escalationMinutes <= 1440
         ? undefined
         : t('validation.range', { min: 1, max: 1440 }),
+    // The same person twice would make the escalation step empty.
+    backup:
+      form.backupContactMembershipId !== null &&
+      form.backupContactMembershipId === form.leadContactMembershipId
+        ? t('locations.sameContact')
+        : undefined,
   };
   const nameTaken = isApiError(save.error, 409, 'name_taken');
 
   const onSubmit = (event: FormEvent) => {
     event.preventDefault();
     setSubmitted(true);
-    if (errors.name || errors.escalationMinutes) return;
+    if (errors.name || errors.escalationMinutes || errors.backup) return;
     save.mutate(
       { id: location?.id, body: { ...form, name: form.name.trim() } },
       { onSuccess: onClose },
@@ -207,7 +243,7 @@ function LocationDrawer({
   return (
     <Drawer
       open
-      onClose={onClose}
+      onClose={requestClose}
       title={location ? location.name : t('locations.createTitle')}
       closeLabel={t('common.close')}
       footer={
@@ -218,7 +254,7 @@ function LocationDrawer({
                 {t('common.delete')}
               </Button>
             )}
-            <Button onClick={onClose}>{t('common.cancel')}</Button>
+            <Button onClick={requestClose}>{t('common.cancel')}</Button>
             <Button type="submit" form={formId} variant="primary" loading={save.isPending}>
               {t('common.save')}
             </Button>
@@ -270,7 +306,13 @@ function LocationDrawer({
               <Field label={t('locations.country')}>
                 <Select
                   value={form.country}
-                  onChange={(e) => set('country', e.target.value)}
+                  onChange={(e) =>
+                    setForm((f) => ({
+                      ...f,
+                      country: e.target.value,
+                      timezone: ZONE_OF[e.target.value] ?? f.timezone,
+                    }))
+                  }
                   options={COUNTRIES.map((c) => ({
                     value: c,
                     label: t(`locations.countries.${c}`),
@@ -288,12 +330,15 @@ function LocationDrawer({
             <Field
               label={t('locations.leadContact')}
               hint={
-                withoutPhone(form.leadContactMembershipId)
-                  ? t('locations.noPhone')
-                  : t('locations.contactHint')
+                form.leadContactMembershipId === null
+                  ? t('locations.noLeadContactHint')
+                  : withoutPhone(form.leadContactMembershipId)
+                    ? t('locations.noPhone')
+                    : t('locations.contactHint')
               }
             >
               <Select
+                disabled={membersLoading}
                 value={form.leadContactMembershipId ?? ''}
                 onChange={(e) => set('leadContactMembershipId', e.target.value || null)}
                 placeholder={t('locations.noContact')}
@@ -307,8 +352,10 @@ function LocationDrawer({
                   ? t('locations.noPhone')
                   : t('locations.backupHint')
               }
+              error={errors.backup}
             >
               <Select
+                disabled={membersLoading}
                 value={form.backupContactMembershipId ?? ''}
                 onChange={(e) => set('backupContactMembershipId', e.target.value || null)}
                 placeholder={t('locations.noContact')}
@@ -318,6 +365,7 @@ function LocationDrawer({
             <Field
               label={t('locations.escalationMinutes')}
               required
+              hint={t('locations.escalationHint')}
               error={submitted ? errors.escalationMinutes : undefined}
             >
               <Input
@@ -332,6 +380,15 @@ function LocationDrawer({
           </FormStack>
         </fieldset>
       </form>
+
+      <ConfirmDialog
+        open={confirmDiscard}
+        title={t('common.discardTitle')}
+        description={t('common.discardDescription')}
+        confirmLabel={t('common.discard')}
+        onCancel={() => setConfirmDiscard(false)}
+        onConfirm={onClose}
+      />
 
       {location && (
         <ConfirmDialog

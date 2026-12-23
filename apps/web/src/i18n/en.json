@@ -10,7 +10,10 @@
     "optional": "optional",
     "saved": "Changes saved.",
     "loadMore": "Load more",
-    "readOnly": "You have read-only access here."
+    "readOnly": "You have read-only access here.",
+    "discardTitle": "Discard changes?",
+    "discardDescription": "Your changes have not been saved yet.",
+    "discard": "Discard"
   },
   "errors": {
     "generic": "Something went wrong. Please try again.",
@@ -210,6 +213,9 @@
     "contactHint": "Gets new requests instantly by email and SMS.",
     "backupHint": "Is notified when the store lead does not acknowledge in time.",
     "noContact": "Not set",
+    "noLeadContactHint": "Without a branch lead, nobody gets a message right away when a request comes in.",
+    "sameContact": "Backup and branch lead must be different people.",
+    "escalationHint": "If nobody acknowledges the request in this time, the backup and the owner are notified.",
     "escalation": "Escalation",
     "escalationMinutes": "Escalate after (minutes)",
     "escalationValue": "{{count}} min",
