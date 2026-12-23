@@ -4,6 +4,7 @@ import type { Overview } from '@showflow/shared';
 import { describe, expect, it } from 'vitest';
 
 import { LOCATION_IDS, LOCATIONS, makeMe, mockApi, ok, renderApp } from '../../../test/utils';
+import { apiSearch, parseFilters } from '../leads/filters';
 import { leadsPath, overviewRange, parseOverviewFilters, writeOverviewFilters } from './filters';
 
 const totals = {
@@ -187,11 +188,11 @@ describe('overview dashboard', () => {
     // Owners get through to the requests behind the numbers.
     expect(screen.getByRole('link', { name: '3' })).toHaveAttribute(
       'href',
-      '/leads?status=new&type=paid&period=7d',
+      '/leads?ack=open&repeats=hide&type=paid&channel=google&period=7d',
     );
     expect(screen.getByRole('link', { name: 'Alle anzeigen' })).toHaveAttribute(
       'href',
-      '/leads?type=paid&period=7d',
+      '/leads?type=paid&channel=google&period=7d',
     );
 
     // Owners may open a recent request.
@@ -287,11 +288,22 @@ describe('overview filters', () => {
     expect(filters.to).toBe('2026-12-07');
   });
 
-  it('links to the leads list with the filters both pages share', () => {
+  it('links to the leads list with the same filters', () => {
     const base = parseOverviewFilters(new URLSearchParams('location=a&type=paid&channel=google'));
-    expect(leadsPath(base)).toBe('/leads?location=a&type=paid&period=30d');
-    expect(leadsPath({ ...base, period: '90d' }, { status: 'new' })).toBe(
-      '/leads?status=new&location=a&type=paid',
+    expect(leadsPath(base)).toBe('/leads?location=a&type=paid&channel=google&period=30d');
+    // No such preset in the leads list: the dates go along.
+    const path = leadsPath({ ...base, period: 'lastMonth' }, { ack: 'open' }, now);
+    expect(path).toBe(
+      '/leads?ack=open&location=a&type=paid&channel=google&period=custom&from=2026-11-01&to=2026-11-30',
     );
+    const leads = parseFilters(new URLSearchParams(path.split('?')[1]));
+    expect(leads).toMatchObject({ open: true, channel: 'google', from: '2026-11-01' });
+    const search = new URLSearchParams(apiSearch(leads, { paged: true }));
+    expect(Object.fromEntries(search)).toMatchObject({
+      ack: 'open',
+      channel: 'google',
+      from: '2026-11-01',
+      to: '2026-11-30',
+    });
   });
 });

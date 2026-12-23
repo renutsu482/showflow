@@ -17,6 +17,7 @@ import {
   inArray,
   isNull,
   lt,
+  ne,
   or,
   type SQL,
   sql,
@@ -73,6 +74,7 @@ function filterConditions(ctx: TenantContext, q: Omit<LeadsQuery, 'status'>): SQ
     q.from ? gte(leads.createdAt, dayStart(q.from)) : undefined,
     q.to ? lt(leads.createdAt, dayStart(q.to, 1)) : undefined,
     q.duplicates === 'exclude' ? isNull(leads.duplicateOfLeadId) : undefined,
+    q.ack === 'open' ? and(isNull(leads.acknowledgedAt), ne(leads.status, 'cancelled')) : undefined,
   ];
   if (q.q) {
     const term = `%${escapeLike(q.q)}%`;

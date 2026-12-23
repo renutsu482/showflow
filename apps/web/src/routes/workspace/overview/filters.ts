@@ -103,19 +103,19 @@ export function overviewSearch(filters: OverviewFilters, now = new Date()): stri
   });
 }
 
-/**
- * The leads list with the dashboard's branch and type filters.
- * shortcut: the period carries over only when the leads list has the same preset, and the
- * channel not at all; give the leads list a date range and a channel filter to close the gap.
- */
-export function leadsPath(filters: OverviewFilters, extra: Record<string, string> = {}): string {
-  const search = leadsSearch({
+/** The leads list with the dashboard's filters; a period it has no preset for goes as dates. */
+export function leadsPath(
+  filters: OverviewFilters,
+  extra: Record<string, string> = {},
+  now = new Date(),
+): string {
+  const preset = (LEAD_PERIODS as readonly string[]).includes(filters.period);
+  return `/leads?${leadsSearch({
     ...extra,
     location: filters.locationId,
     type: filters.channelType,
-    period: (LEAD_PERIODS as readonly string[]).includes(filters.period)
-      ? filters.period
-      : undefined,
-  });
-  return search ? `/leads?${search}` : '/leads';
+    channel: filters.channel,
+    period: preset ? filters.period : 'custom',
+    ...(preset ? {} : overviewRange(filters, now)),
+  })}`;
 }

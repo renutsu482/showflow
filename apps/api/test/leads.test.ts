@@ -104,6 +104,15 @@ describeDb('leads workspace', () => {
     expect((await list('?status=contacted,sale')).body.leads[0].id).toBe(s.ben.id);
     expect((await list('?channelType=direct')).body.total).toBe(1);
     expect((await list('?duplicates=exclude')).body.total).toBe(2);
+    expect((await list('?ack=open')).body.total).toBe(3);
+    await ctx.owner.db
+      .update(leads)
+      .set({ acknowledgedAt: new Date() })
+      .where(eq(leads.id, s.anna.id));
+    await ctx.owner.db.update(leads).set({ status: 'cancelled' }).where(eq(leads.id, s.ben.id));
+    const open = await list('?ack=open');
+    expect(open.body.leads.map((l: { id: string }) => l.id)).toEqual([s.annaAgain.id]);
+    await ctx.owner.db.update(leads).set({ status: 'contacted' }).where(eq(leads.id, s.ben.id));
     expect((await list('?q=koch')).body.leads[0].id).toBe(s.ben.id);
     // Phone search with the national format.
     expect((await list('?q=0170%201234')).body.leads[0].id).toBe(s.anna.id);

@@ -357,6 +357,12 @@ describeDb('forms API', () => {
     expect(updated.status).toBe(200);
     expect(updated.body.form.active).toBe(false);
 
+    const noOptions = await api(ctx, marketing)
+      .patch(`/forms/${created.body.form.id}`)
+      .send({ interestOptions: [] });
+    expect(noOptions.status).toBe(400);
+    expect(noOptions.body.error.code).toBe('interest_options_required');
+
     expect((await api(ctx, marketing).get('/forms')).body.forms).toHaveLength(1);
     expect((await api(ctx, storeLead).get('/forms')).status).toBe(403);
     expect(

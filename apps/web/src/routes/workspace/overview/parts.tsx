@@ -87,7 +87,9 @@ export function FilterButton({
 
 interface Delta {
   text: string;
+  /** Better or worse; the icon shows whether the number rose or fell. */
   tone: 'up' | 'down' | 'flat';
+  rising: boolean;
 }
 
 /** Change against the previous period; `lowerIsBetter` flips the tone, not the sign. */
@@ -109,7 +111,7 @@ function delta(
       ? `${sign}${formatPercent(change)}`
       : `${sign}${formatNumber(Math.round(change * 1000) / 10)} ${t('overview.points')}`;
   const better = lowerIsBetter ? change < 0 : change > 0;
-  return { text, tone: change === 0 ? 'flat' : better ? 'up' : 'down' };
+  return { text, tone: change === 0 ? 'flat' : better ? 'up' : 'down', rising: change > 0 };
 }
 
 function Kpi({
@@ -144,10 +146,21 @@ function Kpi({
           <span className={styles.kpiNumber}>{value}</span>
         )}
         {change && (
-          <span className={styles.delta} data-tone={change.tone}>
-            {/* The icon says better or worse, so the tone does not rest on colour alone. */}
-            {change.tone === 'up' && <IconTrendingUp size={14} aria-hidden />}
-            {change.tone === 'down' && <IconTrendingDown size={14} aria-hidden />}
+          <span
+            className={styles.delta}
+            data-tone={change.tone}
+            title={
+              change.tone === 'flat'
+                ? undefined
+                : t(change.tone === 'up' ? 'overview.better' : 'overview.worse')
+            }
+          >
+            {change.tone !== 'flat' &&
+              (change.rising ? (
+                <IconTrendingUp size={14} aria-hidden />
+              ) : (
+                <IconTrendingDown size={14} aria-hidden />
+              ))}
             {change.text}
             <span className="sf-visually-hidden">
               {' '}

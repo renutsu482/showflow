@@ -1,11 +1,24 @@
 import { describe, expect, it } from 'vitest';
 
-import { lanesOf } from './Appointments';
+import { lanesOf, visibleHours } from './Appointments';
 
 const at = (id: string, from: string, to: string) => ({
   id,
   startsAt: `2027-01-15T${from}:00Z`,
   endsAt: `2027-01-15T${to}:00.000Z`,
+});
+
+describe('visibleHours', () => {
+  it('widens the day for early, late and overnight appointments', () => {
+    const zone = 'Europe/Berlin';
+    expect(visibleHours([], zone)).toEqual({ first: 8, last: 20 });
+    // UTC+1 in January.
+    expect(visibleHours([at('a', '05:30', '06:30'), at('b', '19:00', '19:30')], zone)).toEqual({
+      first: 6,
+      last: 21,
+    });
+    expect(visibleHours([at('c', '22:30', '23:30')], zone)).toEqual({ first: 8, last: 24 });
+  });
 });
 
 describe('lanesOf', () => {

@@ -148,6 +148,14 @@
   list-style: none;
 }
 
+.agendaRange {
+  display: none;
+  margin: 0;
+  padding: var(--space-3) var(--space-3) 0;
+  color: var(--color-text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
 .agendaDay {
   margin: var(--space-3) 0 var(--space-1);
   font-size: var(--font-size-md);
@@ -187,7 +195,8 @@
     display: none;
   }
 
-  .agenda {
+  .agenda,
+  .agendaRange {
     display: block;
   }
 

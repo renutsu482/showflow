@@ -143,6 +143,33 @@ describeDb('members, roles, locations and audit log', () => {
       expect(log.body.entries[0].actor.name).toBe('jonas');
     });
 
+    it('rejects the same person as lead and backup contact', async () => {
+      const { lead, manager } = await weberSetup();
+      const owner = await login(ctx, 'jonas@weber.example');
+      const both = {
+        leadContactMembershipId: lead.membership.id,
+        backupContactMembershipId: lead.membership.id,
+      };
+      const res = await api(ctx, owner)
+        .post('/locations')
+        .send({ name: 'Köln', ...both });
+      expect(res.status).toBe(400);
+      expect(res.body.error.code).toBe('same_contact');
+
+      const created = await api(ctx, owner)
+        .post('/locations')
+        .send({ name: 'Köln', ...both, backupContactMembershipId: manager.membership.id });
+      const path = `/locations/${created.body.location.id}`;
+      // Only one of the two is sent; the stored one counts as well.
+      const patched = await api(ctx, owner)
+        .patch(path)
+        .send({ backupContactMembershipId: lead.membership.id });
+      expect(patched.body.error.code).toBe('same_contact');
+      expect((await api(ctx, owner).get(path)).body.location.backupContactMembershipId).toBe(
+        manager.membership.id,
+      );
+    });
+
     it('rejects contacts that are not members of the tenant', async () => {
       await weberSetup();
       const brandt = await createTenant(ctx, 'Möbelhaus Brandt', 'brandt');

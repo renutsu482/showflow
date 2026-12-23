@@ -78,6 +78,13 @@ const errorCodes = (t: TFunction) => ({
   last_owner: t('users.lastOwner'),
 });
 
+/** Requests are reported to owners and to the contacts of a branch, to nobody else. */
+const isNotified = (member: Member, locations: Location[]) =>
+  member.roleKey === 'owner' ||
+  locations.some(
+    (l) => l.leadContactMembershipId === member.id || l.backupContactMembershipId === member.id,
+  );
+
 export function Users() {
   const { t } = useTranslation();
   const me = useSession();
@@ -108,7 +115,9 @@ export function Users() {
             <Avatar name={m.name} size="sm" />
             {m.name}
             {m.userId === me.user.id && <Badge>{t('users.you')}</Badge>}
-            {!m.hasPhone && <Badge tone="warning">{t('users.noPhoneShort')}</Badge>}
+            {!m.hasPhone && isNotified(m, locations.data ?? []) && (
+              <Badge tone="warning">{t('users.noPhoneShort')}</Badge>
+            )}
           </span>
         ),
       },
@@ -140,7 +149,7 @@ export function Users() {
         cell: (m) => formatDate(m.createdAt),
       },
     ],
-    [t, me.user.id, locationNames, roleById],
+    [t, me.user.id, locationNames, roleById, locations.data],
   );
 
   const invitationColumns = useMemo<Column<Invitation>[]>(
@@ -166,14 +175,7 @@ export function Users() {
         id: 'expires',
         header: t('users.expires'),
         icon: <IconCalendar size={14} />,
-        cell: (i) => (
-          <span className={styles.nameCell}>
-            {formatDateTime(i.expiresAt)}
-            {Date.parse(i.expiresAt) < Date.now() && (
-              <Badge tone="danger">{t('users.expired')}</Badge>
-            )}
-          </span>
-        ),
+        cell: (i) => formatDateTime(i.expiresAt),
       },
       ...(canEdit
         ? [
@@ -450,7 +452,9 @@ function MemberDrawer({
             {update.isError && (
               <Alert tone="error">{errorMessage(t, update.error, errorCodes(t))}</Alert>
             )}
-            {!member.hasPhone && <Alert tone="warning">{t('users.noPhone')}</Alert>}
+            {!member.hasPhone && isNotified(member, locations) && (
+              <Alert tone="warning">{t('users.noPhone')}</Alert>
+            )}
             <Field label={t('users.email')}>
               <Input value={member.email} readOnly />
             </Field>

@@ -12,7 +12,7 @@ export interface ToolbarProps {
   className?: string;
 }
 
-/** 40px view toolbar below the page header. Scrolls sideways on narrow screens. */
+/** 40px view toolbar below the page header. Grows when the filters wrap; scrolls sideways on phones. */
 export function Toolbar({ children, end, label, className }: ToolbarProps) {
   return (
     <div className={cx(styles.toolbar, className)} role="toolbar" aria-label={label}>

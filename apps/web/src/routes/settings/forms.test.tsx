@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import type { WidgetForm } from '../../api/types';
 import { makeMe, mockApi, ok, renderApp } from '../../test/utils';
@@ -45,6 +45,10 @@ describe('forms', () => {
     ).toBeInTheDocument();
     expect(within(drawer).getByText(/speichert standardmäßig nichts/)).toBeInTheDocument();
     expect(within(drawer).getByText(/ShowflowWidget.grantConsent\(\)/)).toBeInTheDocument();
+
+    vi.spyOn(navigator.clipboard, 'writeText').mockRejectedValueOnce(new Error('denied'));
+    await user.click(within(drawer).getByRole('button', { name: 'Code kopieren' }));
+    expect(await within(drawer).findByText(/Kopieren nicht möglich/)).toBeInTheDocument();
   });
 
   it('validates domains and creates a form with normalised lists', async () => {

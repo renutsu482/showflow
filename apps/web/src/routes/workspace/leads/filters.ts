@@ -12,7 +12,8 @@ import { TIME_ZONE } from '../../../i18n/format';
 import { addDays, isoDay } from '../../../lib/zoned';
 
 export const PERIODS = ['all', 'today', '7d', '30d', 'month'] as const;
-export type Period = (typeof PERIODS)[number];
+/** "custom" comes from dashboard links only; the menu offers the presets. */
+export type Period = (typeof PERIODS)[number] | 'custom';
 
 export type LeadView = 'table' | 'board';
 
@@ -23,6 +24,13 @@ export interface LeadFilters {
   locationId: string[];
   channelType: ChannelType[];
   period: Period;
+  /** Only for the custom period. */
+  from: string;
+  to: string;
+  /** One channel, e.g. "google". */
+  channel: string;
+  /** Only requests that still need an acknowledgement. */
+  open: boolean;
   q: string;
   hideRepeats: boolean;
   sort: LeadSortField;
@@ -36,6 +44,10 @@ export const DEFAULT_FILTERS: LeadFilters = {
   locationId: [],
   channelType: [],
   period: 'all',
+  from: '',
+  to: '',
+  channel: '',
+  open: false,
   q: '',
   hideRepeats: false,
   sort: 'createdAt',
@@ -67,17 +79,29 @@ function list<T extends string>(value: string | null, allowed: readonly T[]): T[
 }
 
 const UUID = /^[0-9a-f-]{36}$/i;
+const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
 
 export function parseFilters(params: URLSearchParams): LeadFilters {
   const sort = params.get('sort');
   const period = params.get('period');
   const page = Number(params.get('page'));
+  const from = params.get('from') ?? '';
+  const to = params.get('to') ?? '';
+  const custom = period === 'custom' && ISO_DAY.test(from) && ISO_DAY.test(to) && from <= to;
   return {
     view: params.get('view') === 'board' ? 'board' : 'table',
     status: list(params.get('status'), LEAD_STATUSES),
     locationId: (params.get('location') ?? '').split(',').filter((v) => UUID.test(v)),
     channelType: list(params.get('type'), CHANNEL_TYPES),
-    period: (PERIODS as readonly string[]).includes(period ?? '') ? (period as Period) : 'all',
+    period: custom
+      ? 'custom'
+      : (PERIODS as readonly string[]).includes(period ?? '')
+        ? (period as Period)
+        : 'all',
+    from: custom ? from : '',
+    to: custom ? to : '',
+    channel: (params.get('channel') ?? '').slice(0, 200),
+    open: params.get('ack') === 'open',
     q: (params.get('q') ?? '').slice(0, 100),
     hideRepeats: params.get('repeats') === 'hide',
     sort: (LEAD_SORT_FIELDS as readonly string[]).includes(sort ?? '')
@@ -100,6 +124,10 @@ export function writeFilters(params: URLSearchParams, filters: LeadFilters): URL
   set('location', filters.locationId.join(','));
   set('type', filters.channelType.join(','));
   set('period', filters.period, 'all');
+  set('from', filters.period === 'custom' ? filters.from : '');
+  set('to', filters.period === 'custom' ? filters.to : '');
+  set('channel', filters.channel);
+  set('ack', filters.open ? 'open' : '');
   set('q', filters.q);
   set('repeats', filters.hideRepeats ? 'hide' : '');
   set('sort', filters.sort, DEFAULT_FILTERS.sort);
@@ -109,9 +137,14 @@ export function writeFilters(params: URLSearchParams, filters: LeadFilters): URL
 }
 
 /** Date range of a period, in German days. */
-export function periodRange(period: Period, now = new Date()): { from?: string; to?: string } {
+export function periodRange(
+  { period, from, to }: Pick<LeadFilters, 'period' | 'from' | 'to'>,
+  now = new Date(),
+): { from?: string; to?: string } {
   const today = isoDay(now, TIME_ZONE);
   switch (period) {
+    case 'custom':
+      return { from, to };
     case 'today':
       return { from: today, to: today };
     case '7d':
@@ -134,7 +167,9 @@ export function apiSearch(filters: LeadFilters, options: { paged: boolean }): st
     channelType: filters.channelType,
     q: filters.q.trim() || undefined,
     duplicates: filters.hideRepeats ? 'exclude' : undefined,
-    ...periodRange(filters.period),
+    channel: filters.channel || undefined,
+    ack: filters.open ? 'open' : undefined,
+    ...periodRange(filters),
     ...(options.paged ? { sort: filters.sort, dir: filters.dir, page: filters.page } : {}),
   });
 }
@@ -145,6 +180,8 @@ export const NO_FILTERS = {
   locationId: [],
   channelType: [],
   period: 'all',
+  channel: '',
+  open: false,
   q: '',
   hideRepeats: false,
   page: 1,
@@ -156,6 +193,8 @@ export function activeFilterCount(filters: LeadFilters): number {
     (filters.locationId.length > 0 ? 1 : 0) +
     (filters.channelType.length > 0 ? 1 : 0) +
     (filters.period !== 'all' ? 1 : 0) +
+    (filters.channel ? 1 : 0) +
+    (filters.open ? 1 : 0) +
     (filters.q ? 1 : 0) +
     (filters.hideRepeats ? 1 : 0)
   );

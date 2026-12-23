@@ -462,7 +462,9 @@ export function Overview() {
               <Kpis
                 kpis={data.kpis}
                 cohortHint={cohortHint}
-                openTo={canOpenLeads ? leadsPath(filters, { status: 'new' }) : undefined}
+                openTo={
+                  canOpenLeads ? leadsPath(filters, { ack: 'open', repeats: 'hide' }) : undefined
+                }
               />
               <p className={styles.footnote}>
                 {t('overview.responseNote', {

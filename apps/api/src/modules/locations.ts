@@ -28,6 +28,19 @@ async function assertContacts(
   }
 }
 
+/** One person in both roles would leave nobody new to escalate to. */
+function assertDistinctContacts(contacts: {
+  leadContactMembershipId: string | null;
+  backupContactMembershipId: string | null;
+}): void {
+  if (
+    contacts.leadContactMembershipId !== null &&
+    contacts.leadContactMembershipId === contacts.backupContactMembershipId
+  ) {
+    throw badRequest('same_contact', 'Lead and backup contact must be different members');
+  }
+}
+
 /** Location-scoped members only see their assigned locations. */
 function scopeFilter(ctx: TenantContext) {
   const tenant = eq(locations.tenantId, ctx.tenantId);
@@ -67,6 +80,7 @@ export function locationsRouter(deps: AppDeps): Router {
   router.post('/locations', auth, requirePermission(['settings', 'edit']), async (req, res) => {
     const ctx = tenantContext(req);
     const body = locationBodySchema.parse(req.body);
+    assertDistinctContacts(body);
     try {
       const location = await withContext(db, dbContext(ctx), async (tx) => {
         await assertContacts(tx, ctx, [
@@ -115,6 +129,13 @@ export function locationsRouter(deps: AppDeps): Router {
             .where(and(eq(locations.tenantId, ctx.tenantId), eq(locations.id, id)))
             .returning();
           if (!updated) throw notFound();
+          // Checked on the merged row: a patch may carry only one of the two.
+          if (
+            body.leadContactMembershipId !== undefined ||
+            body.backupContactMembershipId !== undefined
+          ) {
+            assertDistinctContacts(updated);
+          }
           await writeAudit(tx, req.auditContext, {
             tenantId: ctx.tenantId,
             actorUserId: ctx.userId,

@@ -81,7 +81,7 @@ export function Locations() {
         id: 'lead',
         header: t('locations.leadContact'),
         icon: <IconUser size={14} />,
-        // Without a branch lead nobody hears of a new request at once.
+        // Without a branch lead, backup and owners get every request and nothing escalates.
         cell: (l) =>
           l.leadContactMembershipId ? (
             memberName(l.leadContactMembershipId)
@@ -268,7 +268,10 @@ function LocationDrawer({
             {!canEdit && <Alert tone="info">{t('common.readOnly')}</Alert>}
             {save.isError && !nameTaken && (
               <Alert tone="error">
-                {errorMessage(t, save.error, { invalid_contact: t('locations.invalidContact') })}
+                {errorMessage(t, save.error, {
+                  invalid_contact: t('locations.invalidContact'),
+                  same_contact: t('locations.sameContact'),
+                })}
               </Alert>
             )}
             <Field

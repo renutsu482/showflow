@@ -109,7 +109,7 @@ describe('locations', () => {
     await user.click(row);
     const drawer = screen.getByRole('dialog', { name: 'Berlin' });
     expect(within(drawer).getByLabelText(/^Filialleitung/)).toHaveAccessibleDescription(
-      /niemand sofort eine Nachricht/,
+      /sofort an Vertretung und Inhaber/,
     );
 
     // The same person in both roles is refused.
@@ -361,5 +361,10 @@ describe('audit log', () => {
     await user.click(screen.getByRole('button', { name: 'Mehr laden' }));
     expect(await screen.findByText('Dafür fehlt Ihnen die Berechtigung.')).toBeInTheDocument();
     expect(row).toBeInTheDocument();
+
+    await user.click(row);
+    expect(
+      within(screen.getByRole('dialog')).getByRole('link', { name: 'Anfrage öffnen' }),
+    ).toHaveAttribute('href', '/leads?lead=a1b2c3d4-0000-0000-0000-000000000000');
   });
 });

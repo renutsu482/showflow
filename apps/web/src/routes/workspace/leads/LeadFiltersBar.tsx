@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   IconBuildingStore,
+  IconBellRinging,
   IconCalendar,
   IconCopy,
   IconProgress,
@@ -12,6 +13,7 @@ import { CHANNEL_TYPES, LEAD_STATUSES } from '@showflow/shared';
 import { Chip, Menu } from '@showflow/ui';
 
 import type { Location } from '../../../api/types';
+import { formatDate } from '../../../i18n/format';
 import {
   NO_FILTERS,
   PERIODS,
@@ -158,7 +160,9 @@ export function LeadFiltersBar({ filters, onChange, locations, showStatus }: Pro
           >
             {filters.period === 'all'
               ? t('leads.filters.period')
-              : t(`leads.periods.${filters.period}`)}
+              : filters.period === 'custom'
+                ? `${formatDate(`${filters.from}T12:00:00Z`)} – ${formatDate(`${filters.to}T12:00:00Z`)}`
+                : t(`leads.periods.${filters.period}`)}
           </Chip>
         )}
         items={PERIODS.map((period) => ({
@@ -168,6 +172,27 @@ export function LeadFiltersBar({ filters, onChange, locations, showStatus }: Pro
           onSelect: () => onChange({ period, page: 1 }),
         }))}
       />
+
+      {/* Set by a dashboard link; here it can only be removed. */}
+      {filters.channel && (
+        <Chip
+          icon={<IconTag size={14} />}
+          active
+          onRemove={() => onChange({ channel: '', page: 1 })}
+          removeLabel={t('leads.filters.clear')}
+        >
+          {t('overview.channelFilter', { channel: filters.channel })}
+        </Chip>
+      )}
+
+      <Chip
+        icon={<IconBellRinging size={14} />}
+        active={filters.open}
+        aria-pressed={filters.open}
+        onClick={() => onChange({ open: !filters.open, page: 1 })}
+      >
+        {t('leads.filters.open')}
+      </Chip>
 
       <Chip
         icon={<IconCopy size={14} />}

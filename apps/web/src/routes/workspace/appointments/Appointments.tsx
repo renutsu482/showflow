@@ -20,15 +20,33 @@ import { addDays, fromLocal, isoDay, isoTime, localParts, mondayOf } from '../..
 import { AppointmentDialog } from '../leads/AppointmentDialog';
 import styles from './appointments.module.css';
 
-const FIRST_HOUR = 8;
-const LAST_HOUR = 20;
 const HOUR_HEIGHT = 48;
 
-/** Minutes since FIRST_HOUR, clamped to the visible day. */
-function minutesInDay(date: Date, timeZone: string): number {
-  const p = localParts(date, timeZone);
-  const minutes = (p.hour - FIRST_HOUR) * 60 + p.minute;
-  return Math.min(Math.max(minutes, 0), (LAST_HOUR - FIRST_HOUR) * 60);
+/** Start and end in minutes of the start's day; an end after midnight counts as midnight. */
+function minutesOf(a: Pick<CalendarAppointment, 'startsAt' | 'endsAt'>, timeZone: string) {
+  const [start, end] = [new Date(a.startsAt), new Date(a.endsAt)];
+  const minutes = (date: Date) => {
+    const p = localParts(date, timeZone);
+    return p.hour * 60 + p.minute;
+  };
+  return {
+    start: minutes(start),
+    end: isoDay(end, timeZone) === isoDay(start, timeZone) ? minutes(end) : 24 * 60,
+  };
+}
+
+/** Hours to show: 8 to 20, wider when an appointment lies outside. */
+export function visibleHours(
+  items: Pick<CalendarAppointment, 'startsAt' | 'endsAt'>[],
+  timeZone: string,
+): { first: number; last: number } {
+  let [first, last] = [8, 20];
+  for (const a of items) {
+    const { start, end } = minutesOf(a, timeZone);
+    first = Math.min(first, Math.floor(start / 60));
+    last = Math.max(last, Math.ceil(end / 60));
+  }
+  return { first, last };
 }
 
 /** Side-by-side lanes for appointments that overlap, so none hides another. */
@@ -78,7 +96,6 @@ export function Appointments() {
     /^\d{4}-\d{2}-\d{2}$/.test(params.get('week') ?? '') ? params.get('week')! : today,
   );
   const days = Array.from({ length: 7 }, (_, i) => addDays(week, i));
-  const bodyHeight = (LAST_HOUR - FIRST_HOUR) * HOUR_HEIGHT;
 
   const range = {
     from: fromLocal(week, '00:00', timeZone).toISOString(),
@@ -98,6 +115,9 @@ export function Appointments() {
       return next;
     });
 
+  const hours = visibleHours(appointments.data?.appointments ?? [], timeZone);
+  const bodyHeight = (hours.last - hours.first) * HOUR_HEIGHT;
+
   // A week holds few appointments; grouping them on each render is cheap.
   const byDay = (() => {
     const map = new Map<string, CalendarAppointment[]>();
@@ -114,6 +134,8 @@ export function Appointments() {
   });
   const dayLabel = (day: string) =>
     `${weekday.format(new Date(`${day}T12:00:00Z`))} ${formatDate(`${day}T12:00:00Z`).slice(0, 6)}`;
+
+  const weekLabel = `${formatDate(`${week}T12:00:00Z`)} – ${formatDate(`${addDays(week, 6)}T12:00:00Z`)}`;
 
   const toolbar = (
     <div className={styles.toolbar}>
@@ -148,9 +170,7 @@ export function Appointments() {
         label={t('appointments.nextWeek')}
         onClick={() => set({ week: addDays(week, 7) })}
       />
-      <span className={styles.range}>
-        {formatDate(`${week}T12:00:00Z`)} – {formatDate(`${addDays(week, 6)}T12:00:00Z`)}
-      </span>
+      <span className={styles.range}>{weekLabel}</span>
     </div>
   );
 
@@ -188,9 +208,9 @@ export function Appointments() {
                   >
                     <div className={styles.hours} aria-hidden>
                       <div className={styles.dayHead} />
-                      {Array.from({ length: LAST_HOUR - FIRST_HOUR }, (_, i) => (
+                      {Array.from({ length: hours.last - hours.first }, (_, i) => (
                         <div key={i} className={styles.hour} style={{ height: HOUR_HEIGHT }}>
-                          {String(FIRST_HOUR + i).padStart(2, '0')}:00
+                          {String(hours.first + i).padStart(2, '0')}:00
                         </div>
                       ))}
                     </div>
@@ -203,9 +223,9 @@ export function Appointments() {
                           </div>
                           <div className={styles.dayBody} style={{ height: bodyHeight }}>
                             {(byDay.get(day) ?? []).map((a) => {
-                              const top = minutesInDay(new Date(a.startsAt), timeZone);
-                              const bottom = minutesInDay(new Date(a.endsAt), timeZone);
-                              const height = Math.max(((bottom - top) / 60) * HOUR_HEIGHT, 22);
+                              const { start, end } = minutesOf(a, timeZone);
+                              const top = (start / 60 - hours.first) * HOUR_HEIGHT;
+                              const height = Math.max(((end - start) / 60) * HOUR_HEIGHT, 22);
                               const { lane, lanes: count } = lanes.get(a.id)!;
                               const edit = editable && a.status === 'scheduled';
                               return (
@@ -221,8 +241,8 @@ export function Appointments() {
                                   disabled={!edit && !canOpenLead}
                                   aria-label={`${dayLabel(day)}, ${isoTime(new Date(a.startsAt), timeZone)}–${isoTime(new Date(a.endsAt), timeZone)}, ${a.name || t('common.notSet')}, ${t(`appointmentStatus.${a.status}`)}`}
                                   style={{
-                                    // An appointment after closing time stays inside the day.
-                                    top: Math.min((top / 60) * HOUR_HEIGHT, bodyHeight - height),
+                                    // The minimum height must not reach below the day.
+                                    top: Math.min(top, bodyHeight - height),
                                     height,
                                     left: `calc(${(lane / count) * 100}% + 2px)`,
                                     width: `calc(${100 / count}% - 4px)`,
@@ -245,6 +265,8 @@ export function Appointments() {
                     })}
                   </section>
 
+                  {/* The toolbar has no room for it on phones. */}
+                  <p className={styles.agendaRange}>{weekLabel}</p>
                   <ul
                     className={styles.agenda}
                     aria-label={t('appointments.calendar')}

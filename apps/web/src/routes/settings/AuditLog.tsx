@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { Link } from 'react-router';
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import {
@@ -12,8 +13,10 @@ import {
 } from '@tabler/icons-react';
 import { Alert, Badge, Button, Drawer, EmptyState } from '@showflow/ui';
 
-import { useAuditLog } from '../../api/hooks';
+import { useAuditLog, useMembers } from '../../api/hooks';
 import type { AuditEntry } from '../../api/types';
+import { can } from '../../auth/access';
+import { useSession } from '../../auth/guards';
 import { DataTable, type Column } from '../../components/DataTable';
 import { errorMessage } from '../../components/errors';
 import { Page } from '../../components/Page';
@@ -34,18 +37,29 @@ const NOTABLE = new Set([
   'role.deleted',
 ]);
 
-/** Name of the object at that time, if the entry recorded one. */
-function entityName(entry: AuditEntry): string | null {
+/** The request behind an entry, unless its personal data is gone. */
+function leadIdOf(entry: AuditEntry): string | null {
+  if (entry.action === 'lead.anonymized') return null;
+  const id = entry.entityType === 'lead' ? entry.entityId : entry.metadata?.leadId;
+  return typeof id === 'string' ? id : null;
+}
+
+/**
+ * Name of the object at that time, if the entry recorded one. Members and requests are
+ * people: their names stay out of the log, current members are looked up.
+ */
+function entityName(entry: AuditEntry, memberNames: Map<string, string>): string | null {
+  if (entry.entityType === 'membership') return memberNames.get(entry.entityId ?? '') ?? null;
   const changes = entry.metadata?.changes as Record<string, unknown> | null | undefined;
   const name = entry.metadata?.name ?? changes?.name;
   return typeof name === 'string' && name ? name : null;
 }
 
-const entityLabel = (t: TFunction, entry: AuditEntry) =>
+const entityLabel = (t: TFunction, entry: AuditEntry, memberNames: Map<string, string>) =>
   entry.entityType
     ? [
         t(`audit.entities.${entry.entityType}`, { defaultValue: entry.entityType }),
-        entityName(entry) ?? entry.entityId?.slice(0, 8),
+        entityName(entry, memberNames) ?? entry.entityId?.slice(0, 8),
       ]
         .filter(Boolean)
         .join(' · ')
@@ -53,7 +67,13 @@ const entityLabel = (t: TFunction, entry: AuditEntry) =>
 
 export function AuditLog() {
   const { t } = useTranslation();
+  const me = useSession();
   const log = useAuditLog();
+  const members = useMembers(can(me, ['users', 'view']));
+  const memberNames = useMemo(
+    () => new Map((members.data ?? []).map((m) => [m.id, m.name])),
+    [members.data],
+  );
   const [selected, setSelected] = useState<AuditEntry | null>(null);
   const entries = useMemo(() => log.data?.pages.flatMap((p) => p.entries) ?? [], [log.data]);
 
@@ -87,7 +107,7 @@ export function AuditLog() {
         header: t('audit.entity'),
         icon: <IconBox size={14} />,
         muted: true,
-        cell: (e) => entityLabel(t, e),
+        cell: (e) => entityLabel(t, e, memberNames),
       },
       {
         id: 'ip',
@@ -97,8 +117,11 @@ export function AuditLog() {
         cell: (e) => e.ip ?? t('common.notSet'),
       },
     ],
-    [t],
+    [t, memberNames],
   );
+
+  const selectedName = selected && entityName(selected, memberNames);
+  const selectedLead = selected && can(me, ['leads', 'view']) ? leadIdOf(selected) : null;
 
   return (
     <Page
@@ -172,8 +195,11 @@ export function AuditLog() {
               {selected.entityType
                 ? t(`audit.entities.${selected.entityType}`, { defaultValue: selected.entityType })
                 : t('common.notSet')}
-              {entityName(selected) && ` · ${entityName(selected)}`}
+              {selectedName && ` · ${selectedName}`}
               {selected.entityId && <div className={styles.code}>{selected.entityId}</div>}
+              {selectedLead && (
+                <Link to={`/leads?lead=${selectedLead}`}>{t('appointments.openLead')}</Link>
+              )}
             </dd>
             <dt>{t('audit.ip')}</dt>
             <dd>{selected.ip ?? t('common.notSet')}</dd>

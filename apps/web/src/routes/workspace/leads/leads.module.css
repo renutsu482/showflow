@@ -5,8 +5,13 @@
   align-items: center;
   gap: var(--space-1);
   min-width: 0;
-  overflow-x: auto;
-  scrollbar-width: none;
+  flex-wrap: wrap;
+}
+
+@media (max-width: 767px) {
+  .filters {
+    flex-wrap: nowrap;
+  }
 }
 
 .search {

@@ -177,6 +177,8 @@ export const leadsQuerySchema = z.object({
   /** Name, email or phone. */
   q: z.string().trim().min(1).max(100).optional(),
   duplicates: z.enum(['include', 'exclude']).default('include'),
+  /** Only requests nobody acknowledged, without cancelled ones (the dashboard's open count). */
+  ack: z.enum(['open']).optional(),
   sort: z.enum(LEAD_SORT_FIELDS).default('createdAt'),
   dir: z.enum(['asc', 'desc']).default('desc'),
   page: z.coerce.number().int().min(1).max(10_000).default(1),

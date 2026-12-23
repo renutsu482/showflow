@@ -1,18 +1,25 @@
 import { randomBytes } from 'node:crypto';
 
-import { formBodySchema, updateFormBodySchema } from '@showflow/shared';
+import { formBodySchema, updateFormBodySchema, type FormBody } from '@showflow/shared';
 import { and, asc, eq } from 'drizzle-orm';
 import { Router } from 'express';
 
 import { writeAudit } from '../audit/audit.js';
 import { withContext } from '../db/client.js';
 import { forms } from '../db/schema.js';
-import { conflict, notFound } from '../lib/errors.js';
+import { badRequest, conflict, notFound } from '../lib/errors.js';
 import { isUniqueViolation, parseId } from '../lib/http.js';
 import { dbContext, requireAuth, requirePermission, tenantContext } from '../middleware/auth.js';
 import type { AppDeps } from '../types.js';
 
 const nameTaken = () => conflict('name_taken', 'A form with this name already exists');
+
+/** An enabled "interest" field without options would be an empty select in the widget. */
+function assertInterestOptions(form: Pick<FormBody, 'fields' | 'interestOptions'>): void {
+  if (form.fields.interest.enabled && form.interestOptions.length === 0) {
+    throw badRequest('interest_options_required', 'The interest field needs at least one option');
+  }
+}
 
 /** Public, unguessable form identifier for the embed code (not a secret). */
 export const generatePublicKey = () => randomBytes(12).toString('base64url');
@@ -38,6 +45,7 @@ export function formsRouter(deps: AppDeps): Router {
   router.post('/forms', auth, requirePermission(['forms', 'edit']), async (req, res) => {
     const ctx = tenantContext(req);
     const body = formBodySchema.parse(req.body);
+    assertInterestOptions(body);
     try {
       const form = await withContext(db, dbContext(ctx), async (tx) => {
         const [created] = await tx
@@ -74,6 +82,7 @@ export function formsRouter(deps: AppDeps): Router {
           .where(and(eq(forms.tenantId, ctx.tenantId), eq(forms.id, id)))
           .returning();
         if (!updated) throw notFound();
+        if (body.fields || body.interestOptions) assertInterestOptions(updated);
         await writeAudit(tx, req.auditContext, {
           tenantId: ctx.tenantId,
           actorUserId: ctx.userId,

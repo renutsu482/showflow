@@ -3,10 +3,9 @@
   flex: none;
   align-items: center;
   gap: var(--space-2);
-  height: var(--size-toolbar);
-  padding: 0 var(--space-3);
+  min-height: var(--size-toolbar);
+  padding: var(--space-1) var(--space-3);
   border-bottom: var(--border-width) solid var(--color-border);
-  overflow-x: auto;
 }
 
 .start,
@@ -19,4 +18,21 @@
 
 .start {
   flex: 1;
+  min-width: 0;
+}
+
+.end {
+  flex: none;
+}
+
+/* One line that scrolls sideways, view options included: wrapping would cost too much height. */
+@media (max-width: 767px) {
+  .toolbar {
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .start {
+    min-width: max-content;
+  }
 }
