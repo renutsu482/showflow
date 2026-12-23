@@ -91,7 +91,7 @@ describeDb('overview', () => {
     });
     // A repeat request never counts.
     await insert({ name: 'Anna Schmidt', createdAt: noon, duplicateOfLeadId: sold.id });
-    // Anonymized requests keep counting.
+    // Anonymized requests keep counting, except as open: nobody can act on them.
     await insert({
       name: '',
       email: '',
@@ -129,7 +129,7 @@ describeDb('overview', () => {
       sales: 1,
       closeRate: 0.25,
       responseMinutes: 13,
-      openUnacknowledged: 2,
+      openUnacknowledged: 1,
       revenue: null,
       previous: { requests: 1, sales: 1, closeRate: 1 },
     });
