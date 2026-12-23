@@ -1,20 +1,20 @@
 import type { Messages } from './i18n';
-import type { FieldName, FormConfig, FormValues } from './types';
+import type { FormConfig, FormValues } from './types';
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const PHONE = /^\+?[0-9 ()./-]{5,30}$/;
 
-/** Client-side checks; the API validates again. Returns messages by field. */
+/** Client-side checks; the API validates again. Returns messages by field id. */
 export function validate(
   values: FormValues,
   config: FormConfig,
   t: Messages,
-): Partial<Record<FieldName, string>> {
-  const errors: Partial<Record<FieldName, string>> = {};
+): Record<string, string> {
+  const errors: Record<string, string> = {};
   if (!values.locationId) errors.locationId = t.requiredChoice;
 
-  const date = config.fields.preferredDate;
-  if (date.enabled) {
+  const date = config.fields.find((f) => f.type === 'preferredDate');
+  if (date) {
     if (!values.preferredDate) {
       if (date.required) errors.preferredDate = t.required;
     } else if (
@@ -25,8 +25,16 @@ export function validate(
     }
   }
 
-  if (config.fields.interest.enabled && config.fields.interest.required && !values.interest) {
-    errors.interest = t.requiredChoice;
+  const interest = config.fields.find((f) => f.type === 'interest');
+  if (interest?.required && !values.interest) errors.interest = t.requiredChoice;
+
+  for (const { id, type, required } of config.fields) {
+    if (!required || !id.startsWith('f_')) continue;
+    const answer = values.answers[id];
+    if (answer === undefined || answer === false) {
+      const isChoice = type === 'select' || type === 'multiselect' || type === 'checkbox';
+      errors[id] = isChoice ? t.requiredChoice : t.required;
+    }
   }
 
   if (!values.name.trim()) errors.name = t.required;

@@ -1,8 +1,9 @@
-import type { Attribution, TimeWindow } from '@showflow/shared/constants';
+import type { AnswerValue, Attribution, FormField, TimeWindow } from '@showflow/shared/constants';
 
+import { applyAccent } from './accent';
 import { el } from './dom';
-import type { Messages } from './i18n';
-import type { FieldName, FormConfig, FormValues, LeadRequest, SubmitResult } from './types';
+import { localText, type Messages } from './i18n';
+import type { FormConfig, FormValues, LeadRequest, SubmitResult } from './types';
 import { validate } from './validate';
 
 export interface FormDeps {
@@ -14,29 +15,22 @@ export interface FormDeps {
   /** Fetches a fresh load token after the form expired. */
   refreshToken: () => Promise<string>;
   onSubmitted: () => void;
+  /** Loads the form again, after the business changed it. */
+  reload: () => void;
 }
 
 const fill = (text: string, company: string) => text.replaceAll('{company}', company);
 
-/** Maps an API error path (e.g. "consents.privacy") to a form field. */
-function fieldOfPath(path: string): FieldName | null {
-  const [head, tail] = path.split('.');
-  if (head === 'consents' && (tail === 'privacy' || tail === 'marketing' || tail === 'sms')) {
-    return tail;
-  }
-  const known: FieldName[] = [
-    'locationId',
-    'preferredDate',
-    'timeWindow',
-    'interest',
-    'name',
-    'email',
-    'phone',
-  ];
-  return known.includes(head as FieldName) ? (head as FieldName) : null;
-}
+/** Name of the form field for an API error path (e.g. "consents.privacy"). */
+const fieldOfPath = (path: string) => path.replace(/^(consents|answers)\./, '');
 
-function messageFor(field: FieldName, t: Messages): string {
+/**
+ * The browser checked choices and own questions against the same field list. If the API
+ * still refuses them, the business changed the form after it was opened.
+ */
+const isOutdated = (path: string) => path.startsWith('answers.') || path === 'interest';
+
+function messageFor(field: string, t: Messages): string {
   switch (field) {
     case 'email':
       return t.invalidEmail;
@@ -47,7 +41,6 @@ function messageFor(field: FieldName, t: Messages): string {
     case 'privacy':
       return t.privacyRequired;
     case 'locationId':
-    case 'interest':
     case 'timeWindow':
       return t.requiredChoice;
     default:
@@ -57,15 +50,20 @@ function messageFor(field: FieldName, t: Messages): string {
 
 export function renderForm(root: HTMLElement, deps: FormDeps): void {
   const { config, t } = deps;
+  const { texts, locale } = config;
   let token = config.token;
-  const errorNodes = new Map<FieldName, HTMLElement>();
-  const controls = new Map<FieldName, HTMLElement[]>();
+  const errorNodes = new Map<string, HTMLElement>();
+  const controls = new Map<string, HTMLElement[]>();
+  /** Reads the answers to own questions, by field id. */
+  const answerReaders = new Map<string, () => AnswerValue | null>();
 
-  const register = (name: FieldName, ...nodes: HTMLElement[]) => {
+  applyAccent(config.accentColor);
+
+  const register = (name: string, ...nodes: HTMLElement[]) => {
     controls.set(name, [...(controls.get(name) ?? []), ...nodes]);
   };
 
-  const errorSlot = (name: FieldName) => {
+  const errorSlot = (name: string) => {
     const node = el('p', { class: 'error', id: `${name}-error`, hidden: true });
     errorNodes.set(name, node);
     return node;
@@ -79,18 +77,31 @@ export function renderForm(root: HTMLElement, deps: FormDeps): void {
       required ? null : el('span', { class: 'optional', text: ` (${t.optional})` }),
     );
 
-  function field(name: FieldName, label: string, control: HTMLElement, required: boolean) {
-    control.id = name;
-    control.setAttribute('name', name);
-    control.setAttribute('aria-describedby', `${name}-error`);
-    if (required) control.setAttribute('aria-required', 'true');
-    register(name, control);
+  const helpNode = (field: FormField) => {
+    const text = localText(field.help, locale, '');
+    return text ? el('p', { class: 'help', id: `${field.id}-help`, text }) : null;
+  };
+  const describedBy = (field: FormField) =>
+    localText(field.help, locale, '') ? `${field.id}-help ${field.id}-error` : `${field.id}-error`;
+
+  /** Label, help and error around one control. */
+  function wrap(field: FormField, standardLabel: string, control: HTMLElement) {
+    control.id = field.id;
+    control.setAttribute('name', field.id);
+    control.setAttribute('aria-describedby', describedBy(field));
+    if (field.required) control.setAttribute('aria-required', 'true');
+    register(field.id, control);
     return el(
       'div',
       { class: 'field' },
-      el('label', { for: name }, labelText(label, required)),
+      el(
+        'label',
+        { for: field.id },
+        labelText(localText(field.label, locale, standardLabel), field.required),
+      ),
+      helpNode(field),
       control,
-      errorSlot(name),
+      errorSlot(field.id),
     );
   }
 
@@ -103,33 +114,11 @@ export function renderForm(root: HTMLElement, deps: FormDeps): void {
     return node;
   }
 
-  const alert = el('div', { class: 'alert', role: 'alert', hidden: true });
-  const form = el('form', { class: 'form', novalidate: true });
+  /** The German text is the stored value, whatever language is shown. */
+  const optionsOf = (field: FormField) =>
+    field.options.map((o): [string, string] => [o.de, localText(o, locale, o.de)]);
 
-  form.append(
-    el('h1', { class: 'title', text: t.title }),
-    el('p', { class: 'intro', text: fill(t.intro, config.company) }),
-    alert,
-  );
-
-  const singleLocation = config.locations.length === 1 ? config.locations[0]!.id : '';
-  form.append(
-    field(
-      'locationId',
-      t.location,
-      select(
-        t.chooseLocation,
-        config.locations.map((l) => [
-          l.id,
-          l.city && l.city !== l.name ? `${l.name} (${l.city})` : l.name,
-        ]),
-        singleLocation,
-      ),
-      true,
-    ),
-  );
-
-  if (config.fields.preferredDate.enabled) {
+  function preferredDate(field: FormField) {
     const date = el('input', {
       type: 'date',
       min: config.dateRange.min,
@@ -143,60 +132,160 @@ export function renderForm(root: HTMLElement, deps: FormDeps): void {
         el('label', { class: 'choice' }, input, el('span', { text: t.timeWindows[window] })),
       );
     }
-    form.append(
-      el(
-        'div',
-        { class: 'row' },
-        field('preferredDate', t.preferredDate, date, config.fields.preferredDate.required),
-        el(
-          'fieldset',
-          { class: 'field', 'aria-describedby': 'timeWindow-error' },
-          el('legend', {}, labelText(t.timeWindow, false)),
-          windows,
-          errorSlot('timeWindow'),
-        ),
-      ),
-    );
-  }
-
-  if (config.fields.interest.enabled) {
-    form.append(
-      field(
-        'interest',
-        t.interest,
-        select(
-          t.chooseInterest,
-          config.interestOptions.map((o) => [o, o]),
-        ),
-        config.fields.interest.required,
-      ),
-    );
-  }
-
-  form.append(
-    field(
-      'name',
-      t.name,
-      el('input', { type: 'text', autocomplete: 'name', maxlength: '200' }),
-      true,
-    ),
-    el(
+    return el(
       'div',
       { class: 'row' },
-      field(
-        'email',
-        t.email,
-        el('input', { type: 'email', autocomplete: 'email', inputmode: 'email', maxlength: '254' }),
-        true,
+      wrap(field, t.preferredDate, date),
+      el(
+        'fieldset',
+        { class: 'field', 'aria-describedby': 'timeWindow-error' },
+        el('legend', {}, labelText(t.timeWindow, false)),
+        windows,
+        errorSlot('timeWindow'),
       ),
-      field(
-        'phone',
-        t.phone,
-        el('input', { type: 'tel', autocomplete: 'tel', inputmode: 'tel', maxlength: '30' }),
-        true,
-      ),
-    ),
+    );
+  }
+
+  function multiselect(field: FormField) {
+    const boxes = optionsOf(field).map(([value, label]) => {
+      const input = el('input', { type: 'checkbox', name: field.id, value });
+      return { input, node: el('label', { class: 'check' }, input, el('span', { text: label })) };
+    });
+    register(field.id, ...boxes.map((b) => b.input));
+    answerReaders.set(field.id, () => {
+      const chosen = boxes.filter((b) => b.input.checked).map((b) => b.input.value);
+      return chosen.length > 0 ? chosen : null;
+    });
+    return el(
+      'fieldset',
+      { class: 'field', id: field.id, 'aria-describedby': describedBy(field) },
+      el('legend', {}, labelText(localText(field.label, locale, ''), field.required)),
+      helpNode(field),
+      el('div', { class: 'checks' }, ...boxes.map((b) => b.node)),
+      errorSlot(field.id),
+    );
+  }
+
+  function checkbox(field: FormField) {
+    const input = el('input', {
+      type: 'checkbox',
+      id: field.id,
+      name: field.id,
+      'aria-describedby': describedBy(field),
+    });
+    if (field.required) input.setAttribute('aria-required', 'true');
+    register(field.id, input);
+    answerReaders.set(field.id, () => input.checked);
+    const label = labelText(localText(field.label, locale, ''), field.required);
+    return el(
+      'div',
+      { class: 'field' },
+      el('label', { class: 'check', for: field.id }, input, label),
+      helpNode(field),
+      errorSlot(field.id),
+    );
+  }
+
+  /** An own question with a single control. */
+  function question(
+    field: FormField,
+    control: HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement,
+  ) {
+    answerReaders.set(field.id, () => {
+      const value = control.value.trim();
+      if (!value) return null;
+      return field.type === 'number' ? Number(value) : value;
+    });
+    return wrap(field, '', control);
+  }
+
+  function render(field: FormField): HTMLElement {
+    const content = localText(field.label, locale, '');
+    switch (field.type) {
+      case 'locationId': {
+        const { locations } = config;
+        return wrap(
+          field,
+          t.location,
+          select(
+            t.chooseLocation,
+            locations.map((l) => [
+              l.id,
+              l.city && l.city !== l.name ? `${l.name} (${l.city})` : l.name,
+            ]),
+            locations.length === 1 ? locations[0]!.id : '',
+          ),
+        );
+      }
+      case 'preferredDate':
+        return preferredDate(field);
+      case 'interest':
+        return wrap(field, t.interest, select(t.chooseInterest, optionsOf(field)));
+      case 'name':
+        return wrap(
+          field,
+          t.name,
+          el('input', { type: 'text', autocomplete: 'name', maxlength: '200' }),
+        );
+      case 'email':
+        return wrap(
+          field,
+          t.email,
+          el('input', {
+            type: 'email',
+            autocomplete: 'email',
+            inputmode: 'email',
+            maxlength: '254',
+          }),
+        );
+      case 'phone':
+        return wrap(
+          field,
+          t.phone,
+          el('input', { type: 'tel', autocomplete: 'tel', inputmode: 'tel', maxlength: '30' }),
+        );
+      case 'heading':
+        return el('h2', { class: 'heading', text: content });
+      case 'paragraph':
+        return el('p', { class: 'paragraph', text: content });
+      case 'text':
+        return question(field, el('input', { type: 'text', maxlength: '200' }));
+      case 'textarea':
+        return question(field, el('textarea', { rows: '4', maxlength: '2000' }));
+      case 'number':
+        return question(field, el('input', { type: 'number', inputmode: 'decimal', step: 'any' }));
+      case 'date':
+        return question(field, el('input', { type: 'date', max: '9999-12-31' }));
+      case 'select':
+        return question(field, select(t.chooseInterest, optionsOf(field)));
+      case 'multiselect':
+        return multiselect(field);
+      case 'checkbox':
+        return checkbox(field);
+    }
+  }
+
+  const alert = el('div', { class: 'alert', role: 'alert', hidden: true });
+  const form = el('form', { class: 'form', novalidate: true });
+
+  form.append(
+    el('h1', { class: 'title', text: localText(texts.title, locale, t.title) }),
+    el('p', {
+      class: 'intro',
+      text: fill(localText(texts.intro, locale, t.intro), config.company),
+    }),
+    alert,
   );
+
+  // Email and phone share a row when they are neighbours.
+  const isContact = (field?: FormField) => field?.type === 'email' || field?.type === 'phone';
+  for (let i = 0; i < config.fields.length; i++) {
+    const [field, next] = [config.fields[i]!, config.fields[i + 1]];
+    if (isContact(field) && next && isContact(next)) {
+      form.append(el('div', { class: 'row' }, render(field), render(next)));
+      i++;
+    } else form.append(render(field));
+  }
 
   // Honeypot: invisible to people and screen readers, tempting for bots.
   form.append(
@@ -241,7 +330,8 @@ export function renderForm(root: HTMLElement, deps: FormDeps): void {
     );
   };
 
-  const button = el('button', { type: 'submit', class: 'submit', text: t.submit });
+  const submitLabel = localText(texts.button, locale, t.submit);
+  const button = el('button', { type: 'submit', class: 'submit', text: submitLabel });
   form.append(
     el(
       'div',
@@ -260,7 +350,14 @@ export function renderForm(root: HTMLElement, deps: FormDeps): void {
     alert.hidden = !message;
   };
 
-  const showErrors = (errors: Partial<Record<FieldName, string>>) => {
+  const showChanged = () => {
+    const again = el('button', { type: 'button', class: 'reload', text: t.reload });
+    again.addEventListener('click', deps.reload);
+    showAlert(t.formChanged);
+    alert.append(' ', again);
+  };
+
+  const showErrors = (errors: Record<string, string>) => {
     for (const [name, node] of errorNodes) {
       const message = errors[name];
       node.textContent = message ?? '';
@@ -277,6 +374,11 @@ export function renderForm(root: HTMLElement, deps: FormDeps): void {
   const values = (): FormValues => {
     const data = new FormData(form);
     const text = (name: string) => String(data.get(name) ?? '');
+    const answers: FormValues['answers'] = {};
+    for (const [id, read] of answerReaders) {
+      const value = read();
+      if (value !== null) answers[id] = value;
+    }
     return {
       locationId: text('locationId'),
       preferredDate: text('preferredDate'),
@@ -286,17 +388,29 @@ export function renderForm(root: HTMLElement, deps: FormDeps): void {
       email: text('email'),
       phone: text('phone'),
       website: text('website'),
+      answers,
       privacy: data.has('privacy'),
       marketing: data.has('marketing'),
       sms: data.has('sms'),
     };
   };
 
+  /** Controls with input the browser cannot read, such as letters in a number field. */
+  const unreadable = (): Record<string, string> => {
+    const errors: Record<string, string> = {};
+    for (const [name, nodes] of controls) {
+      if (nodes.some((node) => node instanceof HTMLInputElement && node.validity.badInput)) {
+        errors[name] = t.invalidValue;
+      }
+    }
+    return errors;
+  };
+
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
     if (button.disabled) return;
     const v = values();
-    const errors = validate(v, config, t);
+    const errors = { ...validate(v, config, t), ...unreadable() };
     showErrors(errors);
     if (Object.keys(errors).length > 0) {
       showAlert(t.fixErrors);
@@ -308,7 +422,7 @@ export function renderForm(root: HTMLElement, deps: FormDeps): void {
       token,
       website: v.website,
       parentOrigin: deps.parentOrigin,
-      locale: config.locale,
+      locale,
       locationId: v.locationId,
       preferredDate: v.preferredDate || null,
       timeWindow: (v.timeWindow || null) as TimeWindow | null,
@@ -316,6 +430,7 @@ export function renderForm(root: HTMLElement, deps: FormDeps): void {
       name: v.name.trim(),
       email: v.email.trim(),
       phone: v.phone.trim(),
+      answers: v.answers,
       consents: { privacy: v.privacy, marketing: v.marketing, sms: v.sms },
       consentTextIds: {
         privacy: config.consents.privacy.id,
@@ -334,24 +449,26 @@ export function renderForm(root: HTMLElement, deps: FormDeps): void {
           el(
             'div',
             { class: 'success', role: 'status' },
-            el('h1', { class: 'title', text: t.successTitle }),
-            el('p', { text: t.successText }),
+            el('h1', {
+              class: 'title',
+              text: localText(texts.thanksTitle, locale, t.successTitle),
+            }),
+            el('p', { text: localText(texts.thanksText, locale, t.successText) }),
           ),
         );
         deps.onSubmitted();
         return;
       }
       if (result.code === 'validation_error' && result.fields?.length) {
-        const fieldErrors: Partial<Record<FieldName, string>> = {};
-        for (const { path } of result.fields) {
-          const name = fieldOfPath(path);
-          if (name) fieldErrors[name] = messageFor(name, t);
-        }
-        if (Object.keys(fieldErrors).length > 0) {
-          showErrors(fieldErrors);
-          showAlert(t.fixErrors);
+        const paths = result.fields.map((f) => f.path);
+        if (paths.some((path) => isOutdated(path) || !errorNodes.has(fieldOfPath(path)))) {
+          showChanged();
           return;
         }
+        const names = paths.map(fieldOfPath);
+        showErrors(Object.fromEntries(names.map((name) => [name, messageFor(name, t)])));
+        showAlert(t.fixErrors);
+        return;
       }
       if (result.code === 'form_expired' || result.code === 'invalid_token') {
         token = await deps.refreshToken();
@@ -364,7 +481,7 @@ export function renderForm(root: HTMLElement, deps: FormDeps): void {
     } finally {
       if (button.isConnected) {
         button.disabled = false;
-        button.textContent = t.submit;
+        button.textContent = submitLabel;
       }
     }
   });

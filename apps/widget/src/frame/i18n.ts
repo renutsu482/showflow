@@ -1,4 +1,4 @@
-import type { TimeWindow } from '@showflow/shared/constants';
+import type { LocalText, TimeWindow } from '@showflow/shared/constants';
 
 const de = {
   title: 'Termin anfragen',
@@ -30,6 +30,7 @@ const de = {
   invalidEmail: 'Bitte eine gültige E-Mail-Adresse eingeben.',
   invalidPhone: 'Bitte eine gültige Telefonnummer eingeben.',
   invalidDate: 'Bitte ein Datum ab heute wählen.',
+  invalidValue: 'Bitte einen gültigen Wert eingeben.',
   privacyRequired: 'Bitte stimmen Sie der Verarbeitung Ihrer Angaben zu.',
   loading: 'Formular wird geladen …',
   unavailable: 'Das Formular ist derzeit nicht verfügbar.',
@@ -39,6 +40,8 @@ const de = {
   rateLimited: 'Zu viele Anfragen. Bitte versuchen Sie es später noch einmal.',
   failed: 'Die Anfrage konnte nicht gesendet werden. Bitte versuchen Sie es noch einmal.',
   fixErrors: 'Bitte prüfen Sie die markierten Felder.',
+  formChanged: 'Das Formular wurde geändert. Bitte laden Sie es neu.',
+  reload: 'Neu laden',
 };
 
 export type Messages = typeof de;
@@ -72,6 +75,7 @@ const en: Messages = {
   invalidEmail: 'Please enter a valid email address.',
   invalidPhone: 'Please enter a valid phone number.',
   invalidDate: 'Please choose today or a later date.',
+  invalidValue: 'Please enter a valid value.',
   privacyRequired: 'Please agree to the processing of your details.',
   loading: 'Loading form …',
   unavailable: 'The form is not available at the moment.',
@@ -81,6 +85,12 @@ const en: Messages = {
   rateLimited: 'Too many requests. Please try again later.',
   failed: 'Your request could not be sent. Please try again.',
   fixErrors: 'Please check the highlighted fields.',
+  formChanged: 'The form was changed. Please load it again.',
+  reload: 'Reload',
 };
 
 export const MESSAGES = { de, en } as const;
+
+/** A text of the business: in the visitor's language, else German, else the standard text. */
+export const localText = (text: LocalText, locale: 'de' | 'en', fallback: string): string =>
+  text[locale] || text.de || fallback;

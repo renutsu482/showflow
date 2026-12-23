@@ -1,8 +1,26 @@
+import type { FormField } from '@showflow/shared/constants';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { renderForm, type FormDeps } from './form';
 import { MESSAGES } from './i18n';
 import type { FormConfig, LeadRequest } from './types';
+
+const text = (de = '', en = '') => ({ de, en });
+const field = (
+  id: string,
+  type: FormField['type'],
+  overrides: Partial<FormField> = {},
+): FormField => ({
+  id,
+  type,
+  label: text(),
+  help: text(),
+  required: false,
+  options: [],
+  ...overrides,
+});
+const builtIn = (type: FormField['type'], overrides: Partial<FormField> = {}) =>
+  field(type, type, { required: true, ...overrides });
 
 const config: FormConfig = {
   token: 'token-1',
@@ -12,11 +30,16 @@ const config: FormConfig = {
     { id: 'l-hh', name: 'Hamburg', city: 'Hamburg' },
     { id: 'l-be', name: 'Berlin', city: 'Berlin' },
   ],
-  fields: {
-    preferredDate: { enabled: true, required: false },
-    interest: { enabled: true, required: true },
-  },
-  interestOptions: ['Küche', 'Wohnzimmer'],
+  fields: [
+    builtIn('locationId'),
+    builtIn('preferredDate', { required: false }),
+    builtIn('interest', { options: [text('Küche', 'Kitchen'), text('Wohnzimmer')] }),
+    builtIn('name'),
+    builtIn('email'),
+    builtIn('phone'),
+  ],
+  texts: { title: text(), intro: text(), button: text(), thanksTitle: text(), thanksText: text() },
+  accentColor: '#1E5A47',
   timeWindows: ['morning', 'midday', 'afternoon', 'evening'],
   privacyPolicyUrl: 'https://www.kuechenstudio-weber.example/datenschutz',
   dateRange: { min: '2026-12-21', max: '2027-12-21' },
@@ -40,6 +63,7 @@ function setup(overrides: Partial<FormDeps> = {}) {
     submit: vi.fn(async () => ({ ok: true as const })),
     refreshToken: vi.fn(async () => 'token-2'),
     onSubmitted: vi.fn(),
+    reload: vi.fn(),
     ...overrides,
   };
   renderForm(root, deps);
@@ -101,6 +125,7 @@ describe('widget form', () => {
       name: 'Anna Schmidt',
       email: 'anna@example.com',
       phone: '040 1234567',
+      answers: {},
       consents: { privacy: true, marketing: false, sms: true },
       consentTextIds: { privacy: 'c-p', marketing: 'c-m', sms: 'c-s' },
       attribution: { utmSource: 'google', gclid: 'abc' },
@@ -152,14 +177,149 @@ describe('widget form', () => {
     setup({
       config: {
         ...config,
-        fields: {
-          preferredDate: { enabled: false, required: false },
-          interest: { enabled: false, required: false },
-        },
+        fields: config.fields.filter((f) => f.id !== 'preferredDate' && f.id !== 'interest'),
       },
     });
     expect(root.querySelector('#preferredDate')).toBeNull();
     expect(root.querySelector('#interest')).toBeNull();
     expect(root.querySelector('input[name="timeWindow"]')).toBeNull();
+  });
+
+  const OPTIONS = [text('Matt', 'Matte'), text('Holz')];
+  const QUESTIONS = [
+    field('f_text00001', 'text', { label: text('Wohnort'), help: text('Nur der Ort') }),
+    field('f_area00001', 'textarea', { label: text('Wünsche') }),
+    field('f_numb00001', 'number', { label: text('Budget'), required: true }),
+    field('f_date00001', 'date', { label: text('Umzug') }),
+    field('f_sele00001', 'select', { label: text('Stil'), options: OPTIONS }),
+    field('f_mult00001', 'multiselect', { label: text('Fronten', 'Fronts'), options: OPTIONS }),
+    field('f_chec00001', 'checkbox', { label: text('Altküche abholen') }),
+  ];
+  const withQuestions = { ...config, fields: [...config.fields, ...QUESTIONS] };
+
+  it('renders the default form in the same order as before', () => {
+    setup();
+    const ids = [...root.querySelectorAll('.form [id][name]:not([type="checkbox"])')].map(
+      (node) => node.id,
+    );
+    expect(ids).toEqual(['locationId', 'preferredDate', 'interest', 'name', 'email', 'phone']);
+    expect(byId('email').closest('.row')).toBe(byId('phone').closest('.row'));
+    expect(byId('email').closest('.row')).not.toBeNull();
+    expect(byId('name').closest('.row')).toBeNull();
+    expect(root.querySelector('h1')!.textContent).toBe(MESSAGES.de.title);
+  });
+
+  it('renders every question type with label, help and required marker', async () => {
+    const deps = setup({ config: withQuestions });
+    const label = (id: string) => root.querySelector(`label[for="${id}"]`)!.textContent;
+    expect(label('f_text00001')).toBe('Wohnort (optional)');
+    expect(label('f_numb00001')).toBe('Budget');
+    expect(byId('f_text00001').getAttribute('aria-describedby')).toContain('f_text00001-help');
+    expect(byId('f_text00001-help').textContent).toBe('Nur der Ort');
+    expect(byId('f_area00001').tagName).toBe('TEXTAREA');
+    expect(byId('f_date00001').getAttribute('type')).toBe('date');
+    expect(root.querySelectorAll('input[name="f_mult00001"]')).toHaveLength(2);
+
+    fillValid();
+    await submitForm();
+    expect(deps.submit).not.toHaveBeenCalled();
+    expect(byId('f_numb00001-error').textContent).toBe(MESSAGES.de.required);
+  });
+
+  it('sends answers by field id with their types', async () => {
+    const deps = setup({ config: withQuestions });
+    fillValid();
+    setValue('f_text00001', ' Kiel ');
+    setValue('f_numb00001', '15000.5');
+    setValue('f_sele00001', 'Holz');
+    for (const box of root.querySelectorAll<HTMLInputElement>('input[name="f_mult00001"]')) {
+      box.checked = true;
+    }
+    await submitForm();
+    expect(vi.mocked(deps.submit).mock.calls[0]![0].answers).toEqual({
+      f_text00001: 'Kiel',
+      f_numb00001: 15000.5,
+      f_sele00001: 'Holz',
+      f_mult00001: ['Matt', 'Holz'],
+      f_chec00001: false,
+    });
+  });
+
+  it('falls back to German, then to the standard text', async () => {
+    setup({
+      t: MESSAGES.en,
+      config: {
+        ...withQuestions,
+        locale: 'en',
+        texts: {
+          ...config.texts,
+          title: text('Beratung', 'Consultation'),
+          button: text('Absenden'),
+          thanksTitle: text('Danke!', 'Thanks!'),
+        },
+      },
+    });
+    expect(root.querySelector('h1')!.textContent).toBe('Consultation');
+    expect(root.querySelector('button')!.textContent).toBe('Absenden');
+    expect(root.querySelector('.intro')!.textContent).toContain('Küchenstudio Weber will contact');
+    expect(root.querySelector('label[for="name"]')!.textContent).toBe('Name');
+    // The option shows in English and is sent as the German value.
+    const option = byId<HTMLSelectElement>('f_sele00001').options[1]!;
+    expect([option.text, option.value]).toEqual(['Matte', 'Matt']);
+
+    fillValid();
+    setValue('f_numb00001', '1');
+    await submitForm();
+    expect(root.querySelector('[role="status"] h1')!.textContent).toBe('Thanks!');
+  });
+
+  it('never parses labels as HTML', () => {
+    const html = '<img src=x>';
+    setup({
+      config: {
+        ...config,
+        fields: [
+          ...config.fields,
+          field('f_head00001', 'heading', { label: text(html) }),
+          field('f_para00001', 'paragraph', { label: text(html) }),
+          field('f_text00001', 'text', { label: text(html), help: text(html) }),
+        ],
+      },
+    });
+    expect(root.querySelector('img')).toBeNull();
+    expect(root.querySelector('h2')!.textContent).toBe(html);
+  });
+
+  it.each(['answers.f_new000001', 'answers.f_sele00001', 'interest', 'preferredDate'])(
+    'asks to reload when the form was changed meanwhile (%s)',
+    async (path) => {
+      const deps = setup({
+        config: {
+          ...withQuestions,
+          fields: withQuestions.fields.filter((f) => f.id !== 'preferredDate'),
+        },
+        submit: vi.fn(async () => ({
+          ok: false as const,
+          status: 400,
+          code: 'validation_error',
+          fields: [{ path }],
+        })),
+      });
+      fillValid();
+      setValue('f_numb00001', '1');
+      await submitForm();
+      const alert = root.querySelector('[role="alert"]')!;
+      expect(alert.textContent).toContain(MESSAGES.de.formChanged);
+      alert.querySelector('button')!.click();
+      expect(deps.reload).toHaveBeenCalled();
+    },
+  );
+
+  it('sets the accent color', () => {
+    setup({ config: { ...config, accentColor: '#0B4F7C' } });
+    const style = document.documentElement.style;
+    expect(style.getPropertyValue('--color-accent')).toBe('#0B4F7C');
+    expect(style.getPropertyValue('--color-accent-tint')).toMatch(/^rgb\(/);
+    document.documentElement.removeAttribute('style');
   });
 });

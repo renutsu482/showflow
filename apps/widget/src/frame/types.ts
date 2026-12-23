@@ -1,11 +1,13 @@
-import type { Attribution, ConsentKind, TimeWindow } from '@showflow/shared/constants';
+import type {
+  AnswerValue,
+  Attribution,
+  ConsentKind,
+  FormField,
+  FormTexts,
+  TimeWindow,
+} from '@showflow/shared/constants';
 
 export type Locale = 'de' | 'en';
-
-export interface FieldSetting {
-  enabled: boolean;
-  required: boolean;
-}
 
 /** Response of GET /widget/f/:key/config. */
 export interface FormConfig {
@@ -13,8 +15,10 @@ export interface FormConfig {
   locale: Locale;
   company: string;
   locations: Array<{ id: string; name: string; city: string }>;
-  fields: { preferredDate: FieldSetting; interest: FieldSetting };
-  interestOptions: string[];
+  /** In display order; the consent block follows. */
+  fields: FormField[];
+  texts: FormTexts;
+  accentColor: string;
   timeWindows: TimeWindow[];
   privacyPolicyUrl: string;
   dateRange: { min: string; max: string };
@@ -30,12 +34,11 @@ export interface FormValues {
   email: string;
   phone: string;
   website: string;
+  answers: Record<string, AnswerValue>;
   privacy: boolean;
   marketing: boolean;
   sms: boolean;
 }
-
-export type FieldName = keyof FormValues;
 
 export interface LeadRequest {
   token: string;
@@ -49,6 +52,7 @@ export interface LeadRequest {
   name: string;
   email: string;
   phone: string;
+  answers: Record<string, AnswerValue>;
   consents: Record<ConsentKind, boolean>;
   consentTextIds: Record<ConsentKind, string>;
   attribution: Attribution;

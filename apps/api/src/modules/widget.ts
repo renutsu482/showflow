@@ -27,7 +27,7 @@ import {
   type WidgetForm,
 } from '../widget/forms.js';
 import { createLeadFromWidget } from '../widget/intake.js';
-import { frameCsp, framePage } from '../widget/page.js';
+import { assetVersion, frameCsp, framePage } from '../widget/page.js';
 import { checkFormToken, signFormToken } from '../widget/token.js';
 
 const originNotAllowed = () =>
@@ -47,6 +47,7 @@ export function widgetRouter(deps: AppDeps): Router {
   const { db, env } = deps;
   const router = Router();
   const assetsDir = env.WIDGET_ASSETS_DIR;
+  const version = assetVersion(assetsDir);
 
   const activeForm = async (key: string): Promise<WidgetForm> => {
     const form = await findWidgetForm(db, key);
@@ -80,7 +81,7 @@ export function widgetRouter(deps: AppDeps): Router {
     res.removeHeader('X-Frame-Options');
     res.setHeader('Content-Security-Policy', frameCsp(form.allowedOrigins));
     res.setHeader('Cache-Control', 'no-store');
-    res.type('html').send(framePage({ locale, title: form.tenantName }));
+    res.type('html').send(framePage({ locale, title: form.tenantName, version }));
   });
 
   router.get('/widget/f/:key/config', async (req, res) => {

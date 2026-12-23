@@ -90,6 +90,7 @@ async function start(): Promise<void> {
     submit,
     refreshToken: async () => (await loadConfig()).token,
     onSubmitted: () => post({ type: WIDGET_MESSAGE.submitted }),
+    reload: () => location.reload(),
   });
 }
 

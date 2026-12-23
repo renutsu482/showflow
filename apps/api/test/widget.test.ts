@@ -113,7 +113,7 @@ describeDb('widget and lead intake', () => {
     expect(res.headers['content-security-policy']).toContain(`frame-ancestors ${SITE}`);
     expect(res.headers['x-frame-options']).toBeUndefined();
     expect(res.text).toContain('<html lang="en">');
-    expect(res.text).toContain('src="../assets/frame.js"');
+    expect(res.text).toMatch(/src="\.\.\/assets\/frame\.js\?v=\w+"/);
 
     expect((await request(ctx.app).get('/widget/f/unknown')).status).toBe(404);
   });
