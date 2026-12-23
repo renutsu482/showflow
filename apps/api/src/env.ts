@@ -17,6 +17,8 @@ const commaList = z
   )
   .pipe(z.array(z.url()));
 
+const DEV_WEBHOOK_KEY = 'insecure-development-webhook-signing-key';
+
 const envSchema = z
   .object({
     NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
@@ -117,10 +119,19 @@ const envSchema = z
     // Outside production a random secret is fine: open forms just expire on restart.
     FORM_TOKEN_SECRET: env.FORM_TOKEN_SECRET ?? randomBytes(32).toString('hex'),
     // Not random: API and worker are separate processes and must derive the same secrets.
-    WEBHOOK_SIGNING_KEY: env.WEBHOOK_SIGNING_KEY ?? 'insecure-development-webhook-signing-key',
+    WEBHOOK_SIGNING_KEY: env.WEBHOOK_SIGNING_KEY ?? DEV_WEBHOOK_KEY,
   }));
 
 export type Env = z.infer<typeof envSchema>;
+
+/** For a deployment that forgot NODE_ENV=production: the development key is public. */
+export function warnAboutInsecureKey(env: Env, logger: { warn: (message: string) => void }) {
+  if (env.WEBHOOK_SIGNING_KEY === DEV_WEBHOOK_KEY) {
+    logger.warn(
+      'WEBHOOK_SIGNING_KEY is not set: webhooks are signed with a public development key',
+    );
+  }
+}
 
 export function parseEnv(source: NodeJS.ProcessEnv = process.env): Env {
   // Treat empty strings like unset values, as .env files often contain `KEY=`.

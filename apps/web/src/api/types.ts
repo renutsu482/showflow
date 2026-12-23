@@ -155,7 +155,7 @@ export interface Webhook {
   createdAt: string;
   updatedAt: string;
   /** Only in the list. */
-  lastDelivery?: Pick<WebhookDelivery, 'status' | 'attempts' | 'createdAt'> | null;
+  lastDelivery?: Pick<WebhookDelivery, 'status' | 'lastError' | 'createdAt'> | null;
 }
 
 export interface FormsResponse {

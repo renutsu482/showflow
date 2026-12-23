@@ -506,7 +506,7 @@
       "namePlaceholder": "e.g. CRM",
       "url": "Address (URL)",
       "urlHint": "The receiver gives you this address, e.g. Zapier under “Webhooks”.",
-      "invalidUrl": "Please enter a full address starting with https://, without credentials and without a port.",
+      "invalidUrl": "Please enter a public address with https:// and a domain name, without credentials and without a port.",
       "activeLabel": "Webhook is active",
       "activeHint": "Inactive webhooks receive no requests. You can still send a test.",
       "deleteDescription": "New requests are no longer sent to this receiver and waiting deliveries are dropped. This cannot be undone.",

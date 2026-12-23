@@ -22,8 +22,10 @@ const DELIVERIES_SHOWN = 50;
 type Webhook = typeof webhooks.$inferSelect;
 
 /** Also for reading: the address itself is often a secret. */
-const manage: RequestHandler = (req, _res, next) => {
+const manage: RequestHandler = (req, res, next) => {
   if (!canManageWebhooks(tenantContext(req).role)) throw forbidden();
+  // Most answers contain the signing secret.
+  res.setHeader('Cache-Control', 'no-store');
   next();
 };
 
@@ -66,22 +68,18 @@ export function webhooksRouter(deps: AppDeps): Router {
     return webhook;
   };
 
-  /** Locks the form, so parallel requests cannot exceed the limit. */
-  const findForm = async (tx: Transaction, ctx: TenantContext, id: string) => {
-    const [form] = await tx
+  const selectForm = (tx: Transaction, ctx: TenantContext, id: string) =>
+    tx
       .select({ id: forms.id })
       .from(forms)
-      .where(and(eq(forms.tenantId, ctx.tenantId), eq(forms.id, id)))
-      .for('update')
-      .limit(1);
-    if (!form) throw notFound();
-  };
+      .where(and(eq(forms.tenantId, ctx.tenantId), eq(forms.id, id)));
 
   router.get('/forms/:id/webhooks', auth, manage, async (req, res) => {
     const ctx = tenantContext(req);
     const formId = parseId(req.params.id);
     const { rows, last } = await withContext(db, dbContext(ctx), async (tx) => {
-      await findForm(tx, ctx, formId);
+      const [form] = await selectForm(tx, ctx, formId);
+      if (!form) throw notFound();
       const rows = await tx
         .select()
         .from(webhooks)
@@ -91,20 +89,22 @@ export function webhooksRouter(deps: AppDeps): Router {
         .selectDistinctOn([webhookDeliveries.webhookId], {
           webhookId: webhookDeliveries.webhookId,
           status: webhookDeliveries.status,
-          attempts: webhookDeliveries.attempts,
+          lastError: webhookDeliveries.lastError,
           createdAt: webhookDeliveries.createdAt,
         })
         .from(webhookDeliveries)
         .where(
-          inArray(
-            webhookDeliveries.webhookId,
-            rows.map((w) => w.id),
+          and(
+            eq(webhookDeliveries.tenantId, ctx.tenantId),
+            inArray(
+              webhookDeliveries.webhookId,
+              rows.map((w) => w.id),
+            ),
           ),
         )
         .orderBy(webhookDeliveries.webhookId, desc(webhookDeliveries.createdAt));
       return { rows, last: new Map(last.map(({ webhookId, ...d }) => [webhookId, d])) };
     });
-    res.setHeader('Cache-Control', 'no-store');
     res.json({
       webhooks: rows.map((w) => ({ ...toJson(w), lastDelivery: last.get(w.id) ?? null })),
     });
@@ -115,11 +115,13 @@ export function webhooksRouter(deps: AppDeps): Router {
     const formId = parseId(req.params.id);
     const body = webhookBodySchema.parse(req.body);
     const webhook = await withContext(db, dbContext(ctx), async (tx) => {
-      await findForm(tx, ctx, formId);
+      // Locked, so parallel requests cannot exceed the limit.
+      const [form] = await selectForm(tx, ctx, formId).for('update');
+      if (!form) throw notFound();
       const [existing] = await tx
         .select({ value: count() })
         .from(webhooks)
-        .where(eq(webhooks.formId, formId));
+        .where(and(eq(webhooks.tenantId, ctx.tenantId), eq(webhooks.formId, formId)));
       if ((existing?.value ?? 0) >= MAX_WEBHOOKS_PER_FORM) {
         throw conflict('webhook_limit', 'The form has too many webhooks');
       }

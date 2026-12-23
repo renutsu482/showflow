@@ -175,7 +175,13 @@ export async function createLeadFromWidget(
     const targets = await tx
       .select({ id: webhooks.id })
       .from(webhooks)
-      .where(and(eq(webhooks.formId, form.id), eq(webhooks.active, true)))
+      .where(
+        and(
+          eq(webhooks.tenantId, form.tenantId),
+          eq(webhooks.formId, form.id),
+          eq(webhooks.active, true),
+        ),
+      )
       .for('key share');
     const deliveries =
       targets.length > 0

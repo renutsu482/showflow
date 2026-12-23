@@ -3,7 +3,7 @@
  * (`pnpm worker`, or `pnpm dev` in development); several instances can run in parallel.
  */
 import { createDb } from './db/client.js';
-import { parseEnv } from './env.js';
+import { parseEnv, warnAboutInsecureKey } from './env.js';
 import {
   dispatchLead,
   escalateLead,
@@ -26,6 +26,7 @@ import { createWebhookPost } from './webhooks/post.js';
 
 const env = parseEnv();
 const logger = createLogger({ level: env.LOG_LEVEL, pretty: env.NODE_ENV === 'development' });
+warnAboutInsecureKey(env, logger);
 const dbHandle = createDb(env.DATABASE_URL, { max: env.WORKER_CONCURRENCY + 2 });
 const boss = createBoss(env.DATABASE_URL, { worker: true });
 boss.on('error', (err) => logger.error({ err }, 'job queue error'));

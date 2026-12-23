@@ -1,12 +1,13 @@
 import { createApp } from './app.js';
 import { createDb } from './db/client.js';
-import { parseEnv } from './env.js';
+import { parseEnv, warnAboutInsecureKey } from './env.js';
 import { createBoss, createPgBossQueue } from './jobs/queue.js';
 import { createLogger } from './lib/logger.js';
 import { createMailer } from './mail/mailer.js';
 
 const env = parseEnv();
 const logger = createLogger({ level: env.LOG_LEVEL, pretty: env.NODE_ENV === 'development' });
+warnAboutInsecureKey(env, logger);
 const dbHandle = createDb(env.DATABASE_URL);
 const mailer = createMailer(env, logger);
 

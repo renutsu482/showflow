@@ -36,6 +36,7 @@ async function open(me = makeMe('marketing'), wide = true) {
   }));
   let form: WidgetForm | null = FORM;
   let inUse = true;
+  const elsewhere = (patch: Partial<WidgetForm>) => (form = { ...form!, ...patch });
   const { calls } = mockApi({
     'GET /auth/me': ok(me),
     'GET /forms': () => ok({ forms: form ? [form] : [], embed }),
@@ -56,7 +57,7 @@ async function open(me = makeMe('marketing'), wide = true) {
   const view = renderApp(PATH);
   await screen.findByRole('heading', { level: 1, name: 'Website' });
   const saved = () => calls.filter((c) => c.method === 'PATCH').map((c) => c.body as FormBody);
-  return { ...view, user, saved };
+  return { ...view, user, saved, elsewhere };
 }
 
 const canvas = () => screen.getByRole('list', { name: 'Vorschau' });
@@ -159,6 +160,19 @@ describe('form editor', () => {
     await user.click(screen.getByRole('button', { name: 'Speichern' }));
     expect(within(settings()).getByText(/zu wenig Kontrast/)).toBeInTheDocument();
     expect(saved()).toEqual([]);
+  });
+
+  it('saves only what was changed here, so changes made elsewhere stay', async () => {
+    const { user, saved, elsewhere } = await open();
+    elsewhere({ active: false, allowedOrigins: ['https://neu.example'] });
+    await user.type(within(settings()).getByLabelText('Titel (Deutsch)'), 'Beratung');
+    await user.click(screen.getByRole('button', { name: 'Speichern' }));
+    expect(await screen.findByText('Änderungen gespeichert.')).toBeInTheDocument();
+    expect(Object.keys(saved()[0]!)).toEqual(['texts']);
+    // The editor now shows what the others changed.
+    await user.click(screen.getByRole('tab', { name: 'Einbetten' }));
+    expect(screen.getByLabelText(/^Erlaubte Domains/)).toHaveValue('https://neu.example');
+    expect(screen.getByRole('checkbox', { name: /Formular ist aktiv/ })).not.toBeChecked();
   });
 
   it('asks before leaving with unsaved changes', async () => {

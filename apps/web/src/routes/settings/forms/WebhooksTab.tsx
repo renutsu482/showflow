@@ -49,10 +49,10 @@ const TONES: Record<WebhookDelivery['status'], Tone> = {
   cancelled: 'neutral',
 };
 
-function DeliveryBadge({ delivery }: { delivery: Pick<WebhookDelivery, 'status' | 'attempts'> }) {
+function DeliveryBadge({ delivery }: { delivery: Pick<WebhookDelivery, 'status' | 'lastError'> }) {
   const { t } = useTranslation();
-  // Several attempts and still waiting: something is wrong, but it is not over yet.
-  const retrying = delivery.status === 'queued' && delivery.attempts > 1;
+  // Failed before and still waiting: something is wrong, but it is not over yet.
+  const retrying = delivery.status === 'queued' && delivery.lastError !== null;
   return (
     <Badge tone={retrying ? 'warning' : TONES[delivery.status]}>
       {t(`forms.webhooks.deliveryStatus.${retrying ? 'retrying' : delivery.status}`)}
@@ -219,8 +219,16 @@ function WebhookDrawer({
     event.preventDefault();
     setSubmitted(true);
     if (!parsed.success) return;
+    const { data } = parsed;
+    const body = webhook
+      ? {
+          ...(data.name !== webhook.name && { name: data.name }),
+          ...(data.url !== webhook.url && { url: data.url }),
+          ...(data.active !== webhook.active && { active: data.active }),
+        }
+      : data;
     save.mutate(
-      { id: webhook?.id, body: parsed.data },
+      { id: webhook?.id, body },
       {
         onSuccess: (saved) => {
           setDraft(toDraft(saved));

@@ -277,7 +277,7 @@ export function useForms() {
 export function useSaveForm() {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, body }: { id?: string; body: FormBody }) =>
+    mutationFn: ({ id, body }: { id?: string; body: Partial<FormBody> }) =>
       id
         ? api<FormsResponse>(`/forms/${id}`, { method: 'PATCH', body })
         : api<FormsResponse>('/forms', { method: 'POST', body }),
@@ -298,8 +298,12 @@ export function useWebhooks(formId: string) {
     queryKey: keys.webhooks(formId),
     queryFn: async () => (await api<{ webhooks: Webhook[] }>(`/forms/${formId}/webhooks`)).webhooks,
     // While a first attempt is running, so that "sending" does not stay on the screen.
+    // Not longer than a minute: then the worker is not running and polling does not help.
     refetchInterval: ({ state }) =>
-      state.data?.some((w) => w.lastDelivery?.status === 'queued' && w.lastDelivery.attempts < 2)
+      state.data?.some(
+        ({ lastDelivery: d }) =>
+          d?.status === 'queued' && !d.lastError && Date.parse(d.createdAt) > Date.now() - 60_000,
+      )
         ? 2000
         : false,
   });
@@ -308,7 +312,7 @@ export function useWebhooks(formId: string) {
 export function useSaveWebhook(formId: string) {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: async ({ id, body }: { id?: string; body: WebhookBody }) =>
+    mutationFn: async ({ id, body }: { id?: string; body: Partial<WebhookBody> }) =>
       (
         await (id
           ? api<{ webhook: Webhook }>(`/webhooks/${id}`, { method: 'PATCH', body })
@@ -347,19 +351,23 @@ export function useTestWebhook({ id, formId }: Webhook) {
   });
 }
 
-/** Refreshes while a delivery is about to be sent; later retries take minutes to hours. */
+/**
+ * Refreshes while a delivery is about to be sent; later retries take minutes to hours, and
+ * one that is a minute late waits for a worker that is not running.
+ */
 export function useWebhookDeliveries(webhookId: string) {
   return useQuery({
     queryKey: keys.deliveries(webhookId),
     queryFn: async () =>
       (await api<{ deliveries: WebhookDelivery[] }>(`/webhooks/${webhookId}/deliveries`))
         .deliveries,
-    refetchInterval: ({ state }) =>
-      state.data?.some(
-        (d) => d.status === 'queued' && Date.parse(d.nextAttemptAt) < Date.now() + 130_000,
-      )
-        ? 2000
-        : false,
+    refetchInterval: ({ state }) => {
+      const dueSoon = state.data?.some((d) => {
+        const wait = Date.parse(d.nextAttemptAt) - Date.now();
+        return d.status === 'queued' && wait > -60_000 && wait < 130_000;
+      });
+      return dueSoon ? 2000 : false;
+    },
   });
 }
 

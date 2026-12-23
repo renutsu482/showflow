@@ -26,11 +26,12 @@ import { QueryState } from '../../../components/QueryState';
 import {
   addField,
   canAdd,
+  changedBody,
   draftErrors,
   moveField,
   patchField,
+  rebase,
   removeField,
-  toBody,
   toDraft,
   type Draft,
 } from './draft';
@@ -147,15 +148,19 @@ function Editor({ form, scriptUrl }: { form: WidgetForm; scriptUrl: string }) {
       }
       return;
     }
+    if (Object.keys(changedBody(draft, saved)).length === 0) {
+      setDraft(saved);
+      setSubmitted(false);
+      return;
+    }
     save.mutate(
-      { id: form.id, body: toBody(draft) },
+      { id: form.id, body: changedBody(draft, saved) },
       {
         onSuccess: (data) => {
           if (!data.form) return;
           const next = toDraft(data.form);
           setSaved(next);
-          // Keep what was typed while the request was running.
-          setDraft((current) => (current === draft ? next : current));
+          setDraft((current) => rebase(current, draft, next));
           setSubmitted(false);
         },
         onError: (error) => {

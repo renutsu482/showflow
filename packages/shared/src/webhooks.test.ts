@@ -20,6 +20,16 @@ describe('webhookBodySchema', () => {
     expect(url('hooks.example.com/a')).toBe(false);
   });
 
+  it.each([
+    'https://localhost/a',
+    'https://crm.localhost/a',
+    'https://intranet/a',
+    'https://nas.local/a',
+    'https://10.0.0.5/a',
+    'https://0x7f.1/a',
+    'https://[::1]/a',
+  ])('refuses an address that is not public: %s', (value) => expect(url(value)).toBe(false));
+
   it('does not switch a webhook on when an update leaves it out', () => {
     expect(updateWebhookBodySchema.parse({ name: 'CRM' })).toEqual({ name: 'CRM' });
   });

@@ -506,7 +506,7 @@
       "namePlaceholder": "z. B. CRM",
       "url": "Adresse (URL)",
       "urlHint": "Der Empfänger gibt Ihnen diese Adresse, z. B. Zapier unter „Webhooks“.",
-      "invalidUrl": "Bitte eine vollständige Adresse mit https:// eingeben, ohne Zugangsdaten und ohne eigenen Port.",
+      "invalidUrl": "Bitte eine öffentliche Adresse mit https:// und Domainnamen eingeben, ohne Zugangsdaten und ohne eigenen Port.",
       "activeLabel": "Webhook ist aktiv",
       "activeHint": "Inaktive Webhooks erhalten keine Anfragen. Ein Test ist trotzdem möglich.",
       "deleteDescription": "Neue Anfragen werden nicht mehr an diesen Empfänger gesendet, ausstehende Zustellungen entfallen. Das lässt sich nicht rückgängig machen.",

@@ -55,6 +55,24 @@ export const toBody = ({ origins, ...draft }: Draft): FormBody => ({
   fields: draft.fields.map((field) => ({ ...field, options: filledOptions(field) })),
 });
 
+const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+
+/** Only what was changed here: a tab that is open for long must not undo others' changes. */
+export function changedBody(draft: Draft, saved: Draft): Partial<FormBody> {
+  const before = toBody(saved);
+  return Object.fromEntries(
+    Object.entries(toBody(draft)).filter(([key, value]) => !same(value, before[key as never])),
+  );
+}
+
+/** The saved form, plus what was typed while the request with `sent` was running. */
+export const rebase = (current: Draft, sent: Draft, saved: Draft): Draft => ({
+  ...saved,
+  ...Object.fromEntries(
+    Object.entries(current).filter(([key, value]) => !same(value, sent[key as never])),
+  ),
+});
+
 const newId = () =>
   `f_${Array.from(crypto.getRandomValues(new Uint8Array(10)), (b) => (b % 36).toString(36)).join('')}`;
 

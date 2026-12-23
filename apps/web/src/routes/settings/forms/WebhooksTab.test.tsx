@@ -40,7 +40,7 @@ const delivery = (overrides: Partial<WebhookDelivery>): WebhookDelivery => ({
   nextAttemptAt: new Date().toISOString(),
   responseStatus: 200,
   lastError: null,
-  createdAt: '2026-12-22T09:00:00Z',
+  createdAt: new Date().toISOString(),
   finishedAt: '2026-12-22T09:00:01Z',
   ...overrides,
 });
@@ -65,6 +65,11 @@ async function open(
       const webhook = { ...HOOK, ...(body as object) };
       hooks = [webhook];
       return { status: 201, body: { webhook } };
+    },
+    'PATCH /webhooks/w-crm': (body) => {
+      const webhook = { ...hooks[0]!, ...(body as object) };
+      hooks = [webhook];
+      return ok({ webhook });
     },
     'DELETE /webhooks/w-crm': () => {
       hooks = [];
@@ -101,7 +106,7 @@ describe('webhooks tab', () => {
     await user.type(within(panel).getByLabelText(/^Name/), 'CRM');
     await user.type(within(panel).getByLabelText(/^Adresse/), 'http://hooks.example.com');
     await user.click(within(panel).getByRole('button', { name: 'Speichern' }));
-    expect(within(panel).getByText(/Adresse mit https:\/\//)).toBeInTheDocument();
+    expect(within(panel).getByText(/Adresse mit https:\/\/ und Domainnamen/)).toBeInTheDocument();
     expect(calls.some((c) => c.method === 'POST')).toBe(false);
 
     await user.clear(within(panel).getByLabelText(/^Adresse/));
@@ -137,6 +142,27 @@ describe('webhooks tab', () => {
       await within(row).findByText('Zugestellt', undefined, { timeout: 3500 }),
     ).toBeInTheDocument();
   }, 10_000);
+
+  it('says after the first failure that another attempt follows', async () => {
+    const waiting = delivery({ status: 'queued', lastError: 'http_500', responseStatus: 500 });
+    const { user } = await open({ deliveries: [waiting] });
+    const row = await screen.findByRole('row', { name: /CRM/ });
+    expect(within(row).getByText('Neuer Versuch folgt')).toBeInTheDocument();
+    await user.click(row);
+    const panel = await drawer();
+    expect(await within(panel).findByText('Neuer Versuch folgt')).toBeInTheDocument();
+  });
+
+  it('sends only the changed settings', async () => {
+    const { user, calls } = await open();
+    await user.click(await screen.findByRole('row', { name: /CRM/ }));
+    const panel = await drawer();
+    await user.type(within(panel).getByLabelText(/^Name/), ' neu');
+    await user.click(within(panel).getByRole('button', { name: 'Speichern' }));
+    await waitFor(() =>
+      expect(calls.find((c) => c.method === 'PATCH')?.body).toEqual({ name: 'CRM neu' }),
+    );
+  });
 
   it('explains failed deliveries in words', async () => {
     const failed = { status: 'failed' as const, responseStatus: null };

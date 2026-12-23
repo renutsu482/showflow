@@ -70,6 +70,7 @@ describeDb('webhook settings', () => {
     const { form, client } = await setup();
     const created = await client.post(`/forms/${form.id}/webhooks`).send(HOOK);
     expect(created.status).toBe(201);
+    expect(created.headers['cache-control']).toBe('no-store');
     const hook = created.body.webhook;
     expect(hook).toMatchObject({ ...HOOK, formId: form.id, active: true });
     expect(hook.secret).toBe(webhookSecret(ctx.env.WEBHOOK_SIGNING_KEY, hook.id, 1));
@@ -209,7 +210,7 @@ describeDb('webhook settings', () => {
     });
     const hooks = (await client.get(`/forms/${form.id}/webhooks`)).body.webhooks;
     expect(hooks).toHaveLength(1);
-    expect(hooks[0].lastDelivery).toMatchObject({ status: 'queued', attempts: 0 });
+    expect(hooks[0].lastDelivery).toMatchObject({ status: 'queued', lastError: null });
 
     for (let i = 0; i < 9; i++) await client.post(`/webhooks/${webhook.id}/test`);
     expect((await client.post(`/webhooks/${webhook.id}/test`)).status).toBe(429);

@@ -80,7 +80,7 @@ Every screen was reviewed and its findings fixed. The paths below are under `app
 
 Deploy note: run `pnpm db:migrate`; deleting forms needs migration `0008`.
 
-### Phase 7: form builder and webhooks (form builder done, webhooks open)
+### Phase 7: form builder and webhooks (done)
 Approved by the user on 2026-12-23, so the form builder is no longer a "Later" item. Work happens on the branch `phase-7-form-builder`; each part goes to `main` once CI is green. Design and plan are in `docs/superpowers/specs/` and `docs/superpowers/plans/` (`2026-12-23-form-builder-webhooks*`).
 
 - **Done:**
@@ -89,5 +89,9 @@ Approved by the user on 2026-12-23, so the form builder is no longer a "Later" i
   - The widget renders the field list (`apps/widget/src/frame/form.ts`, `validate.ts`, `accent.ts`), and its script and styles carry a version (`apps/api/src/widget/page.ts`).
   - Every form has its own editor page (`apps/web/src/routes/settings/forms/`): field palette, live preview with drag and drop, field settings, form texts and color, embed tab. `Forms.tsx` is only the list; creating a form asks for its name and privacy policy.
   - The widget and the editor preview share the standard texts (`STANDARD_TEXTS` in `packages/shared/src/constants.ts`).
-- **Not started:** webhooks per form (signed, retried, with a delivery list).
-- Deploy note: migration `0009` drops a column. Stop API and worker, migrate, then start the new version.
+  - The editor saves only what was changed in it, so a tab that is open for long does not undo other people's changes (`changedBody`, `rebase` in `forms/draft.ts`).
+  - Webhooks per form (at most 10): API in `apps/api/src/modules/webhooks.ts`, tables in migration `0010_webhooks.sql`, rules in `packages/shared/src/webhooks.ts`. Managing them needs forms: edit, leads: view, personal data access and no branch restriction, so the marketing role cannot.
+  - Delivery (`apps/api/src/webhooks/`): `payload.ts` (documented in the README, only add fields), `sign.ts`, `post.ts` (public https addresses only), `deliver.ts` (six attempts over about 8.5 hours). Deliveries are created with the lead in `widget/intake.ts`; the sweep (`0011_webhook_sweep.sql`) picks up lost ones; erasing a lead cancels waiting ones; `pnpm audit:purge` removes finished ones after 30 days. The sent content is never stored or logged.
+  - Tab "Verknüpfungen" in the form editor (`forms/WebhooksTab.tsx`): settings, signing secret, test, recent deliveries.
+- **Known limits:** nobody is notified when a delivery finally fails, it only shows in the tab; an answer to a question that was removed while the visitor had the form open is dropped.
+- Deploy note: set `WEBHOOK_SIGNING_KEY` (same value for API and worker, keep it) and back up the database. Migration `0009` drops a column: stop API and worker, run `pnpm db:migrate`, then start the new version.
