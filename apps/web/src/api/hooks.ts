@@ -297,6 +297,11 @@ export function useWebhooks(formId: string) {
   return useQuery({
     queryKey: keys.webhooks(formId),
     queryFn: async () => (await api<{ webhooks: Webhook[] }>(`/forms/${formId}/webhooks`)).webhooks,
+    // While a first attempt is running, so that "sending" does not stay on the screen.
+    refetchInterval: ({ state }) =>
+      state.data?.some((w) => w.lastDelivery?.status === 'queued' && w.lastDelivery.attempts < 2)
+        ? 2000
+        : false,
   });
 }
 

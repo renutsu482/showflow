@@ -57,7 +57,10 @@ async function open(
   const { calls } = mockApi({
     'GET /auth/me': ok(options.me ?? makeMe('owner')),
     'GET /forms': ok({ forms: [FORM], embed: { scriptUrl: 'https://api.showflow.example/w.js' } }),
-    'GET /forms/f-website/webhooks': () => ok({ webhooks: hooks }),
+    'GET /forms/f-website/webhooks': () =>
+      ok({
+        webhooks: hooks.map((w) => ({ ...w, lastDelivery: deliveries[0] ?? w.lastDelivery })),
+      }),
     'POST /forms/f-website/webhooks': (body) => {
       const webhook = { ...HOOK, ...(body as object) };
       hooks = [webhook];
@@ -127,7 +130,13 @@ describe('webhooks tab', () => {
     expect(
       await within(panel).findByText('Zugestellt', undefined, { timeout: 3500 }),
     ).toBeInTheDocument();
-  });
+    // The list behind the drawer follows.
+    await user.click(within(panel).getAllByRole('button', { name: 'Schließen' })[0]!);
+    const row = screen.getByRole('row', { name: /CRM/ });
+    expect(
+      await within(row).findByText('Zugestellt', undefined, { timeout: 3500 }),
+    ).toBeInTheDocument();
+  }, 10_000);
 
   it('explains failed deliveries in words', async () => {
     const failed = { status: 'failed' as const, responseStatus: null };
