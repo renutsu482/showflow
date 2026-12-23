@@ -90,7 +90,11 @@ function fillValid() {
 }
 
 describe('widget form', () => {
-  beforeEach(() => vi.restoreAllMocks());
+  beforeEach(() => {
+    vi.restoreAllMocks();
+    // jsdom has no layout and no scrolling.
+    Element.prototype.scrollIntoView = vi.fn();
+  });
 
   it('shows field errors and does not submit an incomplete form', async () => {
     const deps = setup();
@@ -171,6 +175,17 @@ describe('widget form', () => {
     expect(deps.refreshToken).toHaveBeenCalledWith('token-1');
     await submitForm();
     expect(submit.mock.calls[1]![0].token).toBe('token-2');
+  });
+
+  it('scrolls to a message that belongs to no field', async () => {
+    const scroll = vi.mocked(Element.prototype.scrollIntoView);
+    setup({ submit: vi.fn(async () => ({ ok: false as const, status: 500 })) });
+    await submitForm();
+    // The first field with an error has the focus and must stay in view.
+    expect(scroll).not.toHaveBeenCalled();
+    fillValid();
+    await submitForm();
+    expect(scroll.mock.contexts).toEqual([root.querySelector('[role="alert"]')]);
   });
 
   it('hides switched-off fields', () => {

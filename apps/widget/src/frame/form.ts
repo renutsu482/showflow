@@ -368,6 +368,8 @@ export function renderForm(root: HTMLElement, deps: FormDeps): void {
   const showAlert = (message: string | null) => {
     alert.textContent = message ?? '';
     alert.hidden = !message;
+    // The button is far below on long forms. With field errors the first field has the focus.
+    if (message && message !== t.fixErrors) alert.scrollIntoView({ block: 'center' });
   };
 
   const showChanged = () => {
