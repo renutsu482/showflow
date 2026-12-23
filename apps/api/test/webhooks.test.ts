@@ -290,10 +290,11 @@ describeDb('webhook delivery', () => {
     const clock = { now: at };
     const lines: string[] = [];
     const jobs = createMemoryQueue();
+    const mailer = createMemoryMailer();
     const deps: WorkerDeps = {
       env: ctx.env,
       db: ctx.appDb.db,
-      mailer: createMemoryMailer(),
+      mailer,
       sms: createMemorySms(),
       jobs,
       logger: pino(
@@ -308,7 +309,7 @@ describeDb('webhook delivery', () => {
       postWebhook: post,
       now: () => clock.now,
     };
-    return { deps, jobs, clock, lines };
+    return { deps, jobs, clock, lines, mails: mailer.messages };
   }
 
   const answers = (status: number) => vi.fn<WebhookPost>(async () => ({ status }));
@@ -462,8 +463,10 @@ describeDb('webhook delivery', () => {
     // The worker died during the last attempt: it is not repeated forever.
     await ctx.owner.db.update(webhookDeliveries).set({ attempts: 6 });
     const post = answers(200);
-    await deliverWebhook(worker(post).deps, { tenantId: s.tenantId, deliveryId: delivery!.id });
+    const last = worker(post);
+    await deliverWebhook(last.deps, { tenantId: s.tenantId, deliveryId: delivery!.id });
     expect(post).not.toHaveBeenCalled();
+    expect(last.mails).toHaveLength(1);
     expect((await deliveries())[0]).toMatchObject({ status: 'failed', attempts: 6 });
   });
 
@@ -501,6 +504,50 @@ describeDb('webhook delivery', () => {
       lastError: 'blocked_address',
     });
     expect(jobs.jobs).toEqual([]);
+  });
+
+  it('tells the owner once per outage that requests are not delivered', async () => {
+    const s = await setup();
+    await createMember(ctx, s.weber, 'tobias@weber.example', 'marketing');
+    const blocked: WebhookPost = async () => {
+      throw new BlockedAddressError('Address is not public');
+    };
+    const { deps, clock, mails } = worker(blocked);
+    const fail = async () => {
+      await submit(s.hamburg.id);
+      const next = (await deliveries()).find((d) => d.status === 'queued')!;
+      await deliverWebhook(deps, { tenantId: s.tenantId, deliveryId: next.id });
+    };
+    await fail();
+    expect(mails.map((m) => m.to)).toEqual(['jonas@weber.example']);
+    expect(mails[0]!.subject).toContain('CRM');
+    expect(mails[0]!.text).toContain(`/settings/forms/${s.form.id}`);
+    expect(mails[0]!.text).not.toContain('secret-path');
+    expect(mails[0]!.text).not.toContain('Anna');
+
+    clock.now = new Date(clock.now.getTime() + 60 * MINUTE);
+    await fail();
+    expect(mails).toHaveLength(1);
+    clock.now = new Date(clock.now.getTime() + 25 * 60 * MINUTE);
+    await fail();
+    expect(mails).toHaveLength(2);
+  });
+
+  it('sends no email for a failed test or an attempt that is repeated', async () => {
+    const s = await setup();
+    const client = api(ctx, await login(ctx, 'jonas@weber.example'));
+    const { deliveryId } = (await client.post(`/webhooks/${s.hook.id}/test`)).body;
+    const test = worker(async () => {
+      throw new BlockedAddressError('Address is not public');
+    });
+    await deliverWebhook(test.deps, { tenantId: s.tenantId, deliveryId });
+    expect((await deliveries())[0]).toMatchObject({ status: 'failed' });
+
+    await submit(s.hamburg.id);
+    const next = (await deliveries()).find((d) => d.status === 'queued')!;
+    const first = worker(answers(500));
+    await deliverWebhook(first.deps, { tenantId: s.tenantId, deliveryId: next.id });
+    expect([...test.mails, ...first.mails]).toEqual([]);
   });
 
   it('sends fictional data for a test', async () => {

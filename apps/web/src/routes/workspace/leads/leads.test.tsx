@@ -54,6 +54,7 @@ const DETAIL: LeadDetail = {
     duplicateOf: null,
     repeatCount: 0,
     acknowledgedBy: null,
+    interestLabel: null,
     answers: [],
   },
   consents: [
@@ -317,6 +318,23 @@ describe('leads workspace', () => {
         notifyCustomer: true,
       }),
     );
+  });
+});
+
+describe('interest in the request drawer', () => {
+  it.each([
+    ['Welcher Raum?', 'Welcher Raum?'],
+    [null, 'Interesse'],
+  ])('is labelled as the form asked it (%s)', async (interestLabel, shown) => {
+    mockApi({
+      'GET /auth/me': ok(makeMe('owner')),
+      'GET /locations': ok({ locations: LOCATIONS }),
+      'GET /leads': ok({ leads: [ANNA], total: 1, page: 1, pageSize: 50 }),
+      'GET /leads/lead-anna': ok({ ...DETAIL, lead: { ...DETAIL.lead, interestLabel } }),
+    });
+    renderApp('/leads?lead=lead-anna');
+    const term = await screen.findByText(shown, { selector: 'dt' });
+    expect(term.nextElementSibling).toHaveTextContent('Küche');
   });
 });
 

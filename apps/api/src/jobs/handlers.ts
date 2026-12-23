@@ -75,7 +75,7 @@ async function recipientOf(tx: Transaction, membershipId: string | null) {
   return row ?? null;
 }
 
-async function owners(tx: Transaction, tenantId: string): Promise<Recipient[]> {
+export async function owners(tx: Transaction, tenantId: string): Promise<Recipient[]> {
   return tx
     .select({ userId: users.id, email: users.email, phone: users.phone, locale: users.locale })
     .from(memberships)
@@ -365,6 +365,7 @@ export async function sendNotification(deps: WorkerDeps, job: NotificationJob): 
         preferredDate: lead.preferredDate,
         timeWindow: lead.timeWindow,
         interest: lead.interest,
+        interestLabel: lead.interestLabel,
         channel: lead.channel,
         createdAt: lead.createdAt,
         duplicateOf,

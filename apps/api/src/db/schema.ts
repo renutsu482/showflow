@@ -319,6 +319,8 @@ export const leads = pgTable(
     preferredDate: date({ mode: 'string' }),
     timeWindow: text().$type<TimeWindow>(),
     interest: text(),
+    /** What the form called the interest, if not by its standard label. */
+    interestLabel: text(),
     /** Answers to own questions as asked; personal data like name and email. */
     answers: jsonb().$type<LeadAnswer[]>().notNull().default([]),
     locale: text().$type<Locale>().notNull().default('de'),

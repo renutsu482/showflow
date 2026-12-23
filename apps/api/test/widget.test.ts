@@ -341,15 +341,34 @@ describeDb('widget and lead intake', () => {
     expect(converted[0]![2]!.options.map((o) => o.de)).toEqual(['Küche', 'Bad']);
   });
 
-  it('drops values of switched-off fields', async () => {
+  it('refuses values of removed fields instead of losing them', async () => {
     const s = await setup({
       fields: DEFAULT_FORM_FIELDS.filter(
         (f) => f.type !== 'preferredDate' && f.type !== 'interest',
       ),
     });
-    expect((await submit(lead(s))).status).toBe(201);
-    const [stored] = await storedLeads();
-    expect(stored).toMatchObject({ preferredDate: null, timeWindow: null, interest: null });
+    const removed = async (values: Record<string, unknown>) => {
+      const empty = { preferredDate: null, timeWindow: null, interest: null };
+      const res = await submit(lead(s, { ...empty, ...values }));
+      return res.status === 201 ? null : res.body.error.details[0].path;
+    };
+    expect(await removed({ timeWindow: 'afternoon' })).toBe('fields.preferredDate');
+    expect(await removed({ interest: 'Küche' })).toBe('fields.interest');
+    expect(await removed({ answers: { f_budget001: 15000 } })).toBe('answers.f_budget001');
+    expect(await storedLeads()).toHaveLength(0);
+    expect(await removed({})).toBeNull();
+  });
+
+  it('stores what the form called the interest', async () => {
+    const s = await setup({
+      fields: DEFAULT_FORM_FIELDS.map((f) =>
+        f.type === 'interest' ? { ...f, label: { de: 'Welcher Raum?', en: '' } } : f,
+      ),
+    });
+    await submit(lead(s));
+    await ctx.owner.db.update(forms).set({ fields: DEFAULT_FORM_FIELDS });
+    await submit(lead(s));
+    expect((await storedLeads()).map((l) => l.interestLabel)).toEqual(['Welcher Raum?', null]);
   });
 
   it('keeps leads of one tenant invisible to another', async () => {

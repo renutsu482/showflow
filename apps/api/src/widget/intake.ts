@@ -47,7 +47,7 @@ export interface IntakeResult {
 /**
  * Stores a widget request as a lead with its consents, first events and webhook
  * deliveries, in the form's tenant. Field rules follow the form's field list; values of fields it
- * does not have are dropped.
+ * no longer has are refused, so the widget offers to load the changed form.
  */
 export async function createLeadFromWidget(
   db: Database,
@@ -59,9 +59,11 @@ export async function createLeadFromWidget(
   const dateField = form.fields.find((f) => f.type === 'preferredDate');
   const interestField = form.fields.find((f) => f.type === 'interest');
 
-  const preferredDate = dateField ? body.preferredDate : null;
-  const timeWindow = dateField ? body.timeWindow : null;
-  const interest = interestField ? body.interest : null;
+  const { preferredDate, timeWindow, interest } = body;
+  if (!dateField && (preferredDate || timeWindow)) {
+    throw invalid('fields.preferredDate', 'Unknown field');
+  }
+  if (!interestField && interest) throw invalid('fields.interest', 'Unknown field');
   if (dateField?.required && !preferredDate) throw invalid('preferredDate', 'Required');
   if (interestField?.required && !interest) throw invalid('interest', 'Required');
   if (interest && !interestField?.options.some((o) => o.de === interest)) {
@@ -127,6 +129,7 @@ export async function createLeadFromWidget(
         preferredDate,
         timeWindow,
         interest,
+        interestLabel: interest ? interestField?.label.de.trim() || null : null,
         answers: own.answers,
         locale: body.locale,
         ...body.attribution,

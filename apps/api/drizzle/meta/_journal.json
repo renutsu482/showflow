@@ -85,6 +85,13 @@
       "when": 1798030651338,
       "tag": "0011_webhook_sweep",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1798032501514,
+      "tag": "0012_interest_label",
+      "breakpoints": true
     }
   ]
 }

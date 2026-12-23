@@ -63,7 +63,7 @@ function setup(overrides: Partial<FormDeps> = {}) {
     submit: vi.fn(async () => ({ ok: true as const })),
     refreshToken: vi.fn(async () => 'token-2'),
     onSubmitted: vi.fn(),
-    reload: vi.fn(),
+    reload: vi.fn(async () => undefined),
     ...overrides,
   };
   renderForm(root, deps);
@@ -291,7 +291,7 @@ describe('widget form', () => {
   });
 
   it.each(['answers.f_new000001', 'answers.f_sele00001', 'interest', 'preferredDate'])(
-    'asks to reload when the form was changed meanwhile (%s)',
+    'offers to load a form that was changed meanwhile (%s)',
     async (path) => {
       const deps = setup({
         config: {
@@ -314,6 +314,73 @@ describe('widget form', () => {
       expect(deps.reload).toHaveBeenCalled();
     },
   );
+
+  it('keeps what was typed when the changed form is loaded', async () => {
+    const reload = vi.fn(async (_typed: FormData) => undefined);
+    setup({
+      config: withQuestions,
+      reload,
+      submit: vi.fn(async () => ({
+        ok: false as const,
+        status: 400,
+        code: 'validation_error',
+        fields: [{ path: 'fields.preferredDate' }],
+      })),
+    });
+    fillValid();
+    setValue('f_numb00001', '15000');
+    setValue('f_sele00001', 'Holz');
+    root.querySelector<HTMLInputElement>('input[name="f_mult00001"][value="Matt"]')!.checked = true;
+    root.querySelector<HTMLInputElement>('input[name="timeWindow"][value="midday"]')!.checked =
+      true;
+    byId<HTMLInputElement>('f_chec00001').checked = true;
+    byId<HTMLInputElement>('privacy').checked = true;
+    await submitForm();
+    root.querySelector<HTMLButtonElement>('[role="alert"] button')!.click();
+    const typed = reload.mock.calls[0]![0];
+
+    // "Holz" is no longer offered and one question is gone.
+    setup({
+      typed,
+      config: {
+        ...withQuestions,
+        fields: withQuestions.fields
+          .filter((f) => f.id !== 'f_numb00001')
+          .map((f) => (f.id === 'f_sele00001' ? { ...f, options: [text('Matt')] } : f)),
+      },
+    });
+    const value = (id: string) => byId<HTMLInputElement>(id).value;
+    expect(['locationId', 'interest', 'email', 'f_sele00001'].map(value)).toEqual([
+      'l-be',
+      'Küche',
+      'anna@example.com',
+      '',
+    ]);
+    const checked = [...root.querySelectorAll<HTMLInputElement>('input:checked')].map(
+      (i) => `${i.name}=${i.value}`,
+    );
+    // Consent is given anew: its text may have changed too.
+    expect(checked).toEqual(['timeWindow=midday', 'f_mult00001=Matt', 'f_chec00001=on']);
+  });
+
+  it('keeps the form when the changed one cannot be loaded', async () => {
+    setup({
+      reload: vi.fn(async () => Promise.reject(new Error('offline'))),
+      submit: vi.fn(async () => ({
+        ok: false as const,
+        status: 400,
+        code: 'validation_error',
+        fields: [{ path: 'interest' }],
+      })),
+    });
+    fillValid();
+    await submitForm();
+    root.querySelector<HTMLButtonElement>('[role="alert"] button')!.click();
+    await vi.waitFor(() =>
+      expect(root.querySelector('[role="alert"]')!.textContent).toBe(MESSAGES.de.failed),
+    );
+    expect(byId<HTMLInputElement>('email').value).toBe('anna@example.com');
+  });
 
   it('sets the accent color', () => {
     setup({ config: { ...config, accentColor: '#0B4F7C' } });

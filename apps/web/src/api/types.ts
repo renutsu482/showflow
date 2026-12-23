@@ -250,6 +250,8 @@ export interface LeadDetail {
     duplicateOf: { id: string; createdAt: string } | null;
     repeatCount: number;
     acknowledgedBy: string | null;
+    /** What the form called the interest; null for the standard label. */
+    interestLabel: string | null;
     /** Answers to the form's own questions; values are null without access to personal data. */
     answers: LeadAnswer[];
   };

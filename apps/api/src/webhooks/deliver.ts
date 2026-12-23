@@ -3,7 +3,7 @@
  * call is an expected result, and its retries reach over hours.
  */
 import { CONSENT_KINDS, type ConsentKind } from '@showflow/shared';
-import { and, eq, lt } from 'drizzle-orm';
+import { and, eq, gt, isNotNull, lt } from 'drizzle-orm';
 
 import { withContext, type Database, type Transaction } from '../db/client.js';
 import {
@@ -11,11 +11,13 @@ import {
   leadConsents,
   leads,
   locations,
+  tenants,
   webhookDeliveries,
   webhooks,
 } from '../db/schema.js';
-import type { WorkerDeps } from '../jobs/handlers.js';
+import { owners, type WorkerDeps } from '../jobs/handlers.js';
 import { QUEUES, type WebhookJob } from '../jobs/queue.js';
+import { webhookFailedEmail } from '../mail/templates.js';
 import { sampleLead, webhookPayload, type PayloadSource } from './payload.js';
 import { BlockedAddressError, WebhookTimeoutError } from './post.js';
 import { signature, webhookSecret } from './sign.js';
@@ -29,6 +31,8 @@ const CLAIM_MS = 2 * 60_000;
 /** The first due time comes from the database, whose clock may differ from the worker's. */
 const CLOCK_SKEW_MS = 10_000;
 const KEEP_DAYS = 30;
+/** An outage is over when no delivery has failed for this long. */
+const OUTAGE_MS = 24 * 3_600_000;
 
 type Lead = typeof leads.$inferSelect;
 
@@ -50,7 +54,65 @@ async function payloadSource(tx: Transaction, lead: Lead): Promise<PayloadSource
   return { lead, location: location ?? null, consents };
 }
 
-/** Reserves the delivery for this attempt and builds the request; null if nothing is to do. */
+/**
+ * Emails the owners that a request was not delivered, once per outage. Best effort: the
+ * failure also shows in the form's webhooks tab.
+ */
+async function reportFailure(deps: WorkerDeps, job: WebhookJob): Promise<void> {
+  try {
+    const mails = await withContext(deps.db, { tenantId: job.tenantId }, async (tx) => {
+      const [failed] = await tx
+        .select({
+          webhookId: webhooks.id,
+          webhookName: webhooks.name,
+          formId: forms.id,
+          formName: forms.name,
+          tenantName: tenants.name,
+          finishedAt: webhookDeliveries.finishedAt,
+        })
+        .from(webhookDeliveries)
+        .innerJoin(webhooks, eq(webhooks.id, webhookDeliveries.webhookId))
+        .innerJoin(forms, eq(forms.id, webhooks.formId))
+        .innerJoin(tenants, eq(tenants.id, webhookDeliveries.tenantId))
+        .where(
+          and(
+            eq(webhookDeliveries.id, job.deliveryId),
+            eq(webhookDeliveries.status, 'failed'),
+            // Not for tests: whoever sent one sees the result.
+            isNotNull(webhookDeliveries.leadId),
+          ),
+        )
+        .limit(1);
+      if (!failed?.finishedAt) return [];
+      const [earlier] = await tx
+        .select({ id: webhookDeliveries.id })
+        .from(webhookDeliveries)
+        .where(
+          and(
+            eq(webhookDeliveries.webhookId, failed.webhookId),
+            eq(webhookDeliveries.status, 'failed'),
+            isNotNull(webhookDeliveries.leadId),
+            lt(webhookDeliveries.finishedAt, failed.finishedAt),
+            gt(webhookDeliveries.finishedAt, new Date(failed.finishedAt.getTime() - OUTAGE_MS)),
+          ),
+        )
+        .limit(1);
+      if (earlier) return [];
+      const url = new URL(`/settings/forms/${failed.formId}`, deps.env.APP_BASE_URL).href;
+      return (await owners(tx, job.tenantId)).map(({ email, locale }) =>
+        webhookFailedEmail({ ...failed, to: email, locale, url }),
+      );
+    });
+    for (const mail of mails) await deps.mailer.send(mail);
+  } catch (err) {
+    deps.logger.error({ err, deliveryId: job.deliveryId }, 'could not report failed webhook');
+  }
+}
+
+/**
+ * Reserves the delivery for this attempt and builds the request; null if nothing is to do,
+ * 'failed' if it was given up.
+ */
 async function claim(deps: WorkerDeps, job: WebhookJob, at: Date) {
   return withContext(deps.db, { tenantId: job.tenantId }, async (tx) => {
     const [delivery] = await tx
@@ -67,7 +129,7 @@ async function claim(deps: WorkerDeps, job: WebhookJob, at: Date) {
         .update(webhookDeliveries)
         .set({ status, finishedAt: at })
         .where(eq(webhookDeliveries.id, delivery.id));
-      return null;
+      return status === 'failed' ? ('failed' as const) : null;
     };
     // Only after a worker died during the last attempt.
     if (delivery.attempts >= MAX_ATTEMPTS) return finish('failed');
@@ -127,6 +189,10 @@ export async function deliverWebhook(deps: WorkerDeps, job: WebhookJob): Promise
   const now = () => (deps.now ? deps.now() : new Date());
   const call = await claim(deps, job, now());
   if (!call) return;
+  if (call === 'failed') {
+    await reportFailure(deps, job);
+    return;
+  }
 
   let responseStatus: number | null = null;
   let error: string | null;
@@ -165,6 +231,8 @@ export async function deliverWebhook(deps: WorkerDeps, job: WebhookJob): Promise
       startAfter: nextAttemptAt,
       singletonKey: job.deliveryId,
     });
+  } else if (error !== null) {
+    await reportFailure(deps, job);
   }
 }
 

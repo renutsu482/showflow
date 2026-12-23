@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
-import { formatDateTime, invitationEmail, passwordResetEmail } from './templates.js';
+import {
+  formatDateTime,
+  invitationEmail,
+  passwordResetEmail,
+  webhookFailedEmail,
+} from './templates.js';
 
 describe('formatDateTime', () => {
   it('uses German format and Europe/Berlin time', () => {
@@ -34,6 +39,26 @@ describe('invitationEmail', () => {
   it('escapes HTML in names', () => {
     const mail = invitationEmail({ ...params, locale: 'de', tenantName: '<b>X</b>' });
     expect(mail.html).not.toContain('<b>X</b>');
+  });
+});
+
+describe('webhookFailedEmail', () => {
+  const params = {
+    to: 'jonas@example.com',
+    tenantName: 'Küchenstudio Weber',
+    webhookName: 'CRM',
+    formName: 'Website',
+    url: 'http://localhost:5173/settings/forms/1',
+  };
+
+  it('names the webhook and the form and links to the form', () => {
+    const mail = webhookFailedEmail({ ...params, locale: 'de' });
+    expect(mail.subject).toBe('Verknüpfung „CRM“ funktioniert nicht');
+    expect(mail.text).toContain('„Website“');
+    expect(mail.text).toContain(params.url);
+    expect(webhookFailedEmail({ ...params, locale: 'en' }).subject).toBe(
+      'Webhook "CRM" is not working',
+    );
   });
 });
 

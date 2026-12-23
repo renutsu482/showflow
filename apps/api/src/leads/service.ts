@@ -216,6 +216,7 @@ export async function leadDetail(tx: Transaction, ctx: TenantContext, id: string
       preferredDate: lead.preferredDate,
       timeWindow: lead.timeWindow,
       interest: lead.interest,
+      interestLabel: lead.interestLabel,
       // The questions may stay visible; what the customer wrote is personal data.
       answers: ctx.role.piiAccess
         ? lead.answers

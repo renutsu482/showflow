@@ -28,7 +28,8 @@ const de = {
   rateLimited: 'Zu viele Anfragen. Bitte versuchen Sie es später noch einmal.',
   failed: 'Die Anfrage konnte nicht gesendet werden. Bitte versuchen Sie es noch einmal.',
   fixErrors: 'Bitte prüfen Sie die markierten Felder.',
-  formChanged: 'Das Formular wurde geändert. Bitte laden Sie es neu.',
+  formChanged:
+    'Das Formular wurde inzwischen geändert. Bitte laden Sie es neu, Ihre Angaben bleiben erhalten.',
   reload: 'Neu laden',
 };
 
@@ -62,7 +63,8 @@ const en: Messages = {
   rateLimited: 'Too many requests. Please try again later.',
   failed: 'Your request could not be sent. Please try again.',
   fixErrors: 'Please check the highlighted fields.',
-  formChanged: 'The form was changed. Please load it again.',
+  formChanged:
+    'The form has been changed in the meantime. Please reload it, your entries are kept.',
   reload: 'Reload',
 };
 

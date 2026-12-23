@@ -78,19 +78,27 @@ async function start(): Promise<void> {
     message((err as { status?: number }).status === 403 ? t.notAllowed : t.unavailable, 'alert');
     return;
   }
+  show(config);
+}
+
+function show(config: FormConfig, typed?: FormData): void {
   if (config.locations.length === 0) {
     message(t.noLocations, 'alert');
     return;
   }
   renderForm(root, {
     config,
+    typed,
     t,
     parentOrigin,
     attribution: () => attribution,
     submit,
     refreshToken: async () => (await loadConfig()).token,
     onSubmitted: () => post({ type: WIDGET_MESSAGE.submitted }),
-    reload: () => location.reload(),
+    reload: async (typed) => {
+      // The old token stays: a new one would make a quick second attempt look like a bot.
+      show({ ...(await loadConfig()), token: config.token }, typed);
+    },
   });
 }
 

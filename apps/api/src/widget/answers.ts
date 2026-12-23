@@ -47,14 +47,26 @@ function readValue(field: FormField, raw: unknown): AnswerValue | null | undefin
 
 /**
  * Checks the answers to a form's own questions. They are stored with the question as it
- * was asked, so later changes of the form do not alter them. Answers to fields the form no
- * longer has are ignored: the customer may have opened it before the change.
+ * was asked, so later changes of the form do not alter them. An answer to a question that
+ * was removed after the customer opened the form is an issue too, so it is not lost silently.
  */
+const isEmpty = (raw: unknown) =>
+  raw === null ||
+  raw === undefined ||
+  raw === false ||
+  (typeof raw === 'string' && !raw.trim()) ||
+  (Array.isArray(raw) && raw.length === 0);
+
 export function readAnswers(fields: FormField[], raw: Record<string, unknown>): AnswerResult {
   const answers: LeadAnswer[] = [];
   const issues: { path: string; message: string }[] = [];
-  for (const field of fields) {
-    if (isBuiltIn(field.type) || isContent(field.type)) continue;
+  const questions = fields.filter((f) => !isBuiltIn(f.type) && !isContent(f.type));
+  for (const [id, value] of Object.entries(raw)) {
+    if (!isEmpty(value) && !questions.some((f) => f.id === id)) {
+      issues.push({ path: `answers.${id}`, message: 'Unknown question' });
+    }
+  }
+  for (const field of questions) {
     const path = `answers.${field.id}`;
     const value = readValue(field, Object.hasOwn(raw, field.id) ? raw[field.id] : undefined);
     if (value === undefined) issues.push({ path, message: 'Invalid answer' });

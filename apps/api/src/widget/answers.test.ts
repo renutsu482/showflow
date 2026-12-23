@@ -52,12 +52,17 @@ describe('readAnswers', () => {
     });
   });
 
-  it('ignores answers to unknown fields and content', () => {
-    const fields = [...DEFAULT_FORM_FIELDS, question('f_heading1', 'heading')];
-    expect(readAnswers(fields, { f_heading1: 'x', f_removed1: 'x', name: 'x' })).toEqual({
-      ok: true,
-      answers: [],
-    });
+  it('reports answers to questions the form no longer has', () => {
+    const fields = [...DEFAULT_FORM_FIELDS, question('f_comment1', 'text')];
+    expect(paths(fields, { f_removed1: 'x', f_removed2: 0, f_comment1: 'x' })).toEqual([
+      'answers.f_removed1',
+      'answers.f_removed2',
+    ]);
+  });
+
+  it('ignores removed questions that were left empty', () => {
+    const raw = { f_removed1: false, f_removed2: ' ', f_removed3: [], f_removed4: null };
+    expect(readAnswers(DEFAULT_FORM_FIELDS, raw)).toEqual({ ok: true, answers: [] });
   });
 
   it('reports a missing required answer', () => {

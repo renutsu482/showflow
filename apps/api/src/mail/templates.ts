@@ -67,6 +67,41 @@ export function invitationEmail(params: {
   );
 }
 
+export function webhookFailedEmail(params: {
+  to: string;
+  locale: Locale;
+  tenantName: string;
+  webhookName: string;
+  formName: string;
+  url: string;
+}): MailMessage {
+  const { webhookName, formName } = params;
+  if (params.locale === 'en') {
+    return render(
+      params.to,
+      `Webhook "${webhookName}" is not working`,
+      [
+        `Showflow could not send a request from the form "${formName}" to the webhook "${webhookName}" and has stopped trying for this request.`,
+        'The request itself is stored in Showflow. Please check the webhook in the "Connections" tab of the form; the reason is listed there.',
+        'You will not get another email about this while the problem lasts.',
+      ],
+      { label: 'Open form', url: params.url },
+      `You receive this message as the owner of ${params.tenantName}.`,
+    );
+  }
+  return render(
+    params.to,
+    `Verknüpfung „${webhookName}“ funktioniert nicht`,
+    [
+      `Showflow konnte eine Anfrage aus dem Formular „${formName}“ nicht an die Verknüpfung „${webhookName}“ senden und versucht es für diese Anfrage nicht weiter.`,
+      'Die Anfrage selbst ist in Showflow gespeichert. Bitte prüfen Sie die Verknüpfung im Formular unter „Verknüpfungen“; dort steht auch der Grund.',
+      'Solange die Störung anhält, erhalten Sie dazu keine weitere E-Mail.',
+    ],
+    { label: 'Formular öffnen', url: params.url },
+    `Sie erhalten diese Nachricht als Inhaber von ${params.tenantName}.`,
+  );
+}
+
 export function passwordResetEmail(params: {
   to: string;
   locale: Locale;

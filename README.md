@@ -196,7 +196,8 @@ therefore cannot see them.
 - **Request.** `POST` with `Content-Type: application/json`, `X-Showflow-Delivery` (the same id on
   every attempt, use it to ignore repeats) and `X-Showflow-Signature`.
 - **Answer.** Any 2xx status within the time limit counts as delivered. Otherwise the worker tries
-  again after 1, 5, 30, 120 and 360 minutes, then gives up. Redirects are not followed.
+  again after 1, 5, 30, 120 and 360 minutes, then gives up and emails the owners, once per
+  outage. Redirects are not followed.
 - **Addresses.** `https` on the standard port only. Private and local addresses are refused when
   sending, after the name has been resolved.
 - **Privacy.** The sent content is neither stored nor logged. Erasing a request cancels waiting

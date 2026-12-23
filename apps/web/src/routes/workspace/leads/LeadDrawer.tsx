@@ -334,7 +334,7 @@ function LeadBody({
           <dd>
             <PreferredTime lead={lead} />
           </dd>
-          <dt>{t('leads.fields.interest')}</dt>
+          <dt>{lead.interestLabel ?? t('leads.fields.interest')}</dt>
           <dd>{lead.interest ?? t('common.notSet')}</dd>
           <dt>{t('leads.columns.received')}</dt>
           <dd>{formatDateTime(lead.createdAt)}</dd>

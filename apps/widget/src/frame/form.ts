@@ -15,8 +15,10 @@ export interface FormDeps {
   /** Fetches a fresh load token after the form expired. */
   refreshToken: () => Promise<string>;
   onSubmitted: () => void;
-  /** Loads the form again, after the business changed it. */
-  reload: () => void;
+  /** Shows the form as it is now, after the business changed it, with what was typed. */
+  reload: (typed: FormData) => Promise<void>;
+  /** Input to start with, by control name. */
+  typed?: FormData;
 }
 
 const fill = (text: string, company: string) => text.replaceAll('{company}', company);
@@ -345,6 +347,24 @@ export function renderForm(root: HTMLElement, deps: FormDeps): void {
 
   root.replaceChildren(form);
 
+  if (deps.typed) {
+    for (const [name, nodes] of controls) {
+      // Consent is given anew: its text may have changed as well.
+      if (Object.hasOwn(config.consents, name)) continue;
+      const typed = deps.typed.getAll(name).map(String);
+      for (const node of nodes) {
+        if (node instanceof HTMLInputElement && /^(checkbox|radio)$/.test(node.type)) {
+          node.checked = typed.includes(node.value);
+        } else if (node instanceof HTMLSelectElement) {
+          const option = [...node.options].find((o) => typed.includes(o.value));
+          if (option) node.value = option.value;
+        } else if (node instanceof HTMLInputElement || node instanceof HTMLTextAreaElement) {
+          node.value = typed[0] ?? '';
+        }
+      }
+    }
+  }
+
   const showAlert = (message: string | null) => {
     alert.textContent = message ?? '';
     alert.hidden = !message;
@@ -352,7 +372,9 @@ export function renderForm(root: HTMLElement, deps: FormDeps): void {
 
   const showChanged = () => {
     const again = el('button', { type: 'button', class: 'reload', text: t.reload });
-    again.addEventListener('click', deps.reload);
+    again.addEventListener('click', () => {
+      deps.reload(new FormData(form)).catch(() => showAlert(t.failed));
+    });
     showAlert(t.formChanged);
     alert.append(' ', again);
   };

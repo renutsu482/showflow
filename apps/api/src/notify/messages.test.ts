@@ -16,6 +16,7 @@ const lead: LeadInfo = {
   preferredDate: '2027-01-15',
   timeWindow: 'afternoon',
   interest: 'Küche',
+  interestLabel: null,
   channel: 'google',
   createdAt: new Date('2026-12-21T09:15:00Z'),
   duplicateOf: null,
@@ -50,6 +51,24 @@ describe('notification messages', () => {
     expect(mail.text).toContain('Eingegangen: 21.12.2026, 10:15');
     expect(mail.text).toContain(`Anfrage bestätigen: ${ackUrl}`);
     expect(mail.html).toContain(`href="${ackUrl}"`);
+  });
+
+  it('calls the interest what the form called it', () => {
+    const renamed = { ...lead, interestLabel: 'Welcher Raum?' };
+    const text = (l: LeadInfo) => [
+      staffEmail({
+        to: 'lars@weber.example',
+        locale: 'de',
+        kind: 'new_lead',
+        lead: l,
+        branch,
+        ackUrl,
+        escalationMinutes: 15,
+      }).text,
+      customerEmail({ locale: 'de', lead: l, branch, ics: null }).text,
+    ];
+    for (const mail of text(renamed)) expect(mail).toContain('Welcher Raum?: Küche');
+    for (const mail of text(lead)) expect(mail).toContain('Interesse: Küche');
   });
 
   it('marks escalations and repeat requests', () => {

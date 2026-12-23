@@ -95,6 +95,8 @@ export interface LeadInfo {
   preferredDate: string | null;
   timeWindow: TimeWindow | null;
   interest: string | null;
+  /** The form's own label for the interest; null for the standard one. */
+  interestLabel: string | null;
   channel: string;
   createdAt: Date;
   /** Time of the earlier request when this one is a duplicate. */
@@ -110,6 +112,9 @@ export interface BranchInfo {
 
 const branchName = (b: BranchInfo, locale: Locale) =>
   b.locationName ?? (locale === 'de' ? 'ohne Filiale' : 'no branch');
+
+const interestRow = (lead: LeadInfo, standardLabel: string): Array<[string, string]> =>
+  lead.interest ? [[lead.interestLabel ?? standardLabel, lead.interest]] : [];
 
 export type StaffKind = 'new_lead' | 'escalation';
 
@@ -149,7 +154,7 @@ export function staffEmail(params: {
         ['Telefon', lead.phone],
         ['E-Mail', lead.email],
         ...(time ? ([['Wunschtermin', time]] as Array<[string, string]>) : []),
-        ...(lead.interest ? ([['Interesse', lead.interest]] as Array<[string, string]>) : []),
+        ...interestRow(lead, 'Interesse'),
         ['Filiale', where],
         ['Eingegangen', received],
         ['Kanal', lead.channel],
@@ -180,7 +185,7 @@ export function staffEmail(params: {
       ['Phone', lead.phone],
       ['Email', lead.email],
       ...(time ? ([['Preferred time', time]] as Array<[string, string]>) : []),
-      ...(lead.interest ? ([['Interested in', lead.interest]] as Array<[string, string]>) : []),
+      ...interestRow(lead, 'Interested in'),
       ['Branch', where],
       ['Received', received],
       ['Channel', lead.channel],
@@ -234,7 +239,7 @@ export function customerEmail(params: {
           details: [
             ['Filiale', branch.address ? `${where}, ${branch.address}` : where],
             ...(time ? ([['Wunschtermin', time]] as Array<[string, string]>) : []),
-            ...(lead.interest ? ([['Interesse', lead.interest]] as Array<[string, string]>) : []),
+            ...interestRow(lead, 'Interesse'),
           ],
           footer: `Diese E-Mail wurde automatisch versendet, weil Sie auf der Website von ${branch.tenantName} einen Termin angefragt haben.`,
         })
@@ -249,9 +254,7 @@ export function customerEmail(params: {
           details: [
             ['Branch', branch.address ? `${where}, ${branch.address}` : where],
             ...(time ? ([['Preferred time', time]] as Array<[string, string]>) : []),
-            ...(lead.interest
-              ? ([['Interested in', lead.interest]] as Array<[string, string]>)
-              : []),
+            ...interestRow(lead, 'Interested in'),
           ],
           footer: `This email was sent automatically because you requested an appointment on the website of ${branch.tenantName}.`,
         });
