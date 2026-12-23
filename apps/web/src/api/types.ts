@@ -1,6 +1,7 @@
 import type {
   AppointmentStatus,
   ChannelType,
+  FormDesign,
   FormField,
   FormTexts,
   LeadAnswer,
@@ -127,6 +128,7 @@ export interface WidgetForm {
   fields: FormField[];
   texts: FormTexts;
   accentColor: string;
+  design: FormDesign;
   createdAt: string;
   updatedAt: string;
 }

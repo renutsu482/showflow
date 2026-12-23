@@ -10,6 +10,8 @@ const field = (type: FormField['type'], id: string, options: string[] = []): For
   help: { de: '', en: '' },
   required: false,
   options: options.map((de) => ({ de, en: '' })),
+  width: 'full',
+  placeholder: { de: '', en: '' },
 });
 
 const delivery = { id: 'd-1', leadId: null, createdAt: new Date('2026-12-23T10:00:00Z') };

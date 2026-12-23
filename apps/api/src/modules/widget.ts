@@ -116,6 +116,7 @@ export function widgetRouter(deps: AppDeps): Router {
       fields: form.fields,
       texts: form.texts,
       accentColor: form.accentColor,
+      design: form.design,
       timeWindows: TIME_WINDOWS,
       privacyPolicyUrl: form.privacyPolicyUrl,
       dateRange: { min: today, max: addDays(today, MAX_PREFERRED_DATE_DAYS) },

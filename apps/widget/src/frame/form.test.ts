@@ -1,4 +1,4 @@
-import type { FormField } from '@showflow/shared/constants';
+import { DEFAULT_DESIGN, type FormField } from '@showflow/shared/constants';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { renderForm, type FormDeps } from './form';
@@ -17,6 +17,8 @@ const field = (
   help: text(),
   required: false,
   options: [],
+  width: 'full',
+  placeholder: text(),
   ...overrides,
 });
 const builtIn = (type: FormField['type'], overrides: Partial<FormField> = {}) =>
@@ -35,11 +37,12 @@ const config: FormConfig = {
     builtIn('preferredDate', { required: false }),
     builtIn('interest', { options: [text('Küche', 'Kitchen'), text('Wohnzimmer')] }),
     builtIn('name'),
-    builtIn('email'),
-    builtIn('phone'),
+    builtIn('email', { width: 'half' }),
+    builtIn('phone', { width: 'half' }),
   ],
   texts: { title: text(), intro: text(), button: text(), thanksTitle: text(), thanksText: text() },
   accentColor: '#1E5A47',
+  design: DEFAULT_DESIGN,
   timeWindows: ['morning', 'midday', 'afternoon', 'evening'],
   privacyPolicyUrl: 'https://www.kuechenstudio-weber.example/datenschutz',
   dateRange: { min: '2026-12-21', max: '2027-12-21' },
@@ -218,9 +221,9 @@ describe('widget form', () => {
       (node) => node.id,
     );
     expect(ids).toEqual(['locationId', 'preferredDate', 'interest', 'name', 'email', 'phone']);
-    expect(byId('email').closest('.row')).toBe(byId('phone').closest('.row'));
-    expect(byId('email').closest('.row')).not.toBeNull();
-    expect(byId('name').closest('.row')).toBeNull();
+    expect(byId('email').closest('.w-half')).not.toBeNull();
+    expect(byId('phone').closest('.w-half')).not.toBeNull();
+    expect(byId('name').closest('.w-full')).not.toBeNull();
     expect(root.querySelector('h1')!.textContent).toBe(MESSAGES.de.title);
   });
 
@@ -397,11 +400,39 @@ describe('widget form', () => {
     expect(byId<HTMLInputElement>('email').value).toBe('anna@example.com');
   });
 
+  it('gives every field its share of the row', () => {
+    setup({
+      config: {
+        ...config,
+        fields: [
+          builtIn('locationId'),
+          builtIn('preferredDate', { width: 'half' }),
+          field('f_floor0001', 'multiselect', { width: 'third', options: [text('EG')] }),
+          field('f_hint00001', 'paragraph', { width: 'half', label: text('Hinweis') }),
+        ],
+      },
+    });
+    const cells = [...root.querySelector('.fields')!.children].map((c) =>
+      [...c.classList].find((name) => name.startsWith('w-')),
+    );
+    expect(cells).toEqual(['w-full', 'w-half', 'w-third', 'w-half']);
+  });
+
+  it('shows placeholders in the form language, German when there is none', () => {
+    const fields = [
+      builtIn('name', { placeholder: text('Vor- und Nachname', 'Full name') }),
+      field('f_budget001', 'number', { placeholder: text('z. B. 15000') }),
+    ];
+    setup({ config: { ...config, locale: 'en', fields } });
+    expect(byId<HTMLInputElement>('name').placeholder).toBe('Full name');
+    expect(byId<HTMLInputElement>('f_budget001').placeholder).toBe('z. B. 15000');
+  });
+
   it('sets the accent color', () => {
     setup({ config: { ...config, accentColor: '#0B4F7C' } });
     const style = document.documentElement.style;
     expect(style.getPropertyValue('--color-accent')).toBe('#0B4F7C');
-    expect(style.getPropertyValue('--color-accent-tint')).toMatch(/^rgb\(/);
+    expect(style.getPropertyValue('--color-accent-tint')).toMatch(/^#/);
     document.documentElement.removeAttribute('style');
   });
 });

@@ -8,7 +8,12 @@
  * Nothing is stored in the visitor's browser unless the website calls
  * ShowflowWidget.grantConsent().
  */
-import { WIDGET_MESSAGE, type Attribution } from '@showflow/shared/constants';
+import {
+  DEFAULT_DESIGN,
+  FORM_WIDTH,
+  WIDGET_MESSAGE,
+  type Attribution,
+} from '@showflow/shared/constants';
 
 import { firstTouch, forgetFirstTouch, readAttribution } from './attribution';
 
@@ -63,7 +68,8 @@ export function mount(options: MountOptions): HTMLIFrameElement {
   frame.src = url.toString();
   frame.title = lang === 'en' ? 'Appointment request' : 'Terminanfrage';
   frame.setAttribute('scrolling', 'no');
-  frame.style.cssText = 'display:block;width:100%;max-width:640px;height:720px;border:0;';
+  frame.style.cssText = 'display:block;width:100%;height:720px;border:0;';
+  frame.style.maxWidth = `${DEFAULT_DESIGN.width}px`;
 
   const target = resolveTarget(options.target);
   if (target) target.appendChild(frame);
@@ -78,7 +84,7 @@ export function mount(options: MountOptions): HTMLIFrameElement {
 window.addEventListener('message', (event: MessageEvent) => {
   const entry = mounted.find((m) => m.frame.contentWindow === event.source);
   if (!entry || event.origin !== entry.origin) return;
-  const data = event.data as { type?: string; height?: unknown } | null;
+  const data = event.data as { type?: string; height?: unknown; maxWidth?: unknown } | null;
   switch (data?.type) {
     case WIDGET_MESSAGE.ready:
       sendAttribution(entry);
@@ -86,6 +92,13 @@ window.addEventListener('message', (event: MessageEvent) => {
     case WIDGET_MESSAGE.resize:
       if (typeof data.height === 'number' && data.height > 0) {
         entry.frame.style.height = `${Math.min(Math.ceil(data.height), 5000)}px`;
+      }
+      if (
+        typeof data.maxWidth === 'number' &&
+        data.maxWidth >= FORM_WIDTH.min &&
+        data.maxWidth <= FORM_WIDTH.max
+      ) {
+        entry.frame.style.maxWidth = `${data.maxWidth}px`;
       }
       break;
     case WIDGET_MESSAGE.submitted:

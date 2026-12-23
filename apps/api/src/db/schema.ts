@@ -10,6 +10,7 @@ import type {
   AppointmentStatus,
   ChannelType,
   ConsentKind,
+  FormDesign,
   FormField,
   FormTexts,
   LeadAnswer,
@@ -295,6 +296,13 @@ export const forms = pgTable(
     texts: jsonb().$type<FormTexts>().notNull(),
     /** DEFAULT_ACCENT; written out because drizzle-kit cannot load the shared package. */
     accentColor: text().notNull().default('#1E5A47'),
+    /** DEFAULT_DESIGN, written out for the same reason. */
+    design: jsonb()
+      .$type<FormDesign>()
+      .notNull()
+      .default(
+        sql`'{"width":640,"fieldSize":"medium","spacing":"normal","radius":4,"font":"sans","fontSize":14,"labels":"top","button":"left","border":true,"background":"#FFFFFF","text":"#333333","fieldBackground":"#FFFFFF","fieldBorder":"#EBEBEB"}'::jsonb`,
+      ),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },

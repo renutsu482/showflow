@@ -46,6 +46,13 @@ export type FormFieldType =
   | (typeof QUESTION_TYPES)[number]
   | (typeof CONTENT_TYPES)[number];
 
+/** Fields where a text inside the empty control makes sense. */
+export const PLACEHOLDER_TYPES = ['name', 'email', 'phone', 'text', 'textarea', 'number'] as const;
+
+/** Share of the row. Narrow neighbours that fit share one. */
+export const FIELD_WIDTHS = ['full', 'half', 'third'] as const;
+export type FieldWidth = (typeof FIELD_WIDTHS)[number];
+
 export const MAX_FORM_FIELDS = 40;
 export const MAX_FIELD_OPTIONS = 30;
 
@@ -64,6 +71,8 @@ export interface FormField {
   required: boolean;
   /** For choices. The German text is the stored value. */
   options: LocalText[];
+  width: FieldWidth;
+  placeholder: LocalText;
 }
 
 /** Texts around the fields; empty means the widget's standard text. */
@@ -76,6 +85,65 @@ export interface FormTexts {
 }
 
 export const DEFAULT_ACCENT = '#1E5A47';
+
+export const FIELD_SIZES = ['small', 'medium', 'large'] as const;
+export const FORM_SPACINGS = ['tight', 'normal', 'wide'] as const;
+export const FORM_FONTS = ['sans', 'serif', 'rounded'] as const;
+export const LABEL_POSITIONS = ['top', 'left'] as const;
+export const BUTTON_POSITIONS = ['left', 'center', 'full'] as const;
+
+/** The look of a form, next to its accent color. Sizes are in px, colors #rrggbb. */
+export interface FormDesign {
+  width: number;
+  fieldSize: (typeof FIELD_SIZES)[number];
+  spacing: (typeof FORM_SPACINGS)[number];
+  radius: number;
+  font: (typeof FORM_FONTS)[number];
+  fontSize: number;
+  labels: (typeof LABEL_POSITIONS)[number];
+  button: (typeof BUTTON_POSITIONS)[number];
+  border: boolean;
+  background: string;
+  text: string;
+  fieldBackground: string;
+  fieldBorder: string;
+}
+
+export const FORM_WIDTH = { min: 400, max: 960 } as const;
+
+/** Same values as the design tokens. */
+export const DEFAULT_DESIGN: FormDesign = {
+  width: 640,
+  fieldSize: 'medium',
+  spacing: 'normal',
+  radius: 4,
+  font: 'sans',
+  fontSize: 14,
+  labels: 'top',
+  button: 'left',
+  border: true,
+  background: '#FFFFFF',
+  text: '#333333',
+  fieldBackground: '#FFFFFF',
+  fieldBorder: '#EBEBEB',
+};
+
+function luminance(hex: string): number {
+  const [r, g, b] = [1, 3, 5].map((i) => {
+    const c = Number.parseInt(hex.slice(i, i + 2), 16) / 255;
+    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  }) as [number, number, number];
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+/** WCAG contrast ratio of two #rrggbb colors. */
+export function contrast(a: string, b: string): number {
+  const [x, y] = [luminance(a), luminance(b)];
+  return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
+}
+
+/** Lowest contrast of normal text (WCAG AA). */
+export const MIN_CONTRAST = 4.5;
 
 export type AnswerValue = string | number | boolean | string[];
 

@@ -3,6 +3,7 @@ import { z } from 'zod';
 import {
   CONSENT_KINDS,
   DEFAULT_ACCENT,
+  DEFAULT_DESIGN,
   MAX_FIELD_OPTIONS,
   MAX_FORM_FIELDS,
   TIME_WINDOWS,
@@ -12,6 +13,7 @@ import {
   accentColorSchema,
   DEFAULT_FORM_FIELDS,
   EMPTY_FORM_TEXTS,
+  formDesignSchema,
   formFieldListSchema,
   formTextsSchema,
 } from './form-fields.js';
@@ -71,6 +73,7 @@ export const formBodySchema = z.object({
   fields: formFieldListSchema.default(DEFAULT_FORM_FIELDS),
   texts: formTextsSchema.default(EMPTY_FORM_TEXTS),
   accentColor: accentColorSchema.default(DEFAULT_ACCENT),
+  design: formDesignSchema.default(DEFAULT_DESIGN),
 });
 export type FormBody = z.infer<typeof formBodySchema>;
 
@@ -82,6 +85,7 @@ export const updateFormBodySchema = z.object({
   fields: formFieldListSchema.optional(),
   texts: formTextsSchema.optional(),
   accentColor: accentColorSchema.optional(),
+  design: formDesignSchema.optional(),
 });
 
 // --- Lead intake ------------------------------------------------------------------

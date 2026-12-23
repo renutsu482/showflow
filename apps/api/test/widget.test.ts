@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import {
+  DEFAULT_DESIGN,
   DEFAULT_FORM_FIELDS,
   EMPTY_FORM_TEXTS,
   formFieldListSchema,
@@ -136,6 +137,12 @@ describeDb('widget and lead intake', () => {
     expect(res.body.consents.privacy.text).toContain('Küchenstudio Weber');
     expect(res.body.consents.privacy.text).not.toContain('{company}');
     expect(res.body.token).toMatch(/^\d+\./);
+    expect(res.body.design).toEqual(DEFAULT_DESIGN);
+    expect(res.body.fields.at(-1)).toMatchObject({
+      type: 'phone',
+      width: 'half',
+      placeholder: { de: '', en: '' },
+    });
     expect(res.body.timeWindows).toEqual(['morning', 'midday', 'afternoon', 'evening']);
 
     const other = await request(ctx.app).get(
@@ -307,6 +314,8 @@ describeDb('widget and lead intake', () => {
     help: { de: '', en: '' },
     required: true,
     options: [],
+    width: 'full',
+    placeholder: { de: '', en: '' },
   };
 
   it('stores answers and keeps them after the field was removed from the form', async () => {
@@ -350,6 +359,46 @@ describeDb('widget and lead intake', () => {
     ]);
     expect(converted[0]![1]!.required).toBe(true);
     expect(converted[0]![2]!.options.map((o) => o.de)).toEqual(['Küche', 'Bad']);
+  });
+
+  it('gives fields a width that keeps the look of existing forms', async () => {
+    const migration = readFileSync(join(MIGRATIONS_FOLDER, '0013_form_design.sql'), 'utf8');
+    const update = migration
+      .split('--> statement-breakpoint')
+      .find((statement) => statement.includes('UPDATE forms f SET fields'))!;
+    const old = (...ids: string[]) =>
+      JSON.stringify(
+        ids.map((id) => {
+          const field = DEFAULT_FORM_FIELDS.find((f) => f.id === id)!;
+          return { ...field, width: undefined, placeholder: undefined };
+        }),
+      );
+    const converted = await ctx.owner.db.transaction(async (tx) => {
+      await tx.execute(sql`create temp table forms (id int, fields jsonb) on commit drop`);
+      await tx.execute(sql`insert into pg_temp.forms values
+        (1, ${old('locationId', 'name', 'email', 'phone')}::jsonb),
+        (2, ${old('email', 'name', 'phone', 'locationId')}::jsonb)`);
+      await tx.execute(sql.raw(update));
+      const result = await tx.execute<{ fields: FormField[] }>(
+        sql`select fields from pg_temp.forms order by id`,
+      );
+      return result.rows.map((row) => row.fields);
+    });
+    expect(converted.map((fields) => fields.map((f) => [f.id, f.width]))).toEqual([
+      [
+        ['locationId', 'full'],
+        ['name', 'full'],
+        ['email', 'half'],
+        ['phone', 'half'],
+      ],
+      [
+        ['email', 'full'],
+        ['name', 'full'],
+        ['phone', 'full'],
+        ['locationId', 'full'],
+      ],
+    ]);
+    expect(converted[0]![0]!.placeholder).toEqual({ de: '', en: '' });
   });
 
   it('refuses values of removed fields instead of losing them', async () => {

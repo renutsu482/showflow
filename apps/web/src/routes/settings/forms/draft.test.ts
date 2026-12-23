@@ -1,4 +1,4 @@
-import { DEFAULT_FORM_FIELDS, type FormField } from '@showflow/shared';
+import { DEFAULT_DESIGN, DEFAULT_FORM_FIELDS, type FormField } from '@showflow/shared';
 import { describe, expect, it } from 'vitest';
 
 import type { WidgetForm } from '../../../api/types';
@@ -31,6 +31,7 @@ const FORM: WidgetForm = {
     thanksText: text(''),
   },
   accentColor: '#1E5A47',
+  design: DEFAULT_DESIGN,
   createdAt: '2026-12-01T09:00:00Z',
   updatedAt: '2026-12-01T09:00:00Z',
 };

@@ -15,6 +15,8 @@ const question = (
   help: { de: '', en: '' },
   required: false,
   options: [],
+  width: 'full',
+  placeholder: { de: '', en: '' },
   ...more,
 });
 const options = ['Matt', 'Hochglanz', 'Holz'].map((de) => ({ de, en: '' }));

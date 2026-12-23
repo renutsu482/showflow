@@ -1,6 +1,6 @@
 import type { AnswerValue, Attribution, FormField, TimeWindow } from '@showflow/shared/constants';
 
-import { applyAccent } from './accent';
+import { applyDesign } from './design';
 import { el } from './dom';
 import { localText, type Messages } from './i18n';
 import type { FormConfig, FormValues, LeadRequest, SubmitResult } from './types';
@@ -59,7 +59,7 @@ export function renderForm(root: HTMLElement, deps: FormDeps): void {
   /** Reads the answers to own questions, by field id. */
   const answerReaders = new Map<string, () => AnswerValue | null>();
 
-  applyAccent(config.accentColor);
+  applyDesign(config.design, config.accentColor);
 
   const register = (name: string, ...nodes: HTMLElement[]) => {
     controls.set(name, [...(controls.get(name) ?? []), ...nodes]);
@@ -91,6 +91,8 @@ export function renderForm(root: HTMLElement, deps: FormDeps): void {
     control.id = field.id;
     control.setAttribute('name', field.id);
     control.setAttribute('aria-describedby', describedBy(field));
+    const placeholder = localText(field.placeholder, locale, '');
+    if (placeholder) control.setAttribute('placeholder', placeholder);
     if (field.required) control.setAttribute('aria-required', 'true');
     register(field.id, control);
     return el(
@@ -279,15 +281,13 @@ export function renderForm(root: HTMLElement, deps: FormDeps): void {
     alert,
   );
 
-  // Email and phone share a row when they are neighbours.
-  const isContact = (field?: FormField) => field?.type === 'email' || field?.type === 'phone';
-  for (let i = 0; i < config.fields.length; i++) {
-    const [field, next] = [config.fields[i]!, config.fields[i + 1]];
-    if (isContact(field) && next && isContact(next)) {
-      form.append(el('div', { class: 'row' }, render(field), render(next)));
-      i++;
-    } else form.append(render(field));
+  const fields = el('div', { class: 'fields' });
+  for (const field of config.fields) {
+    const cell = render(field);
+    cell.classList.add(`w-${field.width}`);
+    fields.append(cell);
   }
+  form.append(fields);
 
   // Honeypot: invisible to people and screen readers, tempting for bots.
   form.append(

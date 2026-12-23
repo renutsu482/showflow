@@ -7,6 +7,7 @@ import {
   MAX_FORM_FIELDS,
   normalizeOrigin,
   type FormBody,
+  type FormDesign,
   type FormField,
   type FormFieldType,
   type FormTexts,
@@ -23,6 +24,7 @@ export interface Draft {
   fields: FormField[];
   texts: FormTexts;
   accentColor: string;
+  design: FormDesign;
 }
 
 const lines = (value: string) =>
@@ -39,6 +41,7 @@ export const toDraft = (form: WidgetForm): Draft => ({
   fields: form.fields,
   texts: form.texts,
   accentColor: form.accentColor,
+  design: form.design,
 });
 
 /** Options without the rows that were left empty. */
@@ -86,6 +89,8 @@ const newField = (type: FormFieldType): FormField =>
         help: { de: '', en: '' },
         required: false,
         options: hasOptions(type) ? [{ de: '', en: '' }] : [],
+        width: 'full',
+        placeholder: { de: '', en: '' },
       };
 
 export const canAdd = (fields: FormField[], type: FormFieldType) =>

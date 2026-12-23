@@ -1,6 +1,21 @@
 /* Form page in the iframe. Uses the design tokens of packages/ui. No web font is
    loaded: the iframe falls back to the system UI font to stay small. */
 
+/* A form's own design replaces these, see design.ts. */
+:root {
+  --color-link: var(--color-accent);
+  --color-error: var(--color-danger);
+  --color-placeholder: var(--color-text-secondary);
+  --field-background: var(--color-bg-surface);
+  --field-height: 40px;
+  /* 16px stops iOS from zooming into the field. */
+  --field-font-size: 16px;
+  --field-scheme: light;
+  --form-gap: var(--space-4);
+  --form-border: var(--border-width);
+  --button-align: flex-start;
+}
+
 *,
 *::before,
 *::after {
@@ -19,8 +34,8 @@ body {
 }
 
 #app {
-  padding: var(--space-4);
-  border: var(--border-width) solid var(--color-border);
+  padding: var(--form-gap);
+  border: var(--form-border) solid var(--color-border);
   border-radius: var(--radius-panel);
   background: var(--color-bg-surface);
 }
@@ -28,7 +43,7 @@ body {
 .form {
   display: flex;
   flex-direction: column;
-  gap: var(--space-4);
+  gap: var(--form-gap);
 }
 
 .title {
@@ -50,15 +65,33 @@ body {
   gap: var(--space-2);
 }
 
+.fields,
 .row {
   display: grid;
-  grid-template-columns: 1fr;
-  gap: var(--space-4);
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--form-gap);
+  align-items: start;
 }
 
 @media (min-width: 480px) {
-  .row {
-    grid-template-columns: 1fr 1fr;
+  .fields {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+
+  .w-full {
+    grid-column: span 6;
+  }
+
+  .w-half {
+    grid-column: span 3;
+  }
+
+  .w-third {
+    grid-column: span 2;
+  }
+
+  .row.w-full {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
@@ -76,6 +109,33 @@ body {
 .field > legend {
   padding: 0;
   font-weight: var(--font-weight-medium);
+}
+
+/* Labels beside the fields, where there is room for both. */
+@media (min-width: 480px) {
+  [data-labels='left'] .row.w-full {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  [data-labels='left'] .w-full.field:not(:has(> .check)),
+  [data-labels='left'] .row.w-full > .field {
+    display: grid;
+    grid-template-columns: minmax(0, 3fr) minmax(0, 7fr);
+    column-gap: var(--space-4);
+  }
+
+  [data-labels='left'] .w-full.field:not(:has(> .check)) > :not(label, legend),
+  [data-labels='left'] .row.w-full > .field > :not(label, legend) {
+    grid-column: 2;
+  }
+
+  [data-labels='left'] .w-full.field > label:not(.check),
+  [data-labels='left'] .row.w-full > .field > :is(label, legend),
+  [data-labels='left'] .w-full.field > legend {
+    /* A floating legend takes part in the grid like any other element. */
+    float: left;
+    padding-top: var(--space-2);
+  }
 }
 
 .help,
@@ -116,15 +176,20 @@ input[type='number'],
 textarea,
 select {
   width: 100%;
-  height: 40px;
+  height: var(--field-height);
   padding: 0 var(--space-3);
   border: var(--border-width) solid var(--color-border);
   border-radius: var(--radius-control);
-  background: var(--color-bg-surface);
+  background: var(--field-background);
   color: var(--color-text);
-  /* 16px stops iOS from zooming into the field. */
+  color-scheme: var(--field-scheme);
   font: inherit;
-  font-size: 16px;
+  font-size: var(--field-font-size);
+}
+
+::placeholder {
+  color: var(--color-placeholder);
+  opacity: 1;
 }
 
 textarea {
@@ -139,12 +204,12 @@ textarea:focus-visible,
 select:focus-visible,
 button:focus-visible,
 a:focus-visible {
-  outline: 2px solid var(--color-accent);
+  outline: 2px solid var(--color-link);
   outline-offset: 1px;
 }
 
 [aria-invalid='true'] {
-  border-color: var(--color-danger);
+  border-color: var(--color-error);
 }
 
 .choices {
@@ -177,13 +242,13 @@ a:focus-visible {
 }
 
 .choice input:checked + span {
-  border-color: var(--color-accent);
+  border-color: var(--color-link);
   background: var(--color-accent-tint);
-  color: var(--color-accent);
+  color: var(--color-link);
 }
 
 .choice input:focus-visible + span {
-  outline: 2px solid var(--color-accent);
+  outline: 2px solid var(--color-link);
   outline-offset: 1px;
 }
 
@@ -217,12 +282,12 @@ a:focus-visible {
 }
 
 a {
-  color: var(--color-accent);
+  color: var(--color-link);
 }
 
 .error {
   margin: 0;
-  color: var(--color-danger);
+  color: var(--color-error);
   font-size: var(--font-size-sm);
 }
 
@@ -246,8 +311,8 @@ a {
 }
 
 .submit {
-  align-self: flex-start;
-  height: 40px;
+  align-self: var(--button-align);
+  height: var(--field-height);
   padding: 0 var(--space-5);
   border: 0;
   border-radius: var(--radius-control);

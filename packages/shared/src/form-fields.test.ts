@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
-import { LOCKED_FIELDS, type FormField } from './constants.js';
+import { contrast, DEFAULT_DESIGN, LOCKED_FIELDS, type FormField } from './constants.js';
 import {
   accentColorSchema,
-  contrastOnWhite,
   DEFAULT_FORM_FIELDS,
+  formDesignSchema,
   formFieldListSchema,
 } from './form-fields.js';
 
@@ -16,6 +16,8 @@ const question = (overrides: Partial<FormField> = {}): FormField => ({
   help: text(),
   required: false,
   options: [],
+  width: 'full',
+  placeholder: text(),
   ...overrides,
 });
 const withField = (field: FormField) => [...DEFAULT_FORM_FIELDS, field];
@@ -75,9 +77,41 @@ describe('form fields', () => {
     expect(fields.at(-1)!.options).toEqual([]);
   });
 
+  it('fills in width and placeholder of a field that has none', () => {
+    const { width: _width, placeholder: _placeholder, ...old } = question();
+    expect(formFieldListSchema.parse(withField(old as FormField)).at(-1)).toMatchObject({
+      width: 'full',
+      placeholder: text(),
+    });
+    expect(ok(withField(question({ width: 'quarter' as never })))).toBe(false);
+  });
+
+  it('drops the placeholder of fields that cannot show one', () => {
+    const placeholder = text('z. B. 15.000');
+    const parsed = (type: FormField['type']) =>
+      formFieldListSchema.parse(withField(question({ type, placeholder }))).at(-1)!.placeholder;
+    expect(parsed('number')).toEqual(placeholder);
+    expect(parsed('date')).toEqual(text());
+  });
+
+  it('accepts only designs that can be read', () => {
+    const valid = (patch: object) =>
+      formDesignSchema.safeParse({ ...DEFAULT_DESIGN, ...patch }).success;
+    expect(valid({})).toBe(true);
+    expect(valid({ text: '#999999' })).toBe(false);
+    expect(valid({ background: '#1a1a1a', text: '#ffffff' })).toBe(false); // white on white fields
+    expect(valid({ background: '#1a1a1a', fieldBackground: '#2b2b2b', text: '#ffffff' })).toBe(
+      true,
+    );
+    expect(valid({ width: 399 })).toBe(false);
+    expect(valid({ width: 961 })).toBe(false);
+    expect(valid({ fieldBorder: 'red' })).toBe(false);
+  });
+
   it('rejects accent colors below 4.5:1 on white', () => {
-    expect(contrastOnWhite('#FFFFFF')).toBeCloseTo(1);
-    expect(contrastOnWhite('#000000')).toBeCloseTo(21);
+    expect(contrast('#FFFFFF', '#FFFFFF')).toBeCloseTo(1);
+    expect(contrast('#000000', '#FFFFFF')).toBeCloseTo(21);
+    expect(contrast('#FFFFFF', '#000000')).toBeCloseTo(21);
     expect(accentColorSchema.safeParse('#FFFF00').success).toBe(false);
     expect(accentColorSchema.safeParse('#1E5A47').success).toBe(true);
     expect(accentColorSchema.safeParse('red').success).toBe(false);

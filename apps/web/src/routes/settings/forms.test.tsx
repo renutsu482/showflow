@@ -1,6 +1,11 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { DEFAULT_ACCENT, DEFAULT_FORM_FIELDS, EMPTY_FORM_TEXTS } from '@showflow/shared';
+import {
+  DEFAULT_ACCENT,
+  DEFAULT_DESIGN,
+  DEFAULT_FORM_FIELDS,
+  EMPTY_FORM_TEXTS,
+} from '@showflow/shared';
 import { describe, expect, it } from 'vitest';
 
 import type { WidgetForm } from '../../api/types';
@@ -18,6 +23,7 @@ const FORM: WidgetForm = {
   fields: DEFAULT_FORM_FIELDS,
   texts: EMPTY_FORM_TEXTS,
   accentColor: DEFAULT_ACCENT,
+  design: DEFAULT_DESIGN,
   createdAt: '2026-12-01T09:00:00Z',
   updatedAt: '2026-12-01T09:00:00Z',
 };
@@ -79,6 +85,7 @@ describe('forms', () => {
       fields: DEFAULT_FORM_FIELDS,
       texts: EMPTY_FORM_TEXTS,
       accentColor: DEFAULT_ACCENT,
+      design: DEFAULT_DESIGN,
     });
     expect(await screen.findByRole('heading', { level: 1, name: 'Landingpage' })).toBeVisible();
   });

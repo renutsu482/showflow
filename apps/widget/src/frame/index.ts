@@ -21,6 +21,7 @@ const root = document.getElementById('app')!;
 const embedded = window.parent !== window;
 
 let attribution: Attribution = {};
+let maxWidth: number | undefined;
 
 function post(message: Record<string, unknown>): void {
   if (embedded && parentOrigin) window.parent.postMessage(message, parentOrigin);
@@ -34,11 +35,13 @@ window.addEventListener('message', (event: MessageEvent) => {
   }
 });
 
-new ResizeObserver(() => {
+function postSize(): void {
   // The body's own height: the document's scroll height never drops below the
   // frame's current height, so the frame could not shrink after the form is gone.
-  post({ type: WIDGET_MESSAGE.resize, height: document.body.getBoundingClientRect().height });
-}).observe(document.body);
+  const { height } = document.body.getBoundingClientRect();
+  post({ type: WIDGET_MESSAGE.resize, height, maxWidth });
+}
+new ResizeObserver(postSize).observe(document.body);
 
 const message = (text: string, role: 'status' | 'alert' = 'status') =>
   root.replaceChildren(el('p', { class: 'notice', role, text }));
@@ -83,6 +86,8 @@ async function start(): Promise<void> {
 }
 
 function show(config: FormConfig, typed?: FormData): void {
+  maxWidth = config.design.width;
+  postSize();
   if (config.locations.length === 0) {
     message(t.noLocations, 'alert');
     return;

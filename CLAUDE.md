@@ -101,3 +101,11 @@ Approved by the user on 2026-12-23, so the form builder is no longer a "Later" i
   - The widget scrolls to messages that belong to no field, because the send button is far below them on long forms (`frame/form.ts`).
   - The time choices in the widget have a gap to their label (`frame/frame.css`).
 - Deploy note: set `WEBHOOK_SIGNING_KEY` (same value for API and worker, keep it) and back up the database. Migration `0009` drops a column: stop API and worker, run `pnpm db:migrate`, then start the new version.
+
+### Phase 8: form builder, second version (in progress)
+Approved by the user on 2026-12-23. Design and plan: `docs/superpowers/specs/` and `docs/superpowers/plans/` (`2026-12-23-form-builder-design-options*`). Branch `phase-8-form-builder-design`; each part goes to `main` once CI is green.
+
+- **Done:**
+  - Fields have a width (full, half, third of the row) and a placeholder text; forms have a design (sizes, spacing, font, colors, label and button position), stored in `forms.design` (`packages/shared/src/constants.ts`, `form-fields.ts`, migration `0013_form_design.sql`). A design whose text cannot be read (below 4.5:1) is refused.
+  - The widget draws them (`apps/widget/src/frame/design.ts`, `frame.css`) and tells the loader the form's width (`loader/index.ts`). Existing forms look the same.
+- Deploy note: migration `0013` replaces the function `find_widget_form`: stop API and worker, run `pnpm db:migrate`, then start the new version.

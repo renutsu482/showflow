@@ -229,6 +229,8 @@ describeDb('webhook delivery', () => {
     help: { de: '', en: '' },
     required: false,
     options: [],
+    width: 'full',
+    placeholder: { de: '', en: '' },
   };
 
   /** A form with one webhook and one request from the widget. */

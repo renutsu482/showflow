@@ -2,6 +2,7 @@ import type {
   AnswerValue,
   Attribution,
   ConsentKind,
+  FormDesign,
   FormField,
   FormTexts,
   TimeWindow,
@@ -19,6 +20,7 @@ export interface FormConfig {
   fields: FormField[];
   texts: FormTexts;
   accentColor: string;
+  design: FormDesign;
   timeWindows: TimeWindow[];
   privacyPolicyUrl: string;
   dateRange: { min: string; max: string };
