@@ -7,6 +7,9 @@
 }
 
 .body {
+  /* Contains absolutely positioned descendants (screen-reader-only text), so they scroll here
+     and do not make the whole document scroll. */
+  position: relative;
   flex: 1;
   min-height: 0;
   overflow: auto;

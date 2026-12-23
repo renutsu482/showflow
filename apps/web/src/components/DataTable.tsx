@@ -118,7 +118,7 @@ export function DataTable<T extends RowData>({
           <Tr
             key={row.id}
             onActivate={onRowActivate ? () => onRowActivate(row.original) : undefined}
-            selected={selectedId === row.id}
+            selected={selectedId === undefined ? undefined : selectedId === row.id}
           >
             {row.getAllCells().map((cell) => {
               const column = byId.get(cell.column.id);

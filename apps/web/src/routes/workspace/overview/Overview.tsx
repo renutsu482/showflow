@@ -1,13 +1,15 @@
-import { useCallback, useMemo } from 'react';
-import { useNavigate, useSearchParams } from 'react-router';
+import { useCallback, useMemo, useState } from 'react';
+import { Link, useNavigate, useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import {
   IconBuildingStore,
   IconCalendar,
   IconCalendarEvent,
+  IconCategory,
   IconChartBar,
   IconCircleCheck,
   IconClock,
+  IconCurrencyEuro,
   IconHash,
   IconInbox,
   IconPercentage,
@@ -21,7 +23,7 @@ import {
   type OverviewChannelRow,
   type OverviewRecentLead,
 } from '@showflow/shared';
-import { Chip, EmptyState, Menu } from '@showflow/ui';
+import { Button, Chip, EmptyState, Menu } from '@showflow/ui';
 
 import { useLocations, useOverview } from '../../../api/hooks';
 import { can } from '../../../auth/access';
@@ -31,22 +33,35 @@ import { Page } from '../../../components/Page';
 import { QueryState } from '../../../components/QueryState';
 import { formatDate, formatDateTime, formatNumber } from '../../../i18n/format';
 import { AckBadge, ChannelLabel, LeadName, LeadStatusChip } from '../leads/LeadBits';
+import { filterSummary, toggle } from '../leads/filters';
 import {
   OVERVIEW_PERIODS,
+  earliestFrom,
+  hasOverviewFilters,
+  latestTo,
+  leadsPath,
   overviewRange,
   overviewSearch,
   parseOverviewFilters,
   writeOverviewFilters,
   type OverviewFilters,
 } from './filters';
-import { Funnel, Kpis, Section, formatMinutes, formatRate, formatRevenue } from './parts';
+import {
+  FilterButton,
+  Funnel,
+  Kpis,
+  Section,
+  formatMinutes,
+  formatRate,
+  formatRevenue,
+} from './parts';
 import styles from './overview.module.css';
 
-function toggle<T>(list: T[], value: T): T[] {
-  return list.includes(value) ? list.filter((v) => v !== value) : [...list, value];
-}
-
 const rate = (part: number, whole: number) => (whole > 0 ? part / whole : null);
+const day = (iso: string) => formatDate(`${iso}T12:00:00Z`);
+
+/** Channels shown before "show all": enough for the usual sources, short enough to scan. */
+const CHANNEL_ROWS = 8;
 
 /** Overview dashboard: KPIs, funnel, channels, branches and recent requests. */
 export function Overview() {
@@ -54,9 +69,18 @@ export function Overview() {
   const me = useSession();
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
-  const filters = useMemo(() => parseOverviewFilters(params), [params]);
   const locations = useLocations();
+  const branchList = useMemo(() => locations.data ?? [], [locations.data]);
+  const filters = useMemo(() => {
+    const parsed = parseOverviewFilters(params);
+    // A branch that no longer exists (or is outside the user's scope) is not a filter.
+    const known = locations.data;
+    return known
+      ? { ...parsed, locationId: parsed.locationId.filter((id) => known.some((l) => l.id === id)) }
+      : parsed;
+  }, [params, locations.data]);
   const overview = useOverview(overviewSearch(filters));
+  const [allChannels, setAllChannels] = useState(false);
   const canOpenLeads = can(me, ['leads', 'view']);
   const data = overview.data;
 
@@ -68,10 +92,12 @@ export function Overview() {
     [setParams],
   );
 
-  const branchList = locations.data ?? [];
   const range = overviewRange(filters);
   const cohortHint = t('overview.cohortHint');
   const showRevenue = Boolean(data?.kpis.revenue);
+  const canFilterBranches = branchList.length > 1;
+  const selectedBranch = filters.locationId.length === 1 ? filters.locationId[0]! : null;
+  const { channel: selectedChannel, channelType: selectedTypes } = filters;
 
   const channelColumns = useMemo<Column<OverviewChannelRow>[]>(
     () => [
@@ -79,7 +105,35 @@ export function Overview() {
         id: 'channel',
         header: t('leads.columns.channel'),
         icon: <IconTag size={14} />,
-        cell: (row) => <ChannelLabel channel={row.channel} type={row.channelType} />,
+        cell: (row) => {
+          // "google" can be paid and organic; one row is one channel of one type.
+          const pressed =
+            selectedChannel === row.channel &&
+            selectedTypes.length === 1 &&
+            selectedTypes[0] === row.channelType;
+          return (
+            <FilterButton
+              pressed={pressed}
+              onClick={() =>
+                onChange(
+                  pressed
+                    ? { channel: '' }
+                    : { channel: row.channel, channelType: [row.channelType] },
+                )
+              }
+            >
+              <ChannelLabel channel={row.channel} type={row.channelType} />
+            </FilterButton>
+          );
+        },
+      },
+      {
+        // In words: the dot's colour alone does not tell paid from organic.
+        id: 'type',
+        header: t('leads.filters.type'),
+        icon: <IconCategory size={14} />,
+        muted: true,
+        cell: (row) => t(`channelType.${row.channelType}`),
       },
       {
         id: 'requests',
@@ -122,13 +176,14 @@ export function Overview() {
             {
               id: 'revenue',
               header: t('overview.kpi.revenue'),
+              icon: <IconCurrencyEuro size={14} />,
               align: 'end' as const,
               cell: (row: OverviewChannelRow) => formatRevenue(row.revenue),
             },
           ]
         : []),
     ],
-    [t, showRevenue],
+    [t, showRevenue, selectedChannel, selectedTypes, onChange],
   );
 
   const branchColumns = useMemo<Column<OverviewBranchRow>[]>(
@@ -137,7 +192,20 @@ export function Overview() {
         id: 'name',
         header: t('leads.columns.location'),
         icon: <IconBuildingStore size={14} />,
-        cell: (row) => row.name,
+        cell: (row) =>
+          canFilterBranches ? (
+            <FilterButton
+              pressed={selectedBranch === row.locationId}
+              onClick={() =>
+                onChange({ locationId: selectedBranch === row.locationId ? [] : [row.locationId] })
+              }
+              title={row.name}
+            >
+              {row.name}
+            </FilterButton>
+          ) : (
+            <span title={row.name}>{row.name}</span>
+          ),
       },
       {
         id: 'requests',
@@ -145,20 +213,6 @@ export function Overview() {
         icon: <IconHash size={14} />,
         align: 'end',
         cell: (row) => formatNumber(row.requests),
-      },
-      {
-        id: 'appointments',
-        header: t('overview.kpi.appointments'),
-        icon: <IconHash size={14} />,
-        align: 'end',
-        cell: (row) => formatNumber(row.appointments),
-      },
-      {
-        id: 'sales',
-        header: t('overview.kpi.sales'),
-        icon: <IconHash size={14} />,
-        align: 'end',
-        cell: (row) => formatNumber(row.sales),
       },
       {
         id: 'response',
@@ -179,21 +233,46 @@ export function Overview() {
         header: t('overview.branches.escalated'),
         icon: <IconHash size={14} />,
         align: 'end',
-        muted: true,
-        cell: (row) => formatNumber(row.escalated),
+        cell: (row) => (
+          <span className={row.escalated > 0 ? styles.alarm : undefined}>
+            {formatNumber(row.escalated)}
+          </span>
+        ),
+      },
+      {
+        id: 'appointments',
+        header: t('overview.kpi.appointments'),
+        icon: <IconHash size={14} />,
+        align: 'end',
+        cell: (row) => formatNumber(row.appointments),
+      },
+      {
+        id: 'visited',
+        header: t('overview.kpi.visited'),
+        icon: <IconHash size={14} />,
+        align: 'end',
+        cell: (row) => formatNumber(row.visited),
+      },
+      {
+        id: 'sales',
+        header: t('overview.kpi.sales'),
+        icon: <IconHash size={14} />,
+        align: 'end',
+        cell: (row) => formatNumber(row.sales),
       },
       ...(showRevenue
         ? [
             {
               id: 'revenue',
               header: t('overview.kpi.revenue'),
+              icon: <IconCurrencyEuro size={14} />,
               align: 'end' as const,
               cell: (row: OverviewBranchRow) => formatRevenue(row.revenue),
             },
           ]
         : []),
     ],
-    [t, showRevenue],
+    [t, showRevenue, canFilterBranches, selectedBranch, onChange],
   );
 
   const recentColumns = useMemo<Column<OverviewRecentLead>[]>(
@@ -244,7 +323,7 @@ export function Overview() {
       <Menu
         label={t('leads.filters.period')}
         trigger={(props) => (
-          <Chip {...props} icon={<IconCalendar size={14} />} active>
+          <Chip {...props} icon={<IconCalendar size={14} />} active={filters.period !== '30d'}>
             {t(`overview.periods.${filters.period}`)}
           </Chip>
         )}
@@ -258,12 +337,17 @@ export function Overview() {
       />
       {filters.period === 'custom' && (
         <span className={styles.dates}>
+          {/* A typed date can pass min and max; the other end then moves along. */}
           <input
             type="date"
             aria-label={t('overview.from')}
             value={filters.from}
+            min={earliestFrom(filters.to)}
             max={filters.to}
-            onChange={(e) => e.target.value && onChange({ from: e.target.value })}
+            onChange={(e) => {
+              const from = e.target.value;
+              if (from) onChange({ from, to: from > filters.to ? from : filters.to });
+            }}
           />
           –
           <input
@@ -271,12 +355,17 @@ export function Overview() {
             aria-label={t('overview.to')}
             value={filters.to}
             min={filters.from}
-            onChange={(e) => e.target.value && onChange({ to: e.target.value })}
+            max={latestTo(filters.from)}
+            onChange={(e) => {
+              const to = e.target.value;
+              if (to) onChange({ to, from: to < filters.from ? to : filters.from });
+            }}
           />
         </span>
       )}
-      {branchList.length > 1 && (
+      {canFilterBranches && (
         <Menu
+          multiple
           label={t('leads.filters.location')}
           trigger={(props) => (
             <Chip
@@ -288,12 +377,11 @@ export function Overview() {
               }
               removeLabel={t('leads.filters.clear')}
             >
-              {filters.locationId.length === 0
-                ? t('leads.filters.location')
-                : filters.locationId.length === 1
-                  ? (branchList.find((l) => l.id === filters.locationId[0])?.name ??
-                    t('leads.filters.location'))
-                  : `${t('leads.filters.location')}: ${filters.locationId.length}`}
+              {filterSummary(
+                filters.locationId,
+                (id) => branchList.find((l) => l.id === id)?.name ?? id,
+                t('leads.filters.location'),
+              )}
             </Chip>
           )}
           items={branchList.map((location) => ({
@@ -305,6 +393,7 @@ export function Overview() {
         />
       )}
       <Menu
+        multiple
         label={t('leads.filters.type')}
         trigger={(props) => (
           <Chip
@@ -316,9 +405,11 @@ export function Overview() {
             }
             removeLabel={t('leads.filters.clear')}
           >
-            {filters.channelType.length === 0
-              ? t('leads.filters.type')
-              : filters.channelType.map((type) => t(`channelType.${type}`)).join(', ')}
+            {filterSummary(
+              filters.channelType,
+              (type) => t(`channelType.${type}`),
+              t('leads.filters.type'),
+            )}
           </Chip>
         )}
         items={CHANNEL_TYPES.map((type) => ({
@@ -346,74 +437,116 @@ export function Overview() {
       icon={<IconChartBar size={16} stroke={1.75} />}
       toolbar={toolbar}
       toolbarEnd={
-        <span className={styles.range}>
-          {formatDate(`${range.from}T12:00:00Z`)} – {formatDate(`${range.to}T12:00:00Z`)}
-        </span>
+        <>
+          {/* The numbers on screen stay; only their age is flagged. */}
+          {overview.isError && data && (
+            <span className={styles.refreshFailed} role="status">
+              {t('overview.refreshFailed')}
+            </span>
+          )}
+          <span className={styles.range}>
+            {day(range.from)} – {day(range.to)}
+          </span>
+        </>
       }
     >
       <QueryState query={overview}>
         {() =>
           data && (
-            <div className={styles.page}>
-              <Kpis kpis={data.kpis} cohortHint={cohortHint} />
+            // While another period loads, the previous numbers stay but are marked as such.
+            <div
+              className={styles.page}
+              aria-busy={overview.isPlaceholderData || undefined}
+              data-stale={overview.isPlaceholderData || undefined}
+            >
+              <Kpis
+                kpis={data.kpis}
+                cohortHint={cohortHint}
+                openTo={canOpenLeads ? leadsPath(filters, { status: 'new' }) : undefined}
+              />
               <p className={styles.footnote}>
                 {t('overview.responseNote', {
                   from: String(data.activeHours.fromHour).padStart(2, '0'),
                   to: String(data.activeHours.toHour).padStart(2, '0'),
+                })}{' '}
+                {t('overview.comparedWith', {
+                  from: day(data.range.previousFrom),
+                  to: day(data.range.previousTo),
                 })}
               </p>
 
-              <div className={styles.columns}>
-                <Section title={t('overview.funnel')} hint={cohortHint}>
-                  <Funnel funnel={data.funnel} />
-                </Section>
-                <Section title={t('overview.channels')}>
-                  {data.channels.length === 0 ? (
-                    <p className={styles.empty}>{t('overview.noData')}</p>
-                  ) : (
+              {data.kpis.requests === 0 ? (
+                <EmptyState
+                  icon={<IconInbox size={18} />}
+                  title={t('overview.noRequestsTitle')}
+                  description={t('overview.noRequestsDescription')}
+                  action={
+                    hasOverviewFilters(filters) ? (
+                      <Button
+                        size="sm"
+                        onClick={() => setParams(new URLSearchParams(), { replace: true })}
+                      >
+                        {t('overview.resetFilters')}
+                      </Button>
+                    ) : can(me, ['forms', 'view']) ? (
+                      <Link to="/settings/forms">{t('overview.setUpForm')}</Link>
+                    ) : undefined
+                  }
+                />
+              ) : (
+                <>
+                  <div className={styles.columns}>
+                    <Section title={t('overview.funnel')} hint={cohortHint}>
+                      <Funnel funnel={data.funnel} />
+                    </Section>
+                    <Section title={t('overview.channels')}>
+                      <DataTable
+                        label={t('overview.channels')}
+                        data={allChannels ? data.channels : data.channels.slice(0, CHANNEL_ROWS)}
+                        columns={channelColumns}
+                        getRowId={(row) => `${row.channelType}:${row.channel}`}
+                        selectedId={
+                          selectedChannel && selectedTypes.length === 1
+                            ? `${selectedTypes[0]}:${selectedChannel}`
+                            : null
+                        }
+                        minWidth={640}
+                      />
+                      {data.channels.length > CHANNEL_ROWS && (
+                        <button
+                          type="button"
+                          className={styles.more}
+                          aria-expanded={allChannels}
+                          onClick={() => setAllChannels((all) => !all)}
+                        >
+                          {allChannels
+                            ? t('overview.fewerChannels')
+                            : t('overview.allChannels', { total: data.channels.length })}
+                        </button>
+                      )}
+                    </Section>
+                  </div>
+
+                  <Section title={t('overview.branchesTitle')}>
                     <DataTable
-                      label={t('overview.channels')}
-                      data={data.channels}
-                      columns={channelColumns}
-                      getRowId={(row) => `${row.channelType}:${row.channel}`}
-                      selectedId={
-                        filters.channel
-                          ? (data.channels
-                              .filter((row) => row.channel === filters.channel)
-                              .map((row) => `${row.channelType}:${row.channel}`)[0] ?? null)
-                          : null
-                      }
-                      onRowActivate={(row) =>
-                        onChange({ channel: filters.channel === row.channel ? '' : row.channel })
-                      }
-                      minWidth={560}
+                      label={t('overview.branchesTitle')}
+                      data={data.branches}
+                      columns={branchColumns}
+                      getRowId={(row) => row.locationId}
+                      selectedId={selectedBranch}
+                      minWidth={800}
                     />
-                  )}
-                </Section>
-              </div>
+                  </Section>
+                </>
+              )}
 
-              <Section title={t('overview.branchesTitle')}>
-                {data.branches.length === 0 ? (
-                  <p className={styles.empty}>{t('overview.noData')}</p>
-                ) : (
-                  <DataTable
-                    label={t('overview.branchesTitle')}
-                    data={data.branches}
-                    columns={branchColumns}
-                    getRowId={(row) => row.locationId}
-                    minWidth={720}
-                  />
-                )}
-              </Section>
-
-              <Section title={t('overview.recent')}>
-                {data.recent.length === 0 ? (
-                  <EmptyState
-                    icon={<IconInbox size={18} />}
-                    title={t('overview.noRequestsTitle')}
-                    description={t('overview.noRequestsDescription')}
-                  />
-                ) : (
+              {data.recent.length > 0 && (
+                <Section
+                  title={t('overview.recent')}
+                  action={
+                    canOpenLeads && <Link to={leadsPath(filters)}>{t('overview.showAll')}</Link>
+                  }
+                >
                   <DataTable
                     label={t('overview.recent')}
                     data={data.recent}
@@ -424,8 +557,8 @@ export function Overview() {
                     }
                     minWidth={760}
                   />
-                )}
-              </Section>
+                </Section>
+              )}
             </div>
           )
         }

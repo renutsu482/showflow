@@ -12,12 +12,8 @@ import { CHANNEL_TYPES, LEAD_STATUSES } from '@showflow/shared';
 import { Chip, Menu } from '@showflow/ui';
 
 import type { Location } from '../../../api/types';
-import { PERIODS, type LeadFilters } from './filters';
+import { PERIODS, filterSummary as summary, toggle, type LeadFilters } from './filters';
 import styles from './leads.module.css';
-
-function toggle<T>(list: T[], value: T): T[] {
-  return list.includes(value) ? list.filter((v) => v !== value) : [...list, value];
-}
 
 interface Props {
   filters: LeadFilters;
@@ -39,13 +35,6 @@ export function LeadFiltersBar({ filters, onChange, locations, showStatus }: Pro
     return () => clearTimeout(timer);
   }, [search, filters.q, onChange]);
 
-  const summary = (values: string[], label: (v: string) => string, fallback: string) =>
-    values.length === 0
-      ? fallback
-      : values.length === 1
-        ? label(values[0]!)
-        : `${fallback}: ${values.length}`;
-
   const locationName = (id: string) => locations.find((l) => l.id === id)?.name ?? id;
 
   return (
@@ -63,6 +52,7 @@ export function LeadFiltersBar({ filters, onChange, locations, showStatus }: Pro
 
       {showStatus && (
         <Menu
+          multiple
           label={t('leads.filters.status')}
           trigger={(props) => (
             <Chip
@@ -88,6 +78,7 @@ export function LeadFiltersBar({ filters, onChange, locations, showStatus }: Pro
 
       {locations.length > 1 && (
         <Menu
+          multiple
           label={t('leads.filters.location')}
           trigger={(props) => (
             <Chip
@@ -115,6 +106,7 @@ export function LeadFiltersBar({ filters, onChange, locations, showStatus }: Pro
       )}
 
       <Menu
+        multiple
         label={t('leads.filters.type')}
         trigger={(props) => (
           <Chip

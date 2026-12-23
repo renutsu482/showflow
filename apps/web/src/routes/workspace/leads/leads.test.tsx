@@ -118,7 +118,7 @@ describe('leads workspace', () => {
     );
 
     await user.click(screen.getByRole('button', { name: /Typ/ }));
-    await user.click(screen.getByRole('menuitemradio', { name: 'Bezahlt' }));
+    await user.click(screen.getByRole('menuitemcheckbox', { name: 'Bezahlt' }));
     await waitFor(() => expect(calls.some((c) => c.path.includes('channelType=paid'))).toBe(true));
   });
 

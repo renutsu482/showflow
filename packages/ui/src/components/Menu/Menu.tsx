@@ -1,8 +1,10 @@
 import {
   useEffect,
   useId,
+  useLayoutEffect,
   useRef,
   useState,
+  type CSSProperties,
   type KeyboardEvent,
   type ReactNode,
   type Ref,
@@ -19,7 +21,7 @@ export interface MenuItem {
   onSelect: () => void;
   disabled?: boolean;
   danger?: boolean;
-  /** Set on every item of a single-choice list (e.g. language, workspace). */
+  /** Set on every item of a choice list (e.g. language, workspace, filter values). */
   checked?: boolean;
 }
 
@@ -42,8 +44,15 @@ export interface MenuProps {
   header?: ReactNode;
   align?: 'start' | 'end';
   placement?: 'bottom' | 'top';
+  /** Checked items are independent: checkbox semantics, and the menu stays open on a pick. */
+  multiple?: boolean;
   className?: string;
 }
+
+const GAP = 4;
+const EDGE = 8;
+/** Matches min-width in Menu.module.css; keeps the popover inside the viewport. */
+const MIN_WIDTH = 200;
 
 /** Menu button following the WAI-ARIA menu pattern. */
 export function Menu({
@@ -53,9 +62,11 @@ export function Menu({
   header,
   align = 'start',
   placement = 'bottom',
+  multiple = false,
   className,
 }: MenuProps) {
   const [open, setOpen] = useState(false);
+  const [position, setPosition] = useState<CSSProperties>();
   const [initialFocus, setInitialFocus] = useState<'first' | 'last'>('first');
   const rootRef = useRef<HTMLSpanElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -67,16 +78,38 @@ export function Menu({
       listRef.current?.querySelectorAll<HTMLButtonElement>('[role^="menuitem"]') ?? [],
     ).filter((el) => !el.disabled);
 
+  // Fixed to the trigger's place on screen, so a scrolling toolbar cannot clip the popover.
+  useLayoutEffect(() => {
+    if (!open) return;
+    const rect = triggerRef.current?.getBoundingClientRect();
+    if (!rect) return;
+    setPosition({
+      ...(placement === 'top'
+        ? { bottom: window.innerHeight - rect.top + GAP }
+        : { top: rect.bottom + GAP }),
+      ...(align === 'end'
+        ? { right: Math.max(EDGE, window.innerWidth - rect.right) }
+        : { left: Math.max(EDGE, Math.min(rect.left, window.innerWidth - MIN_WIDTH - EDGE)) }),
+    });
+  }, [open, align, placement]);
+
   useEffect(() => {
     if (!open) return;
     const list = enabledItems();
     (initialFocus === 'last' ? list.at(-1) : list[0])?.focus();
 
-    const onPointerDown = (event: PointerEvent) => {
+    const closeIfOutside = (event: Event) => {
       if (!rootRef.current?.contains(event.target as Node)) setOpen(false);
     };
-    document.addEventListener('pointerdown', onPointerDown);
-    return () => document.removeEventListener('pointerdown', onPointerDown);
+    document.addEventListener('pointerdown', closeIfOutside);
+    // The popover does not follow its trigger, so it closes when the page moves.
+    window.addEventListener('scroll', closeIfOutside, true);
+    window.addEventListener('resize', closeIfOutside);
+    return () => {
+      document.removeEventListener('pointerdown', closeIfOutside);
+      window.removeEventListener('scroll', closeIfOutside, true);
+      window.removeEventListener('resize', closeIfOutside);
+    };
   }, [open, initialFocus]);
 
   const close = (refocus: boolean) => {
@@ -131,23 +164,26 @@ export function Menu({
         onKeyDown: onTriggerKeyDown,
       })}
       {open && (
-        <div
-          className={cx(styles.popover, styles[align], styles[placement])}
-          onKeyDown={onMenuKeyDown}
-        >
+        <div className={styles.popover} style={position} onKeyDown={onMenuKeyDown}>
           {header && <div className={styles.header}>{header}</div>}
           <div ref={listRef} id={menuId} role="menu" aria-label={label} className={styles.list}>
             {items.map((item) => (
               <button
                 key={item.id}
                 type="button"
-                role={item.checked === undefined ? 'menuitem' : 'menuitemradio'}
+                role={
+                  item.checked === undefined
+                    ? 'menuitem'
+                    : multiple
+                      ? 'menuitemcheckbox'
+                      : 'menuitemradio'
+                }
                 aria-checked={item.checked}
                 tabIndex={-1}
                 disabled={item.disabled}
                 className={cx(styles.item, item.danger && styles.danger)}
                 onClick={() => {
-                  close(true);
+                  if (!multiple) close(true);
                   item.onSelect();
                 }}
               >

@@ -574,29 +574,23 @@
     "minutes_other": "{{count}} Min.",
     "hours_one": "{{count}} Std.",
     "hours_other": "{{count}} Std.",
-    "median": "Median",
+    "median": "Median, Geschäftszeiten",
     "vsPrevious": "gegenüber dem Zeitraum davor",
     "hintFor": "Hinweis: {{title}}",
     "ofPreviousStage": "der vorherigen Stufe",
     "cohortHint": "Gezählt wird nach dem Eingangsdatum der Anfrage. Anfragen der letzten Tage hatten noch wenig Zeit für Termin und Verkauf – ihre Quote steigt später noch.",
-    "responseNote": "Reaktionszeit: Zeit bis zur Bestätigung, gezählt nur in den Geschäftszeiten ({{from}}–{{to}} Uhr, Zeitzone der Filiale). Wiederholte Anfragen sind in keiner Zahl enthalten.",
+    "responseNote": "Reaktionszeit: Zeit bis zur Bestätigung, gezählt nur in den Geschäftszeiten ({{from}}–{{to}} Uhr, Zeitzone der Filiale). Wiederholte Anfragen zählen in den Kennzahlen nicht mit.",
     "kpi": {
       "requests": "Anfragen",
       "appointments": "Termine",
       "visited": "Besuche",
       "sales": "Verkäufe",
       "closeRate": "Abschlussquote",
-      "response": "Reaktionszeit (Geschäftszeiten)",
+      "response": "Reaktionszeit",
       "open": "Offen, nicht bestätigt",
       "revenue": "Umsatz aus Anfragen"
     },
-    "stage": {
-      "requests": "Anfragen",
-      "appointments": "Termine",
-      "visited": "Besucht",
-      "sales": "Verkauf"
-    },
-    "funnel": "Funnel",
+    "funnel": "Von der Anfrage zum Verkauf",
     "channels": "Kanäle",
     "branchesTitle": "Filialen",
     "recent": "Neueste Anfragen",
@@ -615,8 +609,17 @@
     "from": "Von",
     "to": "Bis",
     "channelFilter": "Kanal: {{channel}}",
-    "noData": "Keine Daten im gewählten Zeitraum.",
     "noRequestsTitle": "Keine Anfragen",
-    "noRequestsDescription": "Im gewählten Zeitraum sind keine Anfragen eingegangen."
+    "noRequestsDescription": "Im gewählten Zeitraum sind keine Anfragen eingegangen.",
+    "points": "PP",
+    "better": "besser",
+    "worse": "schlechter",
+    "comparedWith": "Veränderungen im Vergleich zu {{from}} – {{to}}.",
+    "refreshFailed": "Aktualisierung fehlgeschlagen",
+    "showAll": "Alle anzeigen",
+    "allChannels": "Alle {{total}} Kanäle anzeigen",
+    "fewerChannels": "Weniger anzeigen",
+    "resetFilters": "Filter zurücksetzen",
+    "setUpForm": "Formular einrichten"
   }
 }

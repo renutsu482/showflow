@@ -43,6 +43,24 @@ export const DEFAULT_FILTERS: LeadFilters = {
   page: 1,
 };
 
+/** Adds or removes one value of a multi-select filter. */
+export function toggle<T>(values: T[], value: T): T[] {
+  return values.includes(value) ? values.filter((v) => v !== value) : [...values, value];
+}
+
+/** Chip text of a multi-select filter: its name, the one chosen value, or "Name: 3". */
+export function filterSummary(
+  values: string[],
+  label: (value: string) => string,
+  name: string,
+): string {
+  return values.length === 0
+    ? name
+    : values.length === 1
+      ? label(values[0]!)
+      : `${name}: ${values.length}`;
+}
+
 function list<T extends string>(value: string | null, allowed: readonly T[]): T[] {
   if (!value) return [];
   return value.split(',').filter((v): v is T => (allowed as readonly string[]).includes(v));

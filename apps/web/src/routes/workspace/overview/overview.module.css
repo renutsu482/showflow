@@ -31,16 +31,36 @@
   outline-offset: 1px;
 }
 
-.range {
+/* iOS zooms into inputs below 16px. */
+@media (pointer: coarse) {
+  .dates input {
+    height: var(--size-control);
+    font-size: var(--font-size-input-touch);
+  }
+}
+
+.range,
+.refreshFailed {
   color: var(--color-text-secondary);
   font-size: var(--font-size-sm);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 
+.refreshFailed {
+  color: var(--color-danger);
+}
+
 .page {
   display: flex;
   flex-direction: column;
+  /* The KPI grid is 1px wider than the page, see .kpis. */
+  overflow-x: clip;
+  transition: opacity var(--duration-fast) var(--easing);
+}
+
+.page[data-stale] {
+  opacity: 0.5;
 }
 
 /* KPI row: cells share borders like a table row. */
@@ -48,19 +68,23 @@
 .kpis {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-  margin: 0;
-  border-bottom: var(--border-width) solid var(--color-border-light);
-  /* Hides the right border of the last cell in each row. */
-  overflow: hidden;
+  /*
+   * Every cell draws its right and bottom border. The grid hangs 1px over the right edge and
+   * over the footnote's top border, so the outer lines never double and wrapped rows keep a
+   * divider. Nothing here clips, so the info tips can leave the grid.
+   */
+  margin: 0 -1px -1px 0;
 }
 
+/* Label row and value row are shared by all cells of a row, so the numbers line up. */
 .kpi {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-rows: subgrid;
+  grid-row: span 2;
   gap: var(--space-1);
-  margin-right: -1px;
   padding: var(--space-3) var(--space-4);
   border-right: var(--border-width) solid var(--color-border-light);
+  border-bottom: var(--border-width) solid var(--color-border-light);
 }
 
 .kpiLabel {
@@ -76,18 +100,44 @@
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  gap: var(--space-1) var(--space-2);
+  align-content: start;
+  gap: 2px var(--space-2);
   margin: 0;
 }
 
 .kpiNumber {
+  /* The number has its own line; change and note follow below. */
+  flex: 0 0 100%;
+  color: var(--color-text);
   font-size: var(--font-size-xl);
   font-weight: var(--font-weight-semibold);
   font-variant-numeric: tabular-nums;
   line-height: 1.2;
 }
 
+.kpiLink {
+  text-decoration: underline;
+  text-decoration-color: var(--color-text-tertiary);
+  text-underline-offset: 3px;
+}
+
+.kpiLink:hover {
+  text-decoration-color: currentColor;
+}
+
+.kpiLink:focus-visible,
+.filterButton:focus-visible,
+.more:focus-visible,
+.sectionAction a:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+
 .delta {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
   font-size: var(--font-size-sm);
   font-variant-numeric: tabular-nums;
   color: var(--color-text-secondary);
@@ -102,15 +152,16 @@
 }
 
 .kpiNote {
-  color: var(--color-text-tertiary);
+  color: var(--color-text-secondary);
   font-size: var(--font-size-xs);
 }
 
 .footnote {
   margin: 0;
   padding: var(--space-2) var(--space-4);
+  border-top: var(--border-width) solid var(--color-border-light);
   border-bottom: var(--border-width) solid var(--color-border-light);
-  color: var(--color-text-tertiary);
+  color: var(--color-text-secondary);
   font-size: var(--font-size-sm);
 }
 
@@ -154,10 +205,65 @@
   font-weight: var(--font-weight-semibold);
 }
 
-.empty {
-  margin: 0;
-  padding: var(--space-4);
-  color: var(--color-text-secondary);
+.sectionAction {
+  margin-left: auto;
+  font-size: var(--font-size-sm);
+}
+
+.sectionAction a {
+  color: var(--color-accent);
+}
+
+/* A table cell that sets a filter. */
+.filterButton {
+  display: inline-block;
+  max-width: 100%;
+  vertical-align: bottom;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  text-decoration: underline;
+  text-decoration-color: var(--color-text-tertiary);
+  text-underline-offset: 3px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+
+.filterButton:hover,
+.filterButton[aria-pressed='true'] {
+  text-decoration-color: currentColor;
+}
+
+.filterButton[aria-pressed='true'] {
+  font-weight: var(--font-weight-medium);
+}
+
+/* Escalations are what the page exists to prevent. */
+.alarm {
+  color: var(--color-danger);
+  font-weight: var(--font-weight-medium);
+}
+
+.more {
+  display: block;
+  width: 100%;
+  height: var(--size-row);
+  padding: 0 var(--space-2);
+  border: 0;
+  background: transparent;
+  color: var(--color-accent);
+  font: inherit;
+  font-size: var(--font-size-sm);
+  text-align: left;
+  cursor: pointer;
+}
+
+.more:hover {
+  background: var(--color-bg-hover);
 }
 
 /* Funnel */
@@ -169,6 +275,16 @@
   padding: var(--space-4);
 }
 
+.funnelHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-3);
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-sm);
+}
+
 .legend {
   display: flex;
   flex-wrap: wrap;
@@ -176,8 +292,6 @@
   margin: 0;
   padding: 0;
   list-style: none;
-  color: var(--color-text-secondary);
-  font-size: var(--font-size-sm);
 }
 
 .legend li {
@@ -189,12 +303,13 @@
 .swatch {
   width: 8px;
   height: 8px;
-  border-radius: 2px;
+  border-radius: 50%;
 }
 
+/* One grid for all stages: labels and totals take the width their longest entry needs. */
 .stages {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr) max-content max-content;
   gap: var(--space-2);
   margin: 0;
   padding: 0;
@@ -203,22 +318,18 @@
 
 .stage {
   display: grid;
-  grid-template-columns: 84px minmax(0, 1fr) 44px 56px;
+  grid-template-columns: subgrid;
+  grid-column: 1 / -1;
   align-items: center;
-  gap: var(--space-2);
-}
-
-.stageLabel {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  row-gap: 2px;
 }
 
 .bar {
   display: flex;
   height: 20px;
+  border: var(--border-width) solid var(--color-border);
   border-radius: var(--radius-control);
-  background: var(--color-bg-app);
+  background: var(--color-bg-surface);
   overflow: hidden;
 }
 
@@ -253,10 +364,18 @@
 }
 
 .stageRate {
+  min-width: 48px;
   color: var(--color-text-secondary);
   font-size: var(--font-size-sm);
   font-variant-numeric: tabular-nums;
   text-align: right;
+}
+
+.breakdown {
+  grid-column: 2 / -1;
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-sm);
+  font-variant-numeric: tabular-nums;
 }
 
 @media (max-width: 1279px) {
@@ -277,14 +396,15 @@
 
   .kpi {
     padding: var(--space-3);
-    border-bottom: var(--border-width) solid var(--color-border-light);
-  }
-
-  .stage {
-    grid-template-columns: 72px minmax(0, 1fr) 36px 48px;
   }
 
   .range {
     display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .page {
+    transition: none;
   }
 }

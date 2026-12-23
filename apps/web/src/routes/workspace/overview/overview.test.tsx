@@ -4,7 +4,7 @@ import type { Overview } from '@showflow/shared';
 import { describe, expect, it } from 'vitest';
 
 import { LOCATION_IDS, LOCATIONS, makeMe, mockApi, ok, renderApp } from '../../../test/utils';
-import { overviewRange, parseOverviewFilters, writeOverviewFilters } from './filters';
+import { leadsPath, overviewRange, parseOverviewFilters, writeOverviewFilters } from './filters';
 
 const totals = {
   requests: 40,
@@ -94,23 +94,33 @@ describe('overview dashboard', () => {
     const closeRate = screen.getByText('Abschlussquote', { selector: 'dt' }).parentElement!;
     expect(closeRate).toHaveTextContent('12,5 %');
     expect(closeRate).toHaveTextContent('+2,5 PP');
-    const response = screen.getByText('Reaktionszeit (Geschäftszeiten)', {
-      selector: 'dt',
-    }).parentElement!;
+    const response = screen.getByText('Reaktionszeit', { selector: 'dt' }).parentElement!;
     expect(response).toHaveTextContent('12 Min.');
-    expect(response).toHaveTextContent('Median');
+    expect(response).toHaveTextContent('Median, Geschäftszeiten');
     // Faster than before is good news.
-    expect(within(response).getByText(/−20 %|-20 %/)).toHaveAttribute('data-tone', 'up');
+    const faster = within(response).getByText(/−20 %|-20 %/);
+    expect(faster).toHaveAttribute('data-tone', 'up');
+    // Not by colour alone.
+    expect(faster).toHaveTextContent('besser, gegenüber dem Zeitraum davor');
+    // What still needs an answer comes right after the request count; marketing gets no link.
+    const terms = screen.getAllByRole('term').map((dt) => dt.textContent);
+    expect(terms.slice(0, 2)).toEqual(['Anfragen', 'Offen, nicht bestätigt']);
+    expect(screen.queryByRole('link', { name: '3' })).toBeNull();
     // No revenue until sales are imported.
     expect(screen.queryByText('Umsatz aus Anfragen')).toBeNull();
-    expect(screen.getByText(/gezählt nur in den Geschäftszeiten \(08–20 Uhr/)).toBeInTheDocument();
+    expect(screen.getByText(/gezählt nur in den Geschäftszeiten \(08–20 Uhr/)).toHaveTextContent(
+      'Veränderungen im Vergleich zu 24.10.2026 – 22.11.2026.',
+    );
 
     // The cohort note is reachable from the close rate and the funnel.
     await user.click(screen.getByRole('button', { name: 'Hinweis: Abschlussquote' }));
     expect(screen.getAllByText(/Gezählt wird nach dem Eingangsdatum/)).toHaveLength(2);
-    expect(screen.getByRole('button', { name: 'Hinweis: Funnel' })).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Hinweis: Von der Anfrage zum Verkauf' }),
+    ).toBeInTheDocument();
 
-    const funnel = screen.getByRole('region', { name: 'Funnel' });
+    const funnel = screen.getByRole('region', { name: 'Von der Anfrage zum Verkauf' });
+    expect(funnel).toHaveTextContent('% der vorherigen Stufe');
     const stages = within(funnel).getAllByRole('listitem');
     expect(stages[1]).toHaveTextContent('Termine');
     expect(stages[1]).toHaveTextContent('50 %');
@@ -120,6 +130,7 @@ describe('overview dashboard', () => {
     const hamburg = within(branches).getByRole('row', { name: /Hamburg/ });
     expect(hamburg).toHaveTextContent('1 Std. 15 Min.');
     expect(hamburg).toHaveTextContent('80 %');
+    expect(within(hamburg).getByText('2')).toHaveClass(/alarm/);
 
     // Marketing has no access to leads: names are masked and rows do not open.
     const recent = screen.getByRole('region', { name: 'Neueste Anfragen' });
@@ -143,16 +154,45 @@ describe('overview dashboard', () => {
       86_400_000;
     expect(days).toBe(6);
 
-    await user.click(
-      within(screen.getByRole('region', { name: 'Kanäle' })).getByRole('row', { name: /google/ }),
-    );
-    await waitFor(() => expect(router.state.location.search).toContain('channel=google'));
-    await waitFor(() => expect(calls.some((c) => c.path.includes('channel=google'))).toBe(true));
-    expect(screen.getByText('Kanal: google')).toBeInTheDocument();
-
+    // Several types in one go: the menu stays open.
     await user.click(screen.getByRole('button', { name: /Typ/ }));
-    await user.click(screen.getByRole('menuitemradio', { name: 'Bezahlt' }));
-    await waitFor(() => expect(calls.some((c) => c.path.includes('channelType=paid'))).toBe(true));
+    await user.click(screen.getByRole('menuitemcheckbox', { name: 'Organisch' }));
+    await user.click(screen.getByRole('menuitemcheckbox', { name: 'Bezahlt' }));
+    await waitFor(() => expect(router.state.location.search).toContain('type=organic%2Cpaid'));
+    expect(screen.getByRole('button', { name: 'Typ: 2' })).toBeInTheDocument();
+    await user.keyboard('{Escape}');
+
+    // A channel row is one channel of one type.
+    const google = within(screen.getByRole('region', { name: 'Kanäle' })).getByRole('button', {
+      name: /google/,
+    });
+    expect(google).toHaveAttribute('aria-pressed', 'false');
+    await user.click(google);
+    await waitFor(() => expect(router.state.location.search).toContain('channel=google'));
+    expect(router.state.location.search).toContain('type=paid');
+    await waitFor(() =>
+      expect(
+        calls.some((c) => c.path.includes('channel=google') && c.path.includes('channelType=paid')),
+      ).toBe(true),
+    );
+    expect(screen.getByText('Kanal: google')).toBeInTheDocument();
+    await waitFor(() =>
+      expect(
+        within(screen.getByRole('region', { name: 'Kanäle' })).getByRole('button', {
+          name: /google/,
+        }),
+      ).toHaveAttribute('aria-pressed', 'true'),
+    );
+
+    // Owners get through to the requests behind the numbers.
+    expect(screen.getByRole('link', { name: '3' })).toHaveAttribute(
+      'href',
+      '/leads?status=new&type=paid&period=7d',
+    );
+    expect(screen.getByRole('link', { name: 'Alle anzeigen' })).toHaveAttribute(
+      'href',
+      '/leads?type=paid&period=7d',
+    );
 
     // Owners may open a recent request.
     await user.click(
@@ -162,6 +202,40 @@ describe('overview dashboard', () => {
     );
     await waitFor(() => expect(router.state.location.pathname).toBe('/leads'));
     expect(router.state.location.search).toBe('?lead=lead-anna');
+  });
+
+  it('explains an empty period once and offers the way back', async () => {
+    mockApi({
+      'GET /auth/me': ok(makeMe('owner')),
+      'GET /locations': ok({ locations: LOCATIONS }),
+      'GET /overview': ok({
+        ...OVERVIEW,
+        kpis: { ...OVERVIEW.kpis, requests: 0, previous: { ...totals, requests: 3000 } },
+        recent: [],
+      }),
+    });
+    const user = userEvent.setup();
+    const { router } = renderApp('/overview?period=7d');
+
+    expect(await screen.findByText('Keine Anfragen')).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Kanäle' })).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Filter zurücksetzen' }));
+    await waitFor(() => expect(router.state.location.search).toBe(''));
+  });
+
+  it('does not colour a change that rounds to zero', async () => {
+    mockApi({
+      'GET /auth/me': ok(makeMe('owner')),
+      'GET /locations': ok({ locations: LOCATIONS }),
+      'GET /overview': ok({
+        ...OVERVIEW,
+        kpis: { ...OVERVIEW.kpis, requests: 30001, previous: { ...totals, requests: 30000 } },
+      }),
+    });
+    renderApp('/overview');
+
+    const requests = (await screen.findByText('Anfragen', { selector: 'dt' })).parentElement!;
+    expect(within(requests).getByText(/^0 %/)).toHaveAttribute('data-tone', 'flat');
   });
 });
 
@@ -202,6 +276,22 @@ describe('overview filters', () => {
     );
     expect(parseOverviewFilters(new URLSearchParams('period=custom&from=2026-12-09')).period).toBe(
       '30d',
+    );
+  });
+
+  it('cuts a custom period to the length the API accepts', () => {
+    const filters = parseOverviewFilters(
+      new URLSearchParams('period=custom&from=2020-01-01&to=2026-12-07'),
+    );
+    expect(filters.from).toBe('2025-12-07');
+    expect(filters.to).toBe('2026-12-07');
+  });
+
+  it('links to the leads list with the filters both pages share', () => {
+    const base = parseOverviewFilters(new URLSearchParams('location=a&type=paid&channel=google'));
+    expect(leadsPath(base)).toBe('/leads?location=a&type=paid&period=30d');
+    expect(leadsPath({ ...base, period: '90d' }, { status: 'new' })).toBe(
+      '/leads?status=new&location=a&type=paid',
     );
   });
 });

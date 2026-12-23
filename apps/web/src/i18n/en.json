@@ -574,29 +574,23 @@
     "minutes_other": "{{count}} min",
     "hours_one": "{{count}} h",
     "hours_other": "{{count}} h",
-    "median": "median",
+    "median": "median, business hours",
     "vsPrevious": "compared with the period before",
     "hintFor": "Note: {{title}}",
     "ofPreviousStage": "of the previous stage",
     "cohortHint": "Numbers are grouped by the day a request was received. Requests from the last few days have had little time to reach an appointment or a sale – their rate will still rise.",
-    "responseNote": "Response time: time until the acknowledgement, counted only in business hours ({{from}}–{{to}}, branch time zone). Repeat requests are not part of any number.",
+    "responseNote": "Response time: time until the acknowledgement, counted only in business hours ({{from}}:00–{{to}}:00, branch time zone). Repeat requests are not counted in the key figures.",
     "kpi": {
       "requests": "Requests",
       "appointments": "Appointments",
       "visited": "Visits",
       "sales": "Sales",
       "closeRate": "Close rate",
-      "response": "Response time (business hours)",
+      "response": "Response time",
       "open": "Open, not acknowledged",
       "revenue": "Revenue from requests"
     },
-    "stage": {
-      "requests": "Requests",
-      "appointments": "Appointments",
-      "visited": "Visited",
-      "sales": "Sale"
-    },
-    "funnel": "Funnel",
+    "funnel": "From request to sale",
     "channels": "Channels",
     "branchesTitle": "Branches",
     "recent": "Latest requests",
@@ -615,8 +609,17 @@
     "from": "From",
     "to": "To",
     "channelFilter": "Channel: {{channel}}",
-    "noData": "No data in the selected period.",
     "noRequestsTitle": "No requests",
-    "noRequestsDescription": "No requests were received in the selected period."
+    "noRequestsDescription": "No requests were received in the selected period.",
+    "points": "pp",
+    "better": "better",
+    "worse": "worse",
+    "comparedWith": "Changes compared with {{from}} – {{to}}.",
+    "refreshFailed": "Refresh failed",
+    "showAll": "Show all",
+    "allChannels": "Show all {{total}} channels",
+    "fewerChannels": "Show fewer",
+    "resetFilters": "Reset filters",
+    "setUpForm": "Set up the form"
   }
 }

@@ -26,10 +26,18 @@ export function Chip({
 }: ChipProps) {
   return (
     <span className={cx(styles.chip, active && styles.active, className)}>
-      <button type={type} className={styles.main} {...rest}>
-        {icon}
-        <span>{children}</span>
-      </button>
+      {rest.onClick ? (
+        <button type={type} className={styles.main} {...rest}>
+          {icon}
+          <span className={styles.label}>{children}</span>
+        </button>
+      ) : (
+        // Without a click handler the chip only shows a value; a button would be a dead tab stop.
+        <span className={cx(styles.main, styles.static)}>
+          {icon}
+          <span className={styles.label}>{children}</span>
+        </span>
+      )}
       {onRemove && (
         <button type="button" className={styles.remove} onClick={onRemove} aria-label={removeLabel}>
           <IconX size={12} aria-hidden />

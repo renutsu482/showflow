@@ -1,4 +1,6 @@
 .scroll {
+  /* Keeps screen-reader-only text of the cells inside the scrolling box. */
+  position: relative;
   width: 100%;
   overflow-x: auto;
   -webkit-overflow-scrolling: touch;
@@ -84,4 +86,17 @@
 .selected,
 .selected:hover {
   background: var(--color-accent-tint);
+}
+
+/* The first column stays in view while a table scrolls sideways on phones. */
+@media (max-width: 767px) {
+  .th:first-child,
+  .td:first-child {
+    position: sticky;
+    left: 0;
+    z-index: 1;
+    max-width: 45vw;
+    /* Opaque, in the row's own colour (hover, selected). */
+    background: inherit;
+  }
 }

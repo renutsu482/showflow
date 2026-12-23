@@ -7,6 +7,8 @@ import styles from './QueryState.module.css';
 interface QueryLike {
   isPending: boolean;
   isError: boolean;
+  /** With data on screen a failed refresh does not replace it; the page may show its own notice. */
+  data?: unknown;
   refetch: () => unknown;
 }
 
@@ -20,7 +22,7 @@ export function QueryState({ query, children }: { query: QueryLike; children: ()
       </div>
     );
   }
-  if (query.isError) {
+  if (query.isError && query.data === undefined) {
     return (
       <div className={styles.padded}>
         <Alert tone="error" title={t('errors.loadFailed')}>

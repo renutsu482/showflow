@@ -211,7 +211,7 @@ appear in the worker log); a real EU provider is chosen together with the hostin
 
 ## Overview dashboard
 
-`/overview` (API: `GET /overview`) shows a KPI row, the funnel, a channels table, a branches table and the latest requests. Filters: period (presets or custom days), branch, channel type and channel (click a row in the channels table). Filters live in the URL; the page refreshes every 60 seconds.
+`/overview` (API: `GET /overview`) shows a KPI row, the funnel, a channels table, a branches table and the latest requests. Filters: period (presets or custom days), branch, channel type and channel (click a channel name in the channels table: it sets the channel and its type; a branch name in the branches table sets the branch). Filters live in the URL; the page refreshes every 60 seconds. A custom period is cut to the 366 days the API accepts. The count of open, unacknowledged requests and "Alle anzeigen" link to the leads list with the same branch and type filters; the period carries over only for the presets both pages have, the channel not at all.
 
 How the numbers are counted:
 

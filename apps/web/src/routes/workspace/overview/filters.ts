@@ -1,8 +1,9 @@
-import { CHANNEL_TYPES, type ChannelType } from '@showflow/shared';
+import { CHANNEL_TYPES, OVERVIEW_MAX_DAYS, type ChannelType } from '@showflow/shared';
 
 import { leadsSearch } from '../../../api/hooks';
 import { TIME_ZONE } from '../../../i18n/format';
 import { addDays, isoDay } from '../../../lib/zoned';
+import { PERIODS as LEAD_PERIODS } from '../leads/filters';
 
 export const OVERVIEW_PERIODS = ['7d', '30d', '90d', 'month', 'lastMonth', 'custom'] as const;
 export type OverviewPeriod = (typeof OVERVIEW_PERIODS)[number];
@@ -21,6 +22,11 @@ export interface OverviewFilters {
 const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
 const list = (value: string | null) => (value ? value.split(',').filter(Boolean) : []);
 
+/** Earliest first day the API accepts for a period ending on `to`. */
+export const earliestFrom = (to: string) => addDays(to, -(OVERVIEW_MAX_DAYS - 1));
+/** Latest last day the API accepts for a period starting on `from`. */
+export const latestTo = (from: string) => addDays(from, OVERVIEW_MAX_DAYS - 1);
+
 export function parseOverviewFilters(params: URLSearchParams): OverviewFilters {
   const period = params.get('period');
   const from = params.get('from') ?? '';
@@ -35,7 +41,8 @@ export function parseOverviewFilters(params: URLSearchParams): OverviewFilters {
         : (OVERVIEW_PERIODS as readonly string[]).includes(period ?? '')
           ? (period as OverviewPeriod)
           : '30d',
-    from: custom ? from : '',
+    // A longer period would only come back as an error, so it is cut to the allowed length.
+    from: custom ? (from < earliestFrom(to) ? earliestFrom(to) : from) : '',
     to: custom ? to : '',
     locationId: list(params.get('location')),
     channelType: list(params.get('type')).filter((v): v is ChannelType =>
@@ -57,6 +64,10 @@ export function writeOverviewFilters(filters: OverviewFilters): URLSearchParams 
   if (filters.channel) next.set('channel', filters.channel);
   return next;
 }
+
+/** True when anything differs from the view a plain /overview link opens. */
+export const hasOverviewFilters = (filters: OverviewFilters) =>
+  writeOverviewFilters(filters).toString() !== '';
 
 /** First and last day of the period, in German time. */
 export function overviewRange(
@@ -90,4 +101,21 @@ export function overviewSearch(filters: OverviewFilters, now = new Date()): stri
     channelType: filters.channelType,
     channel: filters.channel || undefined,
   });
+}
+
+/**
+ * The leads list with the dashboard's branch and type filters.
+ * shortcut: the period carries over only when the leads list has the same preset, and the
+ * channel not at all; give the leads list a date range and a channel filter to close the gap.
+ */
+export function leadsPath(filters: OverviewFilters, extra: Record<string, string> = {}): string {
+  const search = leadsSearch({
+    ...extra,
+    location: filters.locationId,
+    type: filters.channelType,
+    period: (LEAD_PERIODS as readonly string[]).includes(filters.period)
+      ? filters.period
+      : undefined,
+  });
+  return search ? `/leads?${search}` : '/leads';
 }

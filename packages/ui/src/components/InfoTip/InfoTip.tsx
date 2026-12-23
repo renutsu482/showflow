@@ -4,6 +4,9 @@ import { IconInfoCircle } from '@tabler/icons-react';
 import styles from './InfoTip.module.css';
 import { cx } from '../../lib/cx';
 
+/** Matches max-width in InfoTip.module.css. */
+const TIP_WIDTH = 280;
+
 export interface InfoTipProps {
   /** Accessible name of the button, e.g. "Hinweis zur Abschlussquote". */
   label: string;
@@ -19,11 +22,16 @@ export interface InfoTipProps {
 export function InfoTip({ label, children, align = 'start', className }: InfoTipProps) {
   const id = useId();
   const [pinned, setPinned] = useState(false);
+  const [flipped, setFlipped] = useState(false);
+  // Next to the right edge the tip opens to the left instead of leaving the viewport.
+  const place = (el: HTMLElement) =>
+    setFlipped(el.getBoundingClientRect().left + TIP_WIDTH > window.innerWidth);
   return (
-    <span className={cx(styles.root, className)}>
+    <span className={cx(styles.root, className)} onPointerEnter={(e) => place(e.currentTarget)}>
       <button
         type="button"
         className={styles.trigger}
+        onFocus={(e) => place(e.currentTarget)}
         aria-label={label}
         aria-describedby={id}
         aria-expanded={pinned}
@@ -38,7 +46,11 @@ export function InfoTip({ label, children, align = 'start', className }: InfoTip
       <span
         id={id}
         role="tooltip"
-        className={cx(styles.tip, align === 'end' && styles.end, pinned && styles.pinned)}
+        className={cx(
+          styles.tip,
+          (align === 'end' || flipped) && styles.end,
+          pinned && styles.pinned,
+        )}
       >
         {children}
       </span>
