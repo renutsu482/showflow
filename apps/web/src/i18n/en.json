@@ -280,6 +280,7 @@
   "audit": {
     "title": "Audit log",
     "table": "Audit log",
+    "refresh": "Refresh",
     "time": "Time",
     "actor": "User",
     "action": "Action",

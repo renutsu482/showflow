@@ -320,8 +320,8 @@ describe('audit log', () => {
     renderApp('/settings/audit-log');
 
     const first = await screen.findByRole('row', { name: /Standort geändert/ });
-    expect(first).toHaveTextContent('21.12.2026, 14:30');
-    expect(first).toHaveTextContent('Standort · a1b2c3d4');
+    expect(first).toHaveTextContent('21.12.2026, 14:30:00');
+    expect(first).toHaveTextContent('Standort · Hamburg');
     await user.click(screen.getByRole('button', { name: 'Mehr laden' }));
     expect(await screen.findByRole('row', { name: /future\.action/ })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Mehr laden' })).not.toBeInTheDocument();
@@ -329,5 +329,37 @@ describe('audit log', () => {
 
     await user.click(first);
     expect(within(screen.getByRole('dialog')).getByText('req-9')).toBeInTheDocument();
+  });
+
+  it('keeps the entries and says so when loading older ones fails', async () => {
+    mockApi({
+      'GET /auth/me': ok(makeMe('owner')),
+      'GET /audit-log?limit=50': ok({
+        entries: [
+          {
+            id: 9,
+            action: 'lead.updated',
+            entityType: 'lead',
+            entityId: 'a1b2c3d4-0000-0000-0000-000000000000',
+            metadata: { changes: { status: 'contacted' } },
+            ip: null,
+            userAgent: null,
+            requestId: null,
+            createdAt: '2026-12-21T13:30:00Z',
+            actor: null,
+          },
+        ],
+        nextBefore: 9,
+      }),
+      'GET /audit-log?limit=50&before=9': fail(403, 'forbidden'),
+    });
+    const user = userEvent.setup();
+    renderApp('/settings/audit-log');
+
+    // Without a recorded name the short id stays.
+    const row = await screen.findByRole('row', { name: /Anfrage · a1b2c3d4/ });
+    await user.click(screen.getByRole('button', { name: 'Mehr laden' }));
+    expect(await screen.findByText('Dafür fehlt Ihnen die Berechtigung.')).toBeInTheDocument();
+    expect(row).toBeInTheDocument();
   });
 });

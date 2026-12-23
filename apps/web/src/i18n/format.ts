@@ -22,6 +22,12 @@ const dateTimeFormat = new Intl.DateTimeFormat(LOCALE, {
   hourCycle: 'h23',
 });
 
+const timestampFormat = new Intl.DateTimeFormat(LOCALE, {
+  timeZone: TIME_ZONE,
+  dateStyle: 'medium',
+  timeStyle: 'medium',
+});
+
 const numberFormat = new Intl.NumberFormat(LOCALE);
 
 const toDate = (value: Date | string) => (typeof value === 'string' ? new Date(value) : value);
@@ -29,6 +35,9 @@ const toDate = (value: Date | string) => (typeof value === 'string' ? new Date(v
 export const formatDate = (value: Date | string) => dateFormat.format(toDate(value));
 
 export const formatDateTime = (value: Date | string) => dateTimeFormat.format(toDate(value));
+
+/** With seconds, for logs. */
+export const formatTimestamp = (value: Date | string) => timestampFormat.format(toDate(value));
 
 export const formatNumber = (value: number) => numberFormat.format(value);
 

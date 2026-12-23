@@ -7,26 +7,48 @@ import {
   IconClock,
   IconHistory,
   IconNetwork,
+  IconRefresh,
   IconUser,
 } from '@tabler/icons-react';
-import { Alert, Button, Drawer, EmptyState } from '@showflow/ui';
+import { Alert, Badge, Button, Drawer, EmptyState } from '@showflow/ui';
 
 import { useAuditLog } from '../../api/hooks';
 import type { AuditEntry } from '../../api/types';
 import { DataTable, type Column } from '../../components/DataTable';
+import { errorMessage } from '../../components/errors';
 import { Page } from '../../components/Page';
 import { QueryState } from '../../components/QueryState';
-import { formatDateTime } from '../../i18n/format';
+import { formatTimestamp } from '../../i18n/format';
 import styles from './settings.module.css';
 
 const actionLabel = (t: TFunction, action: string) =>
   t(`audit.actions.${action}`, { defaultValue: action });
 
+/** Entries to notice when scanning: failed sign-ins, and data that left or was removed. */
+const NOTABLE = new Set([
+  'auth.login_failed',
+  'lead.exported',
+  'lead.anonymized',
+  'location.deleted',
+  'member.removed',
+  'role.deleted',
+]);
+
+/** Name of the object at that time, if the entry recorded one. */
+function entityName(entry: AuditEntry): string | null {
+  const changes = entry.metadata?.changes as Record<string, unknown> | null | undefined;
+  const name = entry.metadata?.name ?? changes?.name;
+  return typeof name === 'string' && name ? name : null;
+}
+
 const entityLabel = (t: TFunction, entry: AuditEntry) =>
   entry.entityType
-    ? `${t(`audit.entities.${entry.entityType}`, { defaultValue: entry.entityType })}${
-        entry.entityId ? ` · ${entry.entityId.slice(0, 8)}` : ''
-      }`
+    ? [
+        t(`audit.entities.${entry.entityType}`, { defaultValue: entry.entityType }),
+        entityName(entry) ?? entry.entityId?.slice(0, 8),
+      ]
+        .filter(Boolean)
+        .join(' · ')
     : t('common.notSet');
 
 export function AuditLog() {
@@ -41,7 +63,7 @@ export function AuditLog() {
         id: 'time',
         header: t('audit.time'),
         icon: <IconClock size={14} />,
-        cell: (e) => formatDateTime(e.createdAt),
+        cell: (e) => formatTimestamp(e.createdAt),
       },
       {
         id: 'actor',
@@ -53,7 +75,12 @@ export function AuditLog() {
         id: 'action',
         header: t('audit.action'),
         icon: <IconActivity size={14} />,
-        cell: (e) => actionLabel(t, e.action),
+        cell: (e) =>
+          NOTABLE.has(e.action) ? (
+            <Badge tone="warning">{actionLabel(t, e.action)}</Badge>
+          ) : (
+            actionLabel(t, e.action)
+          ),
       },
       {
         id: 'entity',
@@ -74,7 +101,20 @@ export function AuditLog() {
   );
 
   return (
-    <Page title={t('audit.title')} icon={<IconHistory size={16} stroke={1.75} />}>
+    <Page
+      title={t('audit.title')}
+      icon={<IconHistory size={16} stroke={1.75} />}
+      actions={
+        <Button
+          size="sm"
+          icon={<IconRefresh size={14} />}
+          loading={log.isRefetching && !log.isFetchingNextPage}
+          onClick={() => void log.refetch()}
+        >
+          {t('audit.refresh')}
+        </Button>
+      }
+    >
       <div className={styles.notice}>
         <Alert tone="info">{t('audit.retention')}</Alert>
       </div>
@@ -93,9 +133,16 @@ export function AuditLog() {
                 data={entries}
                 columns={columns}
                 getRowId={(e) => String(e.id)}
+                minWidth={800}
                 selectedId={selected ? String(selected.id) : null}
                 onRowActivate={setSelected}
               />
+              {/* The entries stay on screen, so a failed refresh or "load more" needs a word. */}
+              {log.isError && (
+                <div className={styles.notice}>
+                  <Alert tone="error">{errorMessage(t, log.error)}</Alert>
+                </div>
+              )}
               {log.hasNextPage && (
                 <div className={styles.loadMore}>
                   <Button loading={log.isFetchingNextPage} onClick={() => void log.fetchNextPage()}>
@@ -117,7 +164,7 @@ export function AuditLog() {
         >
           <dl className={styles.details}>
             <dt>{t('audit.time')}</dt>
-            <dd>{formatDateTime(selected.createdAt)}</dd>
+            <dd>{formatTimestamp(selected.createdAt)}</dd>
             <dt>{t('audit.actor')}</dt>
             <dd>{selected.actor?.name ?? t('audit.system')}</dd>
             <dt>{t('audit.entity')}</dt>
@@ -125,6 +172,7 @@ export function AuditLog() {
               {selected.entityType
                 ? t(`audit.entities.${selected.entityType}`, { defaultValue: selected.entityType })
                 : t('common.notSet')}
+              {entityName(selected) && ` · ${entityName(selected)}`}
               {selected.entityId && <div className={styles.code}>{selected.entityId}</div>}
             </dd>
             <dt>{t('audit.ip')}</dt>
