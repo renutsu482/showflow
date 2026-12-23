@@ -12,6 +12,7 @@ There is no "first to respond wins" mechanism.
 - Put every decision you made yourself in an "Assumptions" list at the top of the phase plan and again in the PR description. The user will object if they disagree.
 - Ask at most 3 questions per phase, in one message, each with your recommended answer.
 - Don't ask about things already answered in CLAUDE.md or earlier phases.
+- Every commit that changes behavior or looks also updates the "Change log" below, in the same commit.
 
 ## Hard rules
 - Never copy code, components, styles or assets from Twenty CRM (twentyhq/twenty, AGPL-3.0). Twenty is a visual reference only; every component is written from scratch.
@@ -96,4 +97,7 @@ Approved by the user on 2026-12-23, so the form builder is no longer a "Later" i
   - When a delivery to a webhook finally fails, the owners get one email per outage (`reportFailure` in `deliver.ts`); failed tests send none.
   - A request with a value for a field that was removed meanwhile is refused; the widget then loads the changed form and keeps what was typed, except consent (`typed` in `frame/form.ts`).
   - The lead stores what the form called the interest (`leads.interest_label`, migration `0012`); the request drawer and the emails show it.
+  - A form that was open for too long gets a new token that counts as old enough, so sending it again at once is not taken for a bot (`renewFormToken` in `apps/api/src/widget/token.ts`).
+  - The widget scrolls to messages that belong to no field, because the send button is far below them on long forms (`frame/form.ts`).
+  - The time choices in the widget have a gap to their label (`frame/frame.css`).
 - Deploy note: set `WEBHOOK_SIGNING_KEY` (same value for API and worker, keep it) and back up the database. Migration `0009` drops a column: stop API and worker, run `pnpm db:migrate`, then start the new version.
