@@ -60,3 +60,33 @@ There is no "first to respond wins" mechanism.
 - Phase 5 – Leads workspace: table view with filters and sort, kanban by status, record drawer with timeline, status changes, appointment calendar per branch.
 - Phase 6 – Overview dashboard: KPI row, funnel (requests → appointments → visited → sales, split by paid/organic/direct), channels table, branches table with response time, recent leads; filters for date range, branch, channel and type.
 - Later (do NOT start): sales import (CSV, webhook) and matching, follow-up alerts, reminders, reports, simple form builder, Google Ads offline conversions, Meta Conversions API, OAuth ad-account linking, billing.
+
+## Change log
+What was changed after phase 6, by area. The commit messages have the full detail.
+
+### Screen reviews (2026-12-23, on `main`, `bc85f2b` to `a130729`)
+Every screen was reviewed and its findings fixed. The paths below are under `apps/web/src/routes/` unless they start with `apps/` or `packages/`.
+
+- **Overview** (`workspace/overview/`: `Overview.tsx`, `parts.tsx`, `filters.ts`): old numbers are dimmed while a new period loads and stay when a refresh fails; custom periods are cut to 366 days; open, unacknowledged requests come second in the KPI row; links carry period, channel and the open filter into the leads list; the channels table can be sorted; the trend icon shows direction, its colour shows good or bad. Anonymized requests do not count as open (`apps/api/src/overview/compute.ts`).
+- **Leads** (`workspace/leads/`: `Leads.tsx`, `LeadsTable.tsx`, `LeadsBoard.tsx`, `LeadFiltersBar.tsx`, `LeadDrawer.tsx`, `filters.ts`): the board ignores the status filter its toolbar hides; the search box follows the URL; "reset filters"; cancelling an appointment asks first; new filter "not acknowledged" (`ack=open` in `apps/api/src/modules/leads.ts`).
+- **Appointments** (`workspace/appointments/Appointments.tsx`, `workspace/leads/AppointmentDialog.tsx`): overlapping appointments sit side by side; the calendar widens before 8 and after 20 o'clock; no-shows have their own look; the edit dialog links to the request.
+- **Locations** (`settings/Locations.tsx`, `apps/api/src/modules/locations.ts`): a missing branch lead is marked; the API refuses the same member as lead and backup contact; choosing a country sets the time zone.
+- **Users** (`settings/Users.tsx`, `apps/api/src/modules/members.ts`): marks members without a branch and notified members without a mobile number; removing a member names the branches that lose their contact; open invitations can be sent again.
+- **Roles** (`settings/Roles.tsx`): member count per role, the user's own role is marked, link to where roles are assigned.
+- **Forms** (`settings/Forms.tsx`, `apps/api/src/modules/forms.ts`, migration `0008_form_delete.sql`): a form without an allowed domain is marked; an enabled "interest" field needs options; a form that never received a request can be deleted, any other can only be switched off.
+- **Audit log** (`settings/AuditLog.tsx`, `settings/AuditDetails.tsx`, `apps/api/src/modules/audit-log.ts`): filters for period, person and action; details in words instead of JSON; names instead of ids. Names of customers are left out on purpose (DSGVO).
+- **Shared components** (`packages/ui`, `apps/web/src/components`): `Menu` is no longer clipped by scrolling toolbars, scrolls when long and supports multiple choice; `Table` keeps its first column in view on phones; `InfoTip` opens left at the right edge; `Chip` renders no button without a click handler; `Toolbar` wraps on desktop; `QueryState` keeps data on screen when a refresh fails. Location, member, invitation and form drawers ask before dropping unsaved changes.
+- Texts for all of this are in `apps/web/src/i18n/de.json` and `en.json`; tests sit next to the screens and in `apps/api/test/`.
+
+Deploy note: run `pnpm db:migrate`; deleting forms needs migration `0008`.
+
+### Phase 7: form builder and webhooks (in progress, not on `main`)
+Approved by the user on 2026-12-23, so the form builder is no longer a "Later" item. Work is on the branch `phase-7-form-builder`. Design and plan are on that branch in `docs/superpowers/specs/` and `docs/superpowers/plans/` (`2026-12-23-form-builder-webhooks*`).
+
+- **Committed on the branch:**
+  - Form fields are one ordered list with own questions, texts (de/en) and an accent color (`packages/shared/src/form-fields.ts`, `constants.ts`, `intake.ts`, migration `0009_form_fields.sql`).
+  - Answers are checked by the API and stored on the lead as they were asked (`apps/api/src/widget/answers.ts`, `intake.ts`). They are personal data: masked, exported and erased with the lead. The request drawer shows them.
+  - The widget renders the field list (`apps/widget/src/frame/form.ts`, `validate.ts`, `accent.ts`), and its script and styles carry a version (`apps/api/src/widget/page.ts`).
+- **Being written:** the full-page form editor (`apps/web/src/routes/settings/forms/`). Until it is done, the web app does not typecheck on the branch. The database tests of this phase have not run yet; they only run in CI.
+- **Not started:** webhooks per form (signed, retried, with a delivery list).
+- Deploy note for later: migration `0009` drops a column. Stop API and worker, migrate, then start the new version.
