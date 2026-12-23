@@ -90,6 +90,7 @@ describeDb('lead notifications and escalation', () => {
       mailer,
       sms,
       jobs,
+      postWebhook: async () => ({ status: 200 }),
       logger: createLogger({ level: 'silent' }),
       now,
     };

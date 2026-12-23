@@ -335,6 +335,7 @@ describeDb('leads workspace', () => {
       mailer,
       sms: createMemorySms(),
       jobs: createMemoryQueue(),
+      postWebhook: async () => ({ status: 200 }),
       logger: createLogger({ level: 'silent' }),
     };
     const update = sent.find((n) => n.kind === 'appointment_updated')!;

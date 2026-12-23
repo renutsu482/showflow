@@ -33,6 +33,7 @@ import {
   leads,
   locations,
   notifications,
+  webhookDeliveries,
 } from '../db/schema.js';
 import { QUEUES } from '../jobs/queue.js';
 import {
@@ -445,6 +446,10 @@ export function leadsRouter(deps: AppDeps): Router {
         .update(notifications)
         .set({ status: 'cancelled' })
         .where(and(eq(notifications.leadId, id), eq(notifications.status, 'queued')));
+      await tx
+        .update(webhookDeliveries)
+        .set({ status: 'cancelled', finishedAt: new Date() })
+        .where(and(eq(webhookDeliveries.leadId, id), eq(webhookDeliveries.status, 'queued')));
       await writeAudit(tx, req.auditContext, {
         tenantId: ctx.tenantId,
         actorUserId: ctx.userId,

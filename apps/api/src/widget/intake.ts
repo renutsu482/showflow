@@ -8,7 +8,14 @@ import { and, asc, eq, gte, isNull, or } from 'drizzle-orm';
 import { parsePhoneNumberFromString, type CountryCode } from 'libphonenumber-js';
 
 import { withContext, type Database } from '../db/client.js';
-import { leadConsents, leadEvents, leads, locations } from '../db/schema.js';
+import {
+  leadConsents,
+  leadEvents,
+  leads,
+  locations,
+  webhookDeliveries,
+  webhooks,
+} from '../db/schema.js';
 import { badRequest } from '../lib/errors.js';
 import { readAnswers } from './answers.js';
 import { addDays, isCalendarDate, todayIn } from './dates.js';
@@ -33,11 +40,13 @@ export interface IntakeMeta {
 export interface IntakeResult {
   leadId: string;
   duplicateOfLeadId: string | null;
+  /** Webhook deliveries to queue, one per active webhook of the form. */
+  deliveryIds: string[];
 }
 
 /**
- * Stores a widget request as a lead with its consents and first events, in the
- * form's tenant. Field rules follow the form's field list; values of fields it
+ * Stores a widget request as a lead with its consents, first events and webhook
+ * deliveries, in the form's tenant. Field rules follow the form's field list; values of fields it
  * does not have are dropped.
  */
 export async function createLeadFromWidget(
@@ -162,6 +171,26 @@ export async function createLeadFromWidget(
         : []),
     ]);
 
-    return { leadId: lead.id, duplicateOfLeadId: original?.id ?? null };
+    // Locked, so that a webhook deleted at this moment cannot make the request fail.
+    const targets = await tx
+      .select({ id: webhooks.id })
+      .from(webhooks)
+      .where(and(eq(webhooks.formId, form.id), eq(webhooks.active, true)))
+      .for('key share');
+    const deliveries =
+      targets.length > 0
+        ? await tx
+            .insert(webhookDeliveries)
+            .values(
+              targets.map((w) => ({ tenantId: form.tenantId, webhookId: w.id, leadId: lead.id })),
+            )
+            .returning({ id: webhookDeliveries.id })
+        : [];
+
+    return {
+      leadId: lead.id,
+      duplicateOfLeadId: original?.id ?? null,
+      deliveryIds: deliveries.map((d) => d.id),
+    };
   });
 }

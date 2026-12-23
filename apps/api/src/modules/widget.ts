@@ -175,9 +175,16 @@ export function widgetRouter(deps: AppDeps): Router {
         { tenantId: form.tenantId, leadId: result.leadId },
         { singletonKey: result.leadId },
       );
+      for (const deliveryId of result.deliveryIds) {
+        await deps.jobs.send(
+          QUEUES.webhook,
+          { tenantId: form.tenantId, deliveryId },
+          { singletonKey: deliveryId },
+        );
+      }
     } catch (err) {
-      // The lead is stored; the worker's sweep queues the dispatch within a few minutes.
-      req.log.error({ err, leadId: result.leadId }, 'could not queue lead dispatch');
+      // The lead is stored; the worker's sweep queues what is missing within a few minutes.
+      req.log.error({ err, leadId: result.leadId }, 'could not queue lead jobs');
     }
     received(res);
   });

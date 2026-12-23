@@ -1,5 +1,5 @@
 /**
- * Worker process: runs the lead notification jobs. Start it next to the API
+ * Worker process: runs the lead notification and webhook jobs. Start it next to the API
  * (`pnpm worker`, or `pnpm dev` in development); several instances can run in parallel.
  */
 import { createDb } from './db/client.js';
@@ -21,6 +21,8 @@ import {
 import { createLogger } from './lib/logger.js';
 import { createMailer } from './mail/mailer.js';
 import { createConsoleSms } from './sms/provider.js';
+import { deliverWebhook } from './webhooks/deliver.js';
+import { createWebhookPost } from './webhooks/post.js';
 
 const env = parseEnv();
 const logger = createLogger({ level: env.LOG_LEVEL, pretty: env.NODE_ENV === 'development' });
@@ -35,6 +37,7 @@ const deps: WorkerDeps = {
   mailer: createMailer(env, logger),
   sms: createConsoleSms(logger, env.SMS_SENDER),
   jobs: createPgBossQueue(boss),
+  postWebhook: createWebhookPost(),
   logger,
 };
 
@@ -60,6 +63,7 @@ async function work<N extends QueueName>(
 await work(QUEUES.dispatch, (data) => dispatchLead(deps, data));
 await work(QUEUES.escalate, (data) => escalateLead(deps, data));
 await work(QUEUES.send, (data) => sendNotification(deps, data));
+await work(QUEUES.webhook, (data) => deliverWebhook(deps, data));
 await work(QUEUES.sweep, async () => {
   const queued = await sweep(deps);
   if (queued > 0) logger.warn({ queued }, 'sweep queued overdue jobs');

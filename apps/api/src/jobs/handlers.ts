@@ -38,6 +38,7 @@ import {
 } from '../notify/messages.js';
 import { activeHours, addActiveMinutes, nextActiveTime, zonedTime } from '../notify/time.js';
 import type { SmsProvider } from '../sms/provider.js';
+import type { WebhookPost } from '../webhooks/post.js';
 import { QUEUES, type JobQueue, type LeadJob, type NotificationJob } from './queue.js';
 
 export interface WorkerDeps {
@@ -46,6 +47,7 @@ export interface WorkerDeps {
   mailer: Mailer;
   sms: SmsProvider;
   jobs: JobQueue;
+  postWebhook: WebhookPost;
   logger: Logger;
   now?: () => Date;
 }
@@ -546,6 +548,12 @@ export async function sweep(deps: WorkerDeps): Promise<number> {
       await deps.jobs.send(
         row.job === 'dispatch' ? QUEUES.dispatch : QUEUES.escalate,
         { tenantId: row.tenant_id, leadId: row.id },
+        { singletonKey: row.id },
+      );
+    } else if (row.job === 'webhook') {
+      await deps.jobs.send(
+        QUEUES.webhook,
+        { tenantId: row.tenant_id, deliveryId: row.id },
         { singletonKey: row.id },
       );
     } else {

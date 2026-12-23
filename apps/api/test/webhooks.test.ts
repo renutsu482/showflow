@@ -1,10 +1,40 @@
-import { DEFAULT_FORM_FIELDS, EMPTY_FORM_TEXTS } from '@showflow/shared';
-import { eq } from 'drizzle-orm';
-import { expect, it } from 'vitest';
+import { Writable } from 'node:stream';
 
-import { auditLogs, forms, webhookDeliveries, webhooks } from '../src/db/schema.js';
-import { webhookSecret } from '../src/webhooks/sign.js';
-import { api, createMember, createTenant, describeDb, login, useTestContext } from './helpers.js';
+import { DEFAULT_FORM_FIELDS, EMPTY_FORM_TEXTS, type FormField } from '@showflow/shared';
+import { eq } from 'drizzle-orm';
+import { pino } from 'pino';
+import request from 'supertest';
+import { expect, it, vi } from 'vitest';
+
+import {
+  auditLogs,
+  consentTexts,
+  forms,
+  leads,
+  webhookDeliveries,
+  webhooks,
+} from '../src/db/schema.js';
+import { sweep, type WorkerDeps } from '../src/jobs/handlers.js';
+import { createMemoryQueue } from '../src/jobs/queue.js';
+import { createMemoryMailer } from '../src/mail/mailer.js';
+import { createMemorySms } from '../src/sms/provider.js';
+import { deliverWebhook, purgeWebhookDeliveries, RETRY_MINUTES } from '../src/webhooks/deliver.js';
+import {
+  BlockedAddressError,
+  WebhookTimeoutError,
+  type WebhookPost,
+} from '../src/webhooks/post.js';
+import { signature, webhookSecret } from '../src/webhooks/sign.js';
+import { signFormToken } from '../src/widget/token.js';
+import {
+  api,
+  createLocation,
+  createMember,
+  createTenant,
+  describeDb,
+  login,
+  useTestContext,
+} from './helpers.js';
 
 const SITE = 'https://www.kuechenstudio-weber.example';
 const HOOK = { name: 'CRM', url: 'https://hooks.example.com/t/secret-path' };
@@ -173,5 +203,327 @@ describeDb('webhook settings', () => {
 
     for (let i = 0; i < 9; i++) await client.post(`/webhooks/${webhook.id}/test`);
     expect((await client.post(`/webhooks/${webhook.id}/test`)).status).toBe(429);
+  });
+});
+
+describeDb('webhook delivery', () => {
+  const ctx = useTestContext();
+  const KEY = 'weber-form';
+  const MINUTE = 60_000;
+
+  const question: FormField = {
+    id: 'f_budget0001',
+    type: 'number',
+    label: { de: 'Budget in Euro', en: '' },
+    help: { de: '', en: '' },
+    required: false,
+    options: [],
+  };
+
+  /** A form with one webhook and one request from the widget. */
+  async function setup() {
+    const weber = await createTenant(ctx, 'Küchenstudio Weber', 'weber');
+    const tenantId = weber.tenant.id;
+    await createMember(ctx, weber, 'jonas@weber.example', 'owner');
+    const hamburg = await createLocation(ctx, tenantId, 'Hamburg');
+    const [form] = await ctx.owner.db
+      .insert(forms)
+      .values({
+        tenantId,
+        publicKey: KEY,
+        name: 'Website',
+        allowedOrigins: [SITE],
+        privacyPolicyUrl: `${SITE}/datenschutz`,
+        fields: [...DEFAULT_FORM_FIELDS, question],
+        texts: EMPTY_FORM_TEXTS,
+      })
+      .returning();
+    const [hook] = await ctx.owner.db
+      .insert(webhooks)
+      .values({ tenantId, formId: form!.id, ...HOOK })
+      .returning();
+    return { weber, tenantId, hamburg, form: form!, hook: hook! };
+  }
+
+  async function submit(locationId: string) {
+    const texts = await ctx.owner.db
+      .select()
+      .from(consentTexts)
+      .where(eq(consentTexts.locale, 'de'))
+      .orderBy(consentTexts.version);
+    const res = await request(ctx.app)
+      .post(`/widget/f/${KEY}/leads`)
+      .send({
+        token: signFormToken(ctx.env.FORM_TOKEN_SECRET, KEY, Date.now() - 10_000),
+        website: '',
+        parentOrigin: SITE,
+        locale: 'de',
+        locationId,
+        preferredDate: null,
+        timeWindow: 'afternoon',
+        interest: null,
+        name: 'Anna Schmidt',
+        email: 'anna.schmidt@example.com',
+        phone: '+49 30 12345678',
+        answers: { [question.id]: 12000 },
+        consents: { privacy: true, marketing: true, sms: false },
+        consentTextIds: Object.fromEntries(texts.map((t) => [t.kind, t.id])),
+        attribution: { utmCampaign: 'herbst', landingPage: SITE },
+      });
+    expect(res.status).toBe(201);
+  }
+
+  const deliveries = () => ctx.owner.db.select().from(webhookDeliveries);
+
+  function worker(post: WebhookPost, at = new Date()) {
+    const clock = { now: at };
+    const lines: string[] = [];
+    const jobs = createMemoryQueue();
+    const deps: WorkerDeps = {
+      env: ctx.env,
+      db: ctx.appDb.db,
+      mailer: createMemoryMailer(),
+      sms: createMemorySms(),
+      jobs,
+      logger: pino(
+        { level: 'trace' },
+        new Writable({
+          write(chunk, _encoding, done) {
+            lines.push(String(chunk));
+            done();
+          },
+        }),
+      ),
+      postWebhook: post,
+      now: () => clock.now,
+    };
+    return { deps, jobs, clock, lines };
+  }
+
+  const answers = (status: number) => vi.fn<WebhookPost>(async () => ({ status }));
+
+  it('creates one delivery per active webhook together with the lead', async () => {
+    const s = await setup();
+    await ctx.owner.db
+      .insert(webhooks)
+      .values({ tenantId: s.tenantId, formId: s.form.id, ...HOOK, name: 'Off', active: false });
+    await submit(s.hamburg.id);
+    const [lead] = await ctx.owner.db.select().from(leads);
+    const rows = await deliveries();
+    expect(rows).toEqual([
+      expect.objectContaining({ webhookId: s.hook.id, leadId: lead!.id, status: 'queued' }),
+    ]);
+    expect(ctx.jobs.jobs).toContainEqual(
+      expect.objectContaining({
+        name: 'webhook-send',
+        data: { tenantId: s.tenantId, deliveryId: rows[0]!.id },
+      }),
+    );
+
+    // Moving the request to another branch notifies that branch, not the webhook again.
+    const berlin = await createLocation(ctx, s.tenantId, 'Berlin');
+    const client = api(ctx, await login(ctx, 'jonas@weber.example'));
+    await client.patch(`/leads/${lead!.id}`).send({ locationId: berlin.id });
+    expect(await deliveries()).toHaveLength(1);
+  });
+
+  it('sends the signed request and records the status', async () => {
+    const s = await setup();
+    await submit(s.hamburg.id);
+    const [delivery] = await deliveries();
+    const post = answers(204);
+    const { deps, clock } = worker(post);
+    await deliverWebhook(deps, { tenantId: s.tenantId, deliveryId: delivery!.id });
+
+    expect(post).toHaveBeenCalledOnce();
+    const [url, body, headers] = post.mock.calls[0]!;
+    expect(url).toBe(HOOK.url);
+    const secret = webhookSecret(ctx.env.WEBHOOK_SIGNING_KEY, s.hook.id, 1);
+    expect(headers).toEqual({
+      'Content-Type': 'application/json',
+      'User-Agent': 'Showflow-Webhook/1',
+      'X-Showflow-Delivery': delivery!.id,
+      'X-Showflow-Signature': signature(secret, Math.floor(clock.now.getTime() / 1000), body),
+    });
+    expect(JSON.parse(body)).toMatchObject({
+      id: delivery!.id,
+      type: 'lead.created',
+      form: { id: s.form.id, name: 'Website' },
+      lead: {
+        id: delivery!.leadId,
+        name: 'Anna Schmidt',
+        email: 'anna.schmidt@example.com',
+        location: { id: s.hamburg.id, name: 'Hamburg' },
+        answers: [{ fieldId: question.id, label: 'Budget in Euro', value: 12000 }],
+        consents: { privacy: true, marketing: true, sms: false },
+        attribution: { utmCampaign: 'herbst' },
+      },
+    });
+    const [sent] = await deliveries();
+    expect(sent).toMatchObject({
+      status: 'sent',
+      attempts: 1,
+      responseStatus: 204,
+      lastError: null,
+    });
+    expect(sent!.finishedAt).not.toBeNull();
+
+    // A repeated job does nothing.
+    await deliverWebhook(deps, { tenantId: s.tenantId, deliveryId: delivery!.id });
+    expect(post).toHaveBeenCalledOnce();
+  });
+
+  it('plans the next attempt after a failure and gives up after six', async () => {
+    const s = await setup();
+    await submit(s.hamburg.id);
+    const [delivery] = await deliveries();
+    const job = { tenantId: s.tenantId, deliveryId: delivery!.id };
+    const post = answers(500);
+    const { deps, jobs, clock } = worker(post);
+    for (const minutes of RETRY_MINUTES) {
+      await deliverWebhook(deps, job);
+      const next = new Date(clock.now.getTime() + minutes * MINUTE);
+      const [row] = await deliveries();
+      expect(row).toMatchObject({ status: 'queued', responseStatus: 500, lastError: 'http_500' });
+      expect(row!.nextAttemptAt).toEqual(next);
+      expect(jobs.jobs.at(-1)).toEqual({
+        name: 'webhook-send',
+        data: job,
+        options: { startAfter: next, singletonKey: delivery!.id },
+      });
+      // Too early: nothing is sent.
+      const calls = post.mock.calls.length;
+      await deliverWebhook(deps, job);
+      expect(post).toHaveBeenCalledTimes(calls);
+      clock.now = next;
+    }
+    await deliverWebhook(deps, job);
+    expect(post).toHaveBeenCalledTimes(6);
+    expect((await deliveries())[0]).toMatchObject({ status: 'failed', attempts: 6 });
+    expect(jobs.jobs).toHaveLength(RETRY_MINUTES.length);
+  });
+
+  it('does not send twice while an attempt is running', async () => {
+    const s = await setup();
+    await submit(s.hamburg.id);
+    const [delivery] = await deliveries();
+    const job = { tenantId: s.tenantId, deliveryId: delivery!.id };
+    let answer: (value: { status: number }) => void = () => undefined;
+    const post = vi.fn<WebhookPost>(() => new Promise((done) => (answer = done)));
+    const { deps } = worker(post);
+    const running = deliverWebhook(deps, job);
+    await vi.waitFor(() => expect(post).toHaveBeenCalledOnce());
+    await deliverWebhook(deps, job);
+    expect(post).toHaveBeenCalledOnce();
+    answer({ status: 200 });
+    await running;
+    expect((await deliveries())[0]).toMatchObject({ status: 'sent', attempts: 1 });
+  });
+
+  it('sweep picks up a delivery whose worker died', async () => {
+    const s = await setup();
+    await submit(s.hamburg.id);
+    const { deps, jobs } = worker(answers(200));
+    expect(await sweep(deps)).toBe(0);
+    await ctx.owner.db
+      .update(webhookDeliveries)
+      .set({ attempts: 1, nextAttemptAt: new Date(Date.now() - 5 * MINUTE) });
+    expect(await sweep(deps)).toBe(1);
+    const [delivery] = await deliveries();
+    expect(jobs.jobs).toEqual([
+      {
+        name: 'webhook-send',
+        data: { tenantId: s.tenantId, deliveryId: delivery!.id },
+        options: { singletonKey: delivery!.id },
+      },
+    ]);
+
+    // The worker died during the last attempt: it is not repeated forever.
+    await ctx.owner.db.update(webhookDeliveries).set({ attempts: 6 });
+    const post = answers(200);
+    await deliverWebhook(worker(post).deps, { tenantId: s.tenantId, deliveryId: delivery!.id });
+    expect(post).not.toHaveBeenCalled();
+    expect((await deliveries())[0]).toMatchObject({ status: 'failed', attempts: 6 });
+  });
+
+  it('cancels queued deliveries when the lead is anonymized or the webhook is off', async () => {
+    const s = await setup();
+    await submit(s.hamburg.id);
+    const [first] = await deliveries();
+    const client = api(ctx, await login(ctx, 'jonas@weber.example'));
+    expect((await client.post(`/leads/${first!.leadId}/anonymize`)).status).toBeLessThan(300);
+    expect((await deliveries())[0]).toMatchObject({ status: 'cancelled' });
+
+    await submit(s.hamburg.id);
+    const second = (await deliveries()).find((d) => d.id !== first!.id)!;
+    await client.patch(`/webhooks/${s.hook.id}`).send({ active: false });
+    const post = answers(200);
+    const { deps } = worker(post);
+    for (const { id } of [first!, second]) {
+      await deliverWebhook(deps, { tenantId: s.tenantId, deliveryId: id });
+    }
+    expect(post).not.toHaveBeenCalled();
+    expect((await deliveries()).map((d) => d.status)).toEqual(['cancelled', 'cancelled']);
+  });
+
+  it('does not retry a blocked address', async () => {
+    const s = await setup();
+    await submit(s.hamburg.id);
+    const [delivery] = await deliveries();
+    const { deps, jobs } = worker(async () => {
+      throw new BlockedAddressError('Address is not public');
+    });
+    await deliverWebhook(deps, { tenantId: s.tenantId, deliveryId: delivery!.id });
+    expect((await deliveries())[0]).toMatchObject({
+      status: 'failed',
+      attempts: 1,
+      lastError: 'blocked_address',
+    });
+    expect(jobs.jobs).toEqual([]);
+  });
+
+  it('sends fictional data for a test', async () => {
+    const s = await setup();
+    const client = api(ctx, await login(ctx, 'jonas@weber.example'));
+    await client.patch(`/webhooks/${s.hook.id}`).send({ active: false });
+    const { deliveryId } = (await client.post(`/webhooks/${s.hook.id}/test`)).body;
+    const post = answers(200);
+    await deliverWebhook(worker(post).deps, { tenantId: s.tenantId, deliveryId });
+    const body = JSON.parse(post.mock.calls[0]![1]);
+    expect(body).toMatchObject({ type: 'test', form: { id: s.form.id } });
+    expect(body.lead.answers).toEqual([
+      expect.objectContaining({ fieldId: question.id, label: 'Budget in Euro' }),
+    ]);
+    expect((await deliveries())[0]).toMatchObject({ status: 'sent', leadId: null });
+  });
+
+  it('never logs the body, the URL path or the secret', async () => {
+    const s = await setup();
+    await submit(s.hamburg.id);
+    const [delivery] = await deliveries();
+    const { deps, lines } = worker(async () => {
+      throw new WebhookTimeoutError(`${HOOK.url} timed out`);
+    });
+    await deliverWebhook(deps, { tenantId: s.tenantId, deliveryId: delivery!.id });
+    expect((await deliveries())[0]!.lastError).toBe('timeout');
+    const log = lines.join('');
+    expect(log).toContain(delivery!.id);
+    for (const secret of ['secret-path', 'Anna', 'anna.schmidt', 'whsec_']) {
+      expect(log).not.toContain(secret);
+    }
+  });
+
+  it('deletes finished deliveries after 30 days', async () => {
+    const s = await setup();
+    await submit(s.hamburg.id);
+    await submit(s.hamburg.id);
+    const [old, open] = await deliveries();
+    const longAgo = new Date(Date.now() - 31 * 24 * 60 * MINUTE);
+    await ctx.owner.db
+      .update(webhookDeliveries)
+      .set({ status: 'sent', createdAt: longAgo, finishedAt: longAgo })
+      .where(eq(webhookDeliveries.id, old!.id));
+    expect(await purgeWebhookDeliveries(ctx.owner.db)).toBe(1);
+    expect((await deliveries()).map((d) => d.id)).toEqual([open!.id]);
   });
 });
