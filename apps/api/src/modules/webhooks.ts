@@ -4,7 +4,7 @@ import {
   updateWebhookBodySchema,
   webhookBodySchema,
 } from '@showflow/shared';
-import { and, asc, count, desc, eq } from 'drizzle-orm';
+import { and, asc, count, desc, eq, inArray } from 'drizzle-orm';
 import { Router, type Request, type RequestHandler } from 'express';
 
 import { writeAudit } from '../audit/audit.js';
@@ -80,16 +80,34 @@ export function webhooksRouter(deps: AppDeps): Router {
   router.get('/forms/:id/webhooks', auth, manage, async (req, res) => {
     const ctx = tenantContext(req);
     const formId = parseId(req.params.id);
-    const rows = await withContext(db, dbContext(ctx), async (tx) => {
+    const { rows, last } = await withContext(db, dbContext(ctx), async (tx) => {
       await findForm(tx, ctx, formId);
-      return tx
+      const rows = await tx
         .select()
         .from(webhooks)
         .where(and(eq(webhooks.tenantId, ctx.tenantId), eq(webhooks.formId, formId)))
         .orderBy(asc(webhooks.createdAt), asc(webhooks.id));
+      const last = await tx
+        .selectDistinctOn([webhookDeliveries.webhookId], {
+          webhookId: webhookDeliveries.webhookId,
+          status: webhookDeliveries.status,
+          attempts: webhookDeliveries.attempts,
+          createdAt: webhookDeliveries.createdAt,
+        })
+        .from(webhookDeliveries)
+        .where(
+          inArray(
+            webhookDeliveries.webhookId,
+            rows.map((w) => w.id),
+          ),
+        )
+        .orderBy(webhookDeliveries.webhookId, desc(webhookDeliveries.createdAt));
+      return { rows, last: new Map(last.map(({ webhookId, ...d }) => [webhookId, d])) };
     });
     res.setHeader('Cache-Control', 'no-store');
-    res.json({ webhooks: rows.map(toJson) });
+    res.json({
+      webhooks: rows.map((w) => ({ ...toJson(w), lastDelivery: last.get(w.id) ?? null })),
+    });
   });
 
   router.post('/forms/:id/webhooks', auth, manage, async (req, res) => {

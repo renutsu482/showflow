@@ -443,6 +443,7 @@
       "all": "All forms",
       "tabs": {
         "edit": "Edit",
+        "webhooks": "Connections",
         "embed": "Embed"
       },
       "unsaved": "Not saved",
@@ -489,6 +490,60 @@
       "color": "Accent color",
       "colorHint": "For the button and selections, e.g. #1E5A47.",
       "pickColor": "Pick a color"
+    },
+    "webhooks": {
+      "intro": "Every new request from this form is sent to the webhooks automatically, e.g. to Zapier, Make or your CRM.",
+      "privacy": "The webhook sends personal data to the receiver. If you delete a request here, the copy there remains. Sign a data processing agreement with the receiver.",
+      "noAccess": "Webhooks send all contact data. Only roles that may edit forms and have full access to the contact data of all branches can manage them.",
+      "table": "Webhooks",
+      "receiver": "Receiver",
+      "lastDelivery": "Last delivery",
+      "create": "Create webhook",
+      "createTitle": "New webhook",
+      "limit": "A form can have at most {{count}} webhooks.",
+      "emptyTitle": "No webhooks yet",
+      "emptyDescription": "Create a webhook so that new requests reach your other tools automatically.",
+      "namePlaceholder": "e.g. CRM",
+      "url": "Address (URL)",
+      "urlHint": "The receiver gives you this address, e.g. Zapier under “Webhooks”.",
+      "invalidUrl": "Please enter a full address starting with https://, without credentials and without a port.",
+      "activeLabel": "Webhook is active",
+      "activeHint": "Inactive webhooks receive no requests. You can still send a test.",
+      "deleteDescription": "New requests are no longer sent to this receiver and waiting deliveries are dropped. This cannot be undone.",
+      "secret": "Signing secret",
+      "secretHint": "Lets the receiver check that a message really comes from {{product}}. Share it with the receiver only.",
+      "show": "Show",
+      "hide": "Hide",
+      "copy": "Copy",
+      "copyFailed": "Copying is not possible. Please select the secret and copy it by hand.",
+      "rotate": "Renew secret",
+      "rotateTitle": "Renew the secret?",
+      "rotateDescription": "The current secret stops working at once. Enter the new one at the receiver, otherwise it may reject messages.",
+      "rotateConfirm": "Renew",
+      "deliveries": "Deliveries",
+      "test": "Send test",
+      "testHint": "A test sends made-up sample data. Deliveries are shown for 30 days.",
+      "saveFirst": "Save your changes to send a test.",
+      "noDeliveries": "Nothing sent yet.",
+      "kindLead": "Request",
+      "kindTest": "Test",
+      "attempts_one": "{{count}} attempt.",
+      "attempts_other": "{{count}} attempts.",
+      "nextAttempt": "Next attempt: {{time}}.",
+      "deliveryStatus": {
+        "queued": "Sending",
+        "retrying": "Will be retried",
+        "sent": "Delivered",
+        "failed": "Failed",
+        "cancelled": "Cancelled"
+      },
+      "failures": {
+        "timeout": "The receiver did not answer in time.",
+        "connection_failed": "The receiver could not be reached. Please check the address.",
+        "blocked_address": "The address is not publicly reachable, so nothing is sent to it.",
+        "redirect": "The receiver answered with a redirect. Please enter the final address.",
+        "status": "The receiver answered with status {{status}}."
+      }
     }
   },
   "profile": {

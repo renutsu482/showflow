@@ -40,8 +40,9 @@ import { FieldPalette } from './FieldPalette';
 import { FieldSettings, FormTextSettings } from './FieldSettings';
 import { FIELD_ICONS, PALETTE_GROUPS, shownLabel } from './fieldTypes';
 import { END, FORM_SETTINGS, FormCanvas } from './FormCanvas';
+import { WebhooksTab } from './WebhooksTab';
 
-const TABS = ['edit', 'embed'] as const;
+const TABS = ['edit', 'webhooks', 'embed'] as const;
 type Tab = (typeof TABS)[number];
 const EMBED_SETTINGS = ['name', 'origins', 'privacyPolicyUrl'];
 
@@ -269,7 +270,9 @@ function Editor({ form, scriptUrl }: { form: WidgetForm; scriptUrl: string }) {
             )}
           </div>
         )}
-        {tab === 'embed' ? (
+        {tab === 'webhooks' ? (
+          <WebhooksTab formId={form.id} />
+        ) : tab === 'embed' ? (
           <EmbedTab
             form={form}
             scriptUrl={scriptUrl}

@@ -78,7 +78,7 @@ describeDb('webhook settings', () => {
     expect(changed.body.webhook).toMatchObject({ ...HOOK, active: false });
     const list = await client.get(`/forms/${form.id}/webhooks`);
     expect(list.headers['cache-control']).toBe('no-store');
-    expect(list.body.webhooks).toEqual([changed.body.webhook]);
+    expect(list.body.webhooks).toEqual([{ ...changed.body.webhook, lastDelivery: null }]);
 
     expect((await client.delete(`/webhooks/${hook.id}`)).status).toBe(204);
     expect((await client.get(`/forms/${form.id}/webhooks`)).body.webhooks).toEqual([]);
@@ -200,6 +200,16 @@ describeDb('webhook settings', () => {
     expect(list.body.deliveries).toEqual([
       expect.objectContaining({ id: delivery!.id, leadId: null, status: 'queued', attempts: 0 }),
     ]);
+
+    await ctx.owner.db.insert(webhookDeliveries).values({
+      tenantId: weber.tenant.id,
+      webhookId: webhook.id,
+      status: 'sent',
+      createdAt: new Date(Date.now() - 60_000),
+    });
+    const hooks = (await client.get(`/forms/${form.id}/webhooks`)).body.webhooks;
+    expect(hooks).toHaveLength(1);
+    expect(hooks[0].lastDelivery).toMatchObject({ status: 'queued', attempts: 0 });
 
     for (let i = 0; i < 9; i++) await client.post(`/webhooks/${webhook.id}/test`);
     expect((await client.post(`/webhooks/${webhook.id}/test`)).status).toBe(429);
@@ -403,6 +413,16 @@ describeDb('webhook delivery', () => {
     expect(jobs.jobs).toHaveLength(RETRY_MINUTES.length);
   });
 
+  it('sends at once when the clock of the database is slightly ahead', async () => {
+    const s = await setup();
+    await submit(s.hamburg.id);
+    const [delivery] = await deliveries();
+    const post = answers(200);
+    const { deps } = worker(post, new Date(delivery!.nextAttemptAt.getTime() - 2000));
+    await deliverWebhook(deps, { tenantId: s.tenantId, deliveryId: delivery!.id });
+    expect(post).toHaveBeenCalledOnce();
+  });
+
   it('does not send twice while an attempt is running', async () => {
     const s = await setup();
     await submit(s.hamburg.id);
@@ -451,7 +471,7 @@ describeDb('webhook delivery', () => {
     await submit(s.hamburg.id);
     const [first] = await deliveries();
     const client = api(ctx, await login(ctx, 'jonas@weber.example'));
-    expect((await client.post(`/leads/${first!.leadId}/anonymize`)).status).toBeLessThan(300);
+    expect((await client.delete(`/leads/${first!.leadId}`)).status).toBeLessThan(300);
     expect((await deliveries())[0]).toMatchObject({ status: 'cancelled' });
 
     await submit(s.hamburg.id);

@@ -12,6 +12,7 @@ import type {
   Permissions,
   SystemRoleKey,
   TimeWindow,
+  WebhookDeliveryStatus,
 } from '@showflow/shared';
 
 import type { Language } from '../i18n';
@@ -128,6 +129,33 @@ export interface WidgetForm {
   accentColor: string;
   createdAt: string;
   updatedAt: string;
+}
+
+export interface WebhookDelivery {
+  id: string;
+  /** Null for a test. */
+  leadId: string | null;
+  status: WebhookDeliveryStatus;
+  attempts: number;
+  nextAttemptAt: string;
+  responseStatus: number | null;
+  /** timeout, connection_failed, blocked_address or http_<status>. */
+  lastError: string | null;
+  createdAt: string;
+  finishedAt: string | null;
+}
+
+export interface Webhook {
+  id: string;
+  formId: string;
+  name: string;
+  url: string;
+  active: boolean;
+  secret: string;
+  createdAt: string;
+  updatedAt: string;
+  /** Only in the list. */
+  lastDelivery?: Pick<WebhookDelivery, 'status' | 'attempts' | 'createdAt'> | null;
 }
 
 export interface FormsResponse {

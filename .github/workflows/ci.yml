@@ -54,7 +54,8 @@ jobs:
       - run: pnpm format:check
       - run: pnpm lint
       - run: pnpm typecheck
-      - run: pnpm test
+      # Without the package prefix GitHub shows failed tests as annotations.
+      - run: pnpm -r --reporter-hide-prefix test
       - run: pnpm build
 
       - name: Migrations apply to a fresh database

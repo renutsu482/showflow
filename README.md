@@ -123,6 +123,10 @@ invitation link. Everyone else joins through invitations sent from within the te
 | `POST /ack/lookup`, `POST /ack`                     | public (link token)         |
 | `GET /forms`                                        | forms: view                 |
 | `POST /forms`, `PATCH, DELETE /forms/:id`           | forms: edit                 |
+| `GET, POST /forms/:id/webhooks`                     | webhooks (see below)        |
+| `PATCH, DELETE /webhooks/:id`                       | webhooks                    |
+| `POST /webhooks/:id/test`, `…/rotate-secret`        | webhooks                    |
+| `GET /webhooks/:id/deliveries`                      | webhooks                    |
 | `GET /widget.js`, `GET /widget/f/:key`              | public (widget)             |
 | `GET /widget/f/:key/config`                         | public (allowed origin)     |
 | `POST /widget/f/:key/leads`                         | public (signed token)       |
@@ -179,6 +183,77 @@ mounts it from code.
 - **Duplicates.** A request with the same email or phone as an earlier one of the same tenant within
   `DUPLICATE_WINDOW_DAYS` (default 90) is stored as its own lead, linked to the first one
   (`duplicate_of_lead_id`). Overview and report counts will leave these out.
+
+## Webhooks
+
+A form can send every new request to other systems (Zapier, Make, a CRM). Webhooks are managed on
+the form's page under **Verknüpfungen**. They pass on full contact data, so managing them needs
+forms: edit, leads: view, access to personal data and no branch restriction. The marketing role
+therefore cannot see them.
+
+- **When.** Once per new request and active webhook, also for duplicates (`duplicateOfLeadId` is
+  set). Later changes are not sent.
+- **Request.** `POST` with `Content-Type: application/json`, `X-Showflow-Delivery` (the same id on
+  every attempt, use it to ignore repeats) and `X-Showflow-Signature`.
+- **Answer.** Any 2xx status within the time limit counts as delivered. Otherwise the worker tries
+  again after 1, 5, 30, 120 and 360 minutes, then gives up. Redirects are not followed.
+- **Addresses.** `https` on the standard port only. Private and local addresses are refused when
+  sending, after the name has been resolved.
+- **Privacy.** The sent content is neither stored nor logged. Erasing a request cancels waiting
+  deliveries, but copies at the receiver stay there. Finished deliveries are removed after 30 days
+  by `pnpm audit:purge`.
+
+```json
+{
+  "id": "delivery id",
+  "type": "lead.created",
+  "createdAt": "2026-12-23T10:15:00.000Z",
+  "form": { "id": "…", "name": "Website" },
+  "lead": {
+    "id": "…",
+    "name": "Anna Schmidt",
+    "email": "anna.schmidt@example.com",
+    "phone": "+493023125000",
+    "location": { "id": "…", "name": "Hamburg" },
+    "preferredDate": "2027-01-15",
+    "timeWindow": "afternoon",
+    "interest": "Einbauküche",
+    "answers": [{ "fieldId": "f_…", "label": "Budget in Euro", "value": 12000 }],
+    "locale": "de",
+    "consents": { "privacy": true, "marketing": false, "sms": false },
+    "attribution": {
+      "channel": "google",
+      "channelType": "paid",
+      "utmSource": "google",
+      "utmMedium": "cpc",
+      "utmCampaign": null,
+      "utmContent": null,
+      "utmTerm": null
+    },
+    "duplicateOfLeadId": null
+  }
+}
+```
+
+"Test senden" sends the same shape with fictional data and `"type": "test"`.
+
+The signature header is `t=<unix seconds>,v1=<hex>`: HMAC-SHA256 over `<t>.<raw body>` with the
+webhook's secret. Check it against the raw body, before parsing:
+
+```js
+import { createHmac, timingSafeEqual } from 'node:crypto';
+
+function isValid(header, rawBody, secret) {
+  const { t, v1 } = Object.fromEntries(header.split(',').map((part) => part.split('=')));
+  if (Math.abs(Date.now() / 1000 - Number(t)) > 300) return false; // older than 5 minutes
+  const expected = createHmac('sha256', secret).update(`${t}.${rawBody}`).digest();
+  const actual = Buffer.from(v1, 'hex');
+  return actual.length === expected.length && timingSafeEqual(actual, expected);
+}
+```
+
+All secrets derive from `WEBHOOK_SIGNING_KEY`: set the same value for API and worker, and keep it.
+Changing it changes every webhook's secret.
 
 ## Notifications and escalation
 
@@ -274,7 +349,7 @@ rules on every request.
 | `pnpm db:seed`       | Insert fictional demo data (not in production)         |
 | `pnpm db:reset`      | Drop everything and migrate again (not in production)  |
 | `pnpm tenant:create` | Create a tenant and invite its first owner             |
-| `pnpm audit:purge`   | Delete audit entries past the retention period         |
+| `pnpm audit:purge`   | Delete old audit entries and webhook deliveries        |
 
 ## Tests
 

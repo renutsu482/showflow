@@ -16,6 +16,7 @@ import type {
   UpdateAppointmentBody,
   UpdateLeadBody,
   UpdateProfileBody,
+  WebhookBody,
 } from '@showflow/shared';
 
 import { api, isApiError } from './client';
@@ -35,12 +36,16 @@ import type {
   Member,
   MemberOption,
   Role,
+  Webhook,
+  WebhookDelivery,
 } from './types';
 
 export const keys = {
   me: meKey,
   locations: ['locations'] as const,
   forms: ['forms'] as const,
+  webhooks: (formId: string) => ['webhooks', formId] as const,
+  deliveries: (webhookId: string) => ['webhook-deliveries', webhookId] as const,
   members: ['members'] as const,
   memberOptions: ['members', 'options'] as const,
   invitations: ['invitations'] as const,
@@ -285,6 +290,71 @@ export function useDeleteForm() {
   return useMutation({
     mutationFn: (id: string) => api<void>(`/forms/${id}`, { method: 'DELETE' }),
     onSuccess: () => client.invalidateQueries({ queryKey: keys.forms }),
+  });
+}
+
+export function useWebhooks(formId: string) {
+  return useQuery({
+    queryKey: keys.webhooks(formId),
+    queryFn: async () => (await api<{ webhooks: Webhook[] }>(`/forms/${formId}/webhooks`)).webhooks,
+  });
+}
+
+export function useSaveWebhook(formId: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, body }: { id?: string; body: WebhookBody }) =>
+      (
+        await (id
+          ? api<{ webhook: Webhook }>(`/webhooks/${id}`, { method: 'PATCH', body })
+          : api<{ webhook: Webhook }>(`/forms/${formId}/webhooks`, { method: 'POST', body }))
+      ).webhook,
+    // Awaited: the drawer goes on with the webhook from the list.
+    onSuccess: () => client.invalidateQueries({ queryKey: keys.webhooks(formId) }),
+  });
+}
+
+export function useDeleteWebhook(formId: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => api<void>(`/webhooks/${id}`, { method: 'DELETE' }),
+    onSuccess: () => client.invalidateQueries({ queryKey: keys.webhooks(formId) }),
+  });
+}
+
+export function useRotateWebhookSecret(formId: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => api<void>(`/webhooks/${id}/rotate-secret`, { method: 'POST' }),
+    onSuccess: () => client.invalidateQueries({ queryKey: keys.webhooks(formId) }),
+  });
+}
+
+export function useTestWebhook({ id, formId }: Webhook) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: () => api<void>(`/webhooks/${id}/test`, { method: 'POST' }),
+    onSuccess: () =>
+      Promise.all([
+        client.invalidateQueries({ queryKey: keys.deliveries(id) }),
+        client.invalidateQueries({ queryKey: keys.webhooks(formId) }),
+      ]),
+  });
+}
+
+/** Refreshes while a delivery is about to be sent; later retries take minutes to hours. */
+export function useWebhookDeliveries(webhookId: string) {
+  return useQuery({
+    queryKey: keys.deliveries(webhookId),
+    queryFn: async () =>
+      (await api<{ deliveries: WebhookDelivery[] }>(`/webhooks/${webhookId}/deliveries`))
+        .deliveries,
+    refetchInterval: ({ state }) =>
+      state.data?.some(
+        (d) => d.status === 'queued' && Date.parse(d.nextAttemptAt) < Date.now() + 130_000,
+      )
+        ? 2000
+        : false,
   });
 }
 

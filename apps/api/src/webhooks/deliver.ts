@@ -26,6 +26,8 @@ const MAX_ATTEMPTS = RETRY_MINUTES.length + 1;
 
 /** Longer than a call can take. If the worker dies meanwhile, the sweep tries again. */
 const CLAIM_MS = 2 * 60_000;
+/** The first due time comes from the database, whose clock may differ from the worker's. */
+const CLOCK_SKEW_MS = 10_000;
 const KEEP_DAYS = 30;
 
 type Lead = typeof leads.$inferSelect;
@@ -57,7 +59,8 @@ async function claim(deps: WorkerDeps, job: WebhookJob, at: Date) {
       .where(eq(webhookDeliveries.id, job.deliveryId))
       .for('update')
       .limit(1);
-    if (!delivery || delivery.status !== 'queued' || delivery.nextAttemptAt > at) return null;
+    if (!delivery || delivery.status !== 'queued') return null;
+    if (delivery.nextAttemptAt.getTime() > at.getTime() + CLOCK_SKEW_MS) return null;
 
     const finish = async (status: 'cancelled' | 'failed') => {
       await tx

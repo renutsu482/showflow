@@ -45,6 +45,8 @@ const NOTABLE = new Set([
   'location.deleted',
   'member.removed',
   'role.deleted',
+  'webhook.created',
+  'webhook.deleted',
 ]);
 
 /** The request behind an entry, unless its personal data is gone. */

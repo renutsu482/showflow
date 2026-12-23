@@ -443,6 +443,7 @@
       "all": "Alle Formulare",
       "tabs": {
         "edit": "Bearbeiten",
+        "webhooks": "Verknüpfungen",
         "embed": "Einbetten"
       },
       "unsaved": "Nicht gespeichert",
@@ -489,6 +490,60 @@
       "color": "Akzentfarbe",
       "colorHint": "Für Schaltfläche und Auswahl, z. B. #1E5A47.",
       "pickColor": "Farbe auswählen"
+    },
+    "webhooks": {
+      "intro": "Jede neue Anfrage aus diesem Formular wird automatisch an die Webhooks gesendet, z. B. an Zapier, Make oder Ihr CRM.",
+      "privacy": "Der Webhook überträgt personenbezogene Daten an den Empfänger. Löschen Sie eine Anfrage hier, bleibt die Kopie dort bestehen. Schließen Sie mit dem Empfänger einen Vertrag zur Auftragsverarbeitung.",
+      "noAccess": "Webhooks übertragen alle Kontaktdaten. Verwalten können sie nur Rollen, die Formulare bearbeiten dürfen und vollen Zugriff auf Kontaktdaten aller Filialen haben.",
+      "table": "Webhooks",
+      "receiver": "Empfänger",
+      "lastDelivery": "Letzte Zustellung",
+      "create": "Webhook anlegen",
+      "createTitle": "Neuer Webhook",
+      "limit": "Ein Formular kann höchstens {{count}} Webhooks haben.",
+      "emptyTitle": "Noch keine Webhooks",
+      "emptyDescription": "Legen Sie einen Webhook an, damit neue Anfragen automatisch in Ihren anderen Programmen landen.",
+      "namePlaceholder": "z. B. CRM",
+      "url": "Adresse (URL)",
+      "urlHint": "Der Empfänger gibt Ihnen diese Adresse, z. B. Zapier unter „Webhooks“.",
+      "invalidUrl": "Bitte eine vollständige Adresse mit https:// eingeben, ohne Zugangsdaten und ohne eigenen Port.",
+      "activeLabel": "Webhook ist aktiv",
+      "activeHint": "Inaktive Webhooks erhalten keine Anfragen. Ein Test ist trotzdem möglich.",
+      "deleteDescription": "Neue Anfragen werden nicht mehr an diesen Empfänger gesendet, ausstehende Zustellungen entfallen. Das lässt sich nicht rückgängig machen.",
+      "secret": "Signaturschlüssel",
+      "secretHint": "Damit kann der Empfänger prüfen, dass eine Nachricht wirklich von {{product}} kommt. Geben Sie den Schlüssel nur dem Empfänger.",
+      "show": "Anzeigen",
+      "hide": "Verbergen",
+      "copy": "Kopieren",
+      "copyFailed": "Kopieren nicht möglich. Bitte markieren Sie den Schlüssel und kopieren Sie ihn von Hand.",
+      "rotate": "Schlüssel erneuern",
+      "rotateTitle": "Schlüssel erneuern?",
+      "rotateDescription": "Der bisherige Schlüssel gilt sofort nicht mehr. Hinterlegen Sie den neuen beim Empfänger, sonst lehnt er Nachrichten möglicherweise ab.",
+      "rotateConfirm": "Erneuern",
+      "deliveries": "Zustellungen",
+      "test": "Test senden",
+      "testHint": "Ein Test sendet erfundene Beispieldaten. Zustellungen werden 30 Tage lang angezeigt.",
+      "saveFirst": "Speichern Sie Ihre Änderungen, um einen Test zu senden.",
+      "noDeliveries": "Noch nichts gesendet.",
+      "kindLead": "Anfrage",
+      "kindTest": "Test",
+      "attempts_one": "{{count}} Versuch.",
+      "attempts_other": "{{count}} Versuche.",
+      "nextAttempt": "Nächster Versuch: {{time}}.",
+      "deliveryStatus": {
+        "queued": "Wird gesendet",
+        "retrying": "Neuer Versuch folgt",
+        "sent": "Zugestellt",
+        "failed": "Fehlgeschlagen",
+        "cancelled": "Abgebrochen"
+      },
+      "failures": {
+        "timeout": "Der Empfänger hat nicht rechtzeitig geantwortet.",
+        "connection_failed": "Der Empfänger war nicht erreichbar. Bitte prüfen Sie die Adresse.",
+        "blocked_address": "Die Adresse ist nicht öffentlich erreichbar und wird deshalb nicht beliefert.",
+        "redirect": "Der Empfänger hat mit einer Weiterleitung geantwortet. Bitte tragen Sie die endgültige Adresse ein.",
+        "status": "Der Empfänger hat mit Status {{status}} geantwortet."
+      }
     }
   },
   "profile": {
