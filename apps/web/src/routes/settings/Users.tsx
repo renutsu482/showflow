@@ -1,4 +1,4 @@
-import { useMemo, useState, type FormEvent } from 'react';
+import { useMemo, useState, type FormEvent, type ReactNode } from 'react';
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import {
@@ -57,10 +57,17 @@ function useLocationNames(locations: Location[] | undefined) {
   const { t } = useTranslation();
   return useMemo(() => {
     const byId = new Map((locations ?? []).map((l) => [l.id, l.name]));
-    return (role: Role | undefined, ids: string[]) => {
-      if (role && !role.locationScoped) return t('users.allLocations');
+    return (role: Role | undefined, ids: string[]): ReactNode => {
+      // Until roles and branches are there, nobody may read as "without branches".
+      if (!role || !locations) return '…';
+      if (!role.locationScoped) return t('users.allLocations');
       const names = ids.map((id) => byId.get(id)).filter(Boolean);
-      return names.length > 0 ? names.join(', ') : t('users.noLocations');
+      // A branch-bound role without a branch sees no request at all.
+      return names.length > 0 ? (
+        names.join(', ')
+      ) : (
+        <Badge tone="warning">{t('users.noLocations')}</Badge>
+      );
     };
   }, [locations, t]);
 }
@@ -101,6 +108,7 @@ export function Users() {
             <Avatar name={m.name} size="sm" />
             {m.name}
             {m.userId === me.user.id && <Badge>{t('users.you')}</Badge>}
+            {!m.hasPhone && <Badge tone="warning">{t('users.noPhoneShort')}</Badge>}
           </span>
         ),
       },
@@ -158,7 +166,14 @@ export function Users() {
         id: 'expires',
         header: t('users.expires'),
         icon: <IconCalendar size={14} />,
-        cell: (i) => formatDateTime(i.expiresAt),
+        cell: (i) => (
+          <span className={styles.nameCell}>
+            {formatDateTime(i.expiresAt)}
+            {Date.parse(i.expiresAt) < Date.now() && (
+              <Badge tone="danger">{t('users.expired')}</Badge>
+            )}
+          </span>
+        ),
       },
       ...(canEdit
         ? [
@@ -182,7 +197,15 @@ export function Users() {
   );
 
   const viewChip = (id: View, label: string, count: number | undefined) => (
-    <Chip active={view === id} aria-pressed={view === id} onClick={() => setView(id)}>
+    <Chip
+      active={view === id}
+      aria-pressed={view === id}
+      onClick={() => {
+        // The "invitation sent" note belongs to the invitations list.
+        if (id !== 'invitations') setNotice(null);
+        setView(id);
+      }}
+    >
       {label}
       {count !== undefined && ` · ${count}`}
     </Chip>
@@ -198,6 +221,8 @@ export function Users() {
             variant="primary"
             size="sm"
             icon={<IconPlus size={14} />}
+            // The form needs the roles for its default.
+            disabled={!roles.data}
             onClick={() => {
               setNotice(null);
               setInviting(true);
@@ -227,6 +252,7 @@ export function Users() {
               data={members.data ?? []}
               columns={memberColumns}
               getRowId={(m) => m.id}
+              minWidth={760}
               selectedId={selected?.id}
               onRowActivate={(m) => setSelected(m)}
             />
@@ -241,6 +267,7 @@ export function Users() {
                 data={invitations.data}
                 columns={invitationColumns}
                 getRowId={(i) => i.id}
+                minWidth={640}
               />
             ) : (
               <EmptyState
@@ -358,6 +385,16 @@ function MemberDrawer({
   const [locationIds, setLocationIds] = useState(member.locationIds);
   const [submitted, setSubmitted] = useState(false);
   const [confirmRemove, setConfirmRemove] = useState(false);
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
+
+  const dirty = roleId !== member.roleId || locationIds.join() !== member.locationIds.join();
+  const requestClose = () => (dirty ? setConfirmDiscard(true) : onClose());
+  // Branches that would lose their contact with this member.
+  const contactOf = locations
+    .filter(
+      (l) => l.leadContactMembershipId === member.id || l.backupContactMembershipId === member.id,
+    )
+    .map((l) => l.name);
 
   const isSelf = member.userId === me.user.id;
   const isOwner = me.role?.key === 'owner';
@@ -384,7 +421,7 @@ function MemberDrawer({
   return (
     <Drawer
       open
-      onClose={onClose}
+      onClose={requestClose}
       title={member.name}
       titleAddon={<Avatar name={member.name} size="sm" />}
       closeLabel={t('common.close')}
@@ -394,7 +431,7 @@ function MemberDrawer({
             <Button variant="danger" onClick={() => setConfirmRemove(true)}>
               {t('users.remove')}
             </Button>
-            <Button onClick={onClose}>{t('common.cancel')}</Button>
+            <Button onClick={requestClose}>{t('common.cancel')}</Button>
             <Button type="submit" form={formId} variant="primary" loading={update.isPending}>
               {t('common.save')}
             </Button>
@@ -413,6 +450,7 @@ function MemberDrawer({
             {update.isError && (
               <Alert tone="error">{errorMessage(t, update.error, errorCodes(t))}</Alert>
             )}
+            {!member.hasPhone && <Alert tone="warning">{t('users.noPhone')}</Alert>}
             <Field label={t('users.email')}>
               <Input value={member.email} readOnly />
             </Field>
@@ -437,12 +475,25 @@ function MemberDrawer({
       <ConfirmDialog
         open={confirmRemove}
         title={t('users.removeTitle', { name: member.name })}
-        description={t('users.removeDescription', { name: member.name })}
+        description={
+          t('users.removeDescription', { name: member.name }) +
+          (contactOf.length > 0
+            ? ` ${t('users.removeContactOf', { locations: contactOf.join(', ') })}`
+            : '')
+        }
         confirmLabel={t('users.remove')}
         pending={remove.isPending}
         error={remove.isError ? errorMessage(t, remove.error, errorCodes(t)) : null}
         onCancel={() => setConfirmRemove(false)}
         onConfirm={() => remove.mutate(member.id, { onSuccess: onClose })}
+      />
+      <ConfirmDialog
+        open={confirmDiscard}
+        title={t('common.discardTitle')}
+        description={t('common.discardDescription')}
+        confirmLabel={t('common.discard')}
+        onCancel={() => setConfirmDiscard(false)}
+        onConfirm={onClose}
       />
     </Drawer>
   );
@@ -470,6 +521,8 @@ function InviteDrawer({
   const [locationIds, setLocationIds] = useState<string[]>([]);
   const [locale, setLocale] = useState<Language>(i18n.language === 'en' ? 'en' : 'de');
   const [submitted, setSubmitted] = useState(false);
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
+  const requestClose = () => (email.trim() ? setConfirmDiscard(true) : onClose());
 
   const role = roles.find((r) => r.id === roleId);
   const needsLocations = Boolean(role?.locationScoped);
@@ -496,12 +549,12 @@ function InviteDrawer({
   return (
     <Drawer
       open
-      onClose={onClose}
+      onClose={requestClose}
       title={t('users.inviteTitle')}
       closeLabel={t('common.close')}
       footer={
         <>
-          <Button onClick={onClose}>{t('common.cancel')}</Button>
+          <Button onClick={requestClose}>{t('common.cancel')}</Button>
           <Button type="submit" form={formId} variant="primary" loading={create.isPending}>
             {t('users.send')}
           </Button>
@@ -546,6 +599,14 @@ function InviteDrawer({
           </Field>
         </FormStack>
       </form>
+      <ConfirmDialog
+        open={confirmDiscard}
+        title={t('common.discardTitle')}
+        description={t('common.discardDescription')}
+        confirmLabel={t('common.discard')}
+        onCancel={() => setConfirmDiscard(false)}
+        onConfirm={onClose}
+      />
     </Drawer>
   );
 }

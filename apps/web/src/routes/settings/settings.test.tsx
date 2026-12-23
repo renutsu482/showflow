@@ -190,6 +190,25 @@ describe('users', () => {
     });
   });
 
+  it('names the branches a removed member is the contact of, and asks before it drops changes', async () => {
+    mockApi(handlers());
+    const user = userEvent.setup();
+    renderApp('/settings/users');
+
+    await user.click(await screen.findByRole('row', { name: /Lars Petersen/ }));
+    const drawer = screen.getByRole('dialog', { name: 'Lars Petersen' });
+    await user.click(within(drawer).getByRole('button', { name: 'Entfernen' }));
+    const remove = screen.getByRole('alertdialog', { name: 'Lars Petersen entfernen?' });
+    expect(remove).toHaveTextContent('eingetragen für: Hamburg.');
+    await user.click(within(remove).getByRole('button', { name: 'Abbrechen' }));
+
+    await user.click(within(drawer).getByRole('checkbox', { name: 'Berlin' }));
+    await user.click(within(drawer).getByRole('button', { name: 'Abbrechen' }));
+    const discard = screen.getByRole('alertdialog', { name: 'Änderungen verwerfen?' });
+    await user.click(within(discard).getByRole('button', { name: 'Verwerfen' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  });
+
   it('invites a store lead only with at least one location', async () => {
     const { calls } = mockApi({
       ...handlers(),
