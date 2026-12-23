@@ -37,6 +37,8 @@ interface Props {
   appointment?: LeadAppointment;
   locations: Location[];
   onClose: () => void;
+  /** From the calendar: a way to the request behind the appointment. */
+  onOpenLead?: () => void;
 }
 
 const pad = (n: number) => String(n).padStart(2, '0');
@@ -75,7 +77,7 @@ export function initialAppointmentForm(
 }
 
 /** Books or moves an appointment, in the branch's time zone. */
-export function AppointmentDialog({ lead, appointment, locations, onClose }: Props) {
+export function AppointmentDialog({ lead, appointment, locations, onClose, onOpenLead }: Props) {
   const { t } = useTranslation();
   const create = useCreateAppointment();
   const update = useUpdateAppointment();
@@ -138,6 +140,7 @@ export function AppointmentDialog({ lead, appointment, locations, onClose }: Pro
       description={lead.name || undefined}
       footer={
         <>
+          {onOpenLead && <Button onClick={onOpenLead}>{t('appointments.openLead')}</Button>}
           <Button onClick={onClose}>{t('common.cancel')}</Button>
           <Button type="submit" form={formId} variant="primary" loading={mutation.isPending}>
             {appointment ? t('common.save') : t('appointments.book')}

@@ -571,6 +571,8 @@
     "nextWeek": "Next week",
     "thisWeek": "This week",
     "free": "No appointments",
+    "emptyWeek": "No appointments this week.",
+    "openLead": "Open request",
     "noLocationTitle": "No branch",
     "noLocationDescription": "You have not been assigned a branch yet."
   },

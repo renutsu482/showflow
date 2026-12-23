@@ -571,6 +571,8 @@
     "nextWeek": "Nächste Woche",
     "thisWeek": "Diese Woche",
     "free": "Keine Termine",
+    "emptyWeek": "Keine Termine in dieser Woche.",
+    "openLead": "Anfrage öffnen",
     "noLocationTitle": "Keine Filiale",
     "noLocationDescription": "Ihnen ist noch keine Filiale zugeordnet."
   },

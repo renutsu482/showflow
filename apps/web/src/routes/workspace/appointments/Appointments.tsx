@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import {
@@ -31,6 +31,34 @@ function minutesInDay(date: Date, timeZone: string): number {
   return Math.min(Math.max(minutes, 0), (LAST_HOUR - FIRST_HOUR) * 60);
 }
 
+/** Side-by-side lanes for appointments that overlap, so none hides another. */
+export function lanesOf(
+  items: Pick<CalendarAppointment, 'id' | 'startsAt' | 'endsAt'>[],
+): Map<string, { lane: number; lanes: number }> {
+  const out = new Map<string, { lane: number; lanes: number }>();
+  let group: string[] = [];
+  let ends: number[] = [];
+  let groupEnd = 0;
+  const close = () => {
+    for (const id of group) out.set(id, { lane: out.get(id)!.lane, lanes: ends.length });
+    group = [];
+    ends = [];
+  };
+  for (const a of [...items].sort((x, y) => Date.parse(x.startsAt) - Date.parse(y.startsAt))) {
+    const start = Date.parse(a.startsAt);
+    const end = Date.parse(a.endsAt);
+    if (start >= groupEnd) close();
+    const free = ends.findIndex((e) => e <= start);
+    const lane = free === -1 ? ends.length : free;
+    ends[lane] = end;
+    groupEnd = Math.max(groupEnd, end);
+    group.push(a.id);
+    out.set(a.id, { lane, lanes: 1 });
+  }
+  close();
+  return out;
+}
+
 /** Week calendar of one branch, in the branch's time zone. List view on phones. */
 export function Appointments() {
   const { t, i18n } = useTranslation();
@@ -39,6 +67,7 @@ export function Appointments() {
   const [params, setParams] = useSearchParams();
   const locations = useLocations();
   const editable = can(me, ['appointments', 'edit']);
+  const canOpenLead = can(me, ['leads', 'view']);
   const [editing, setEditing] = useState<CalendarAppointment | null>(null);
 
   const list = locations.data ?? [];
@@ -49,6 +78,7 @@ export function Appointments() {
     /^\d{4}-\d{2}-\d{2}$/.test(params.get('week') ?? '') ? params.get('week')! : today,
   );
   const days = Array.from({ length: 7 }, (_, i) => addDays(week, i));
+  const bodyHeight = (LAST_HOUR - FIRST_HOUR) * HOUR_HEIGHT;
 
   const range = {
     from: fromLocal(week, '00:00', timeZone).toISOString(),
@@ -68,14 +98,15 @@ export function Appointments() {
       return next;
     });
 
-  const byDay = useMemo(() => {
+  // A week holds few appointments; grouping them on each render is cheap.
+  const byDay = (() => {
     const map = new Map<string, CalendarAppointment[]>();
     for (const a of appointments.data?.appointments ?? []) {
       const day = isoDay(new Date(a.startsAt), timeZone);
       map.set(day, [...(map.get(day) ?? []), a]);
     }
     return map;
-  }, [appointments.data, timeZone]);
+  })();
 
   const weekday = new Intl.DateTimeFormat(i18n.language === 'en' ? 'en-GB' : 'de-DE', {
     weekday: 'short',
@@ -108,7 +139,7 @@ export function Appointments() {
         label={t('appointments.previousWeek')}
         onClick={() => set({ week: addDays(week, -7) })}
       />
-      <Button size="sm" onClick={() => set({ week: null })}>
+      <Button size="sm" disabled={week === mondayOf(today)} onClick={() => set({ week: null })}>
         {t('appointments.thisWeek')}
       </Button>
       <IconButton
@@ -143,7 +174,18 @@ export function Appointments() {
             <QueryState query={appointments}>
               {() => (
                 <>
-                  <section className={styles.week} aria-label={t('appointments.calendar')}>
+                  {appointments.data?.appointments.length === 0 && (
+                    <p className={styles.emptyWeek} role="status">
+                      {t('appointments.emptyWeek')}
+                    </p>
+                  )}
+                  <section
+                    className={styles.week}
+                    aria-label={t('appointments.calendar')}
+                    // The previous week stays while the next one loads.
+                    data-stale={appointments.isPlaceholderData || undefined}
+                    aria-busy={appointments.isPlaceholderData}
+                  >
                     <div className={styles.hours} aria-hidden>
                       <div className={styles.dayHead} />
                       {Array.from({ length: LAST_HOUR - FIRST_HOUR }, (_, i) => (
@@ -152,52 +194,62 @@ export function Appointments() {
                         </div>
                       ))}
                     </div>
-                    {days.map((day) => (
-                      <div key={day} className={styles.day}>
-                        <div className={cx(styles.dayHead, day === today && styles.today)}>
-                          {dayLabel(day)}
+                    {days.map((day) => {
+                      const lanes = lanesOf(byDay.get(day) ?? []);
+                      return (
+                        <div key={day} className={styles.day}>
+                          <div className={cx(styles.dayHead, day === today && styles.today)}>
+                            {dayLabel(day)}
+                          </div>
+                          <div className={styles.dayBody} style={{ height: bodyHeight }}>
+                            {(byDay.get(day) ?? []).map((a) => {
+                              const top = minutesInDay(new Date(a.startsAt), timeZone);
+                              const bottom = minutesInDay(new Date(a.endsAt), timeZone);
+                              const height = Math.max(((bottom - top) / 60) * HOUR_HEIGHT, 22);
+                              const { lane, lanes: count } = lanes.get(a.id)!;
+                              const edit = editable && a.status === 'scheduled';
+                              return (
+                                <button
+                                  key={a.id}
+                                  type="button"
+                                  className={cx(
+                                    styles.event,
+                                    a.status === 'cancelled' && styles.cancelled,
+                                    a.status === 'completed' && styles.completed,
+                                    a.status === 'no_show' && styles.noShow,
+                                  )}
+                                  disabled={!edit && !canOpenLead}
+                                  aria-label={`${dayLabel(day)}, ${isoTime(new Date(a.startsAt), timeZone)}–${isoTime(new Date(a.endsAt), timeZone)}, ${a.name || t('common.notSet')}, ${t(`appointmentStatus.${a.status}`)}`}
+                                  style={{
+                                    // An appointment after closing time stays inside the day.
+                                    top: Math.min((top / 60) * HOUR_HEIGHT, bodyHeight - height),
+                                    height,
+                                    left: `calc(${(lane / count) * 100}% + 2px)`,
+                                    width: `calc(${100 / count}% - 4px)`,
+                                  }}
+                                  onClick={() => (edit ? setEditing(a) : openLead(a))}
+                                >
+                                  <span className={styles.eventTime}>
+                                    {isoTime(new Date(a.startsAt), timeZone)}–
+                                    {isoTime(new Date(a.endsAt), timeZone)}
+                                  </span>
+                                  <span className={styles.eventName}>
+                                    {a.name || t('common.notSet')}
+                                  </span>
+                                </button>
+                              );
+                            })}
+                          </div>
                         </div>
-                        <div
-                          className={styles.dayBody}
-                          style={{ height: (LAST_HOUR - FIRST_HOUR) * HOUR_HEIGHT }}
-                        >
-                          {(byDay.get(day) ?? []).map((a) => {
-                            const top = minutesInDay(new Date(a.startsAt), timeZone);
-                            const bottom = minutesInDay(new Date(a.endsAt), timeZone);
-                            return (
-                              <button
-                                key={a.id}
-                                type="button"
-                                className={cx(
-                                  styles.event,
-                                  a.status === 'cancelled' && styles.cancelled,
-                                  a.status === 'completed' && styles.completed,
-                                )}
-                                aria-label={`${dayLabel(day)}, ${isoTime(new Date(a.startsAt), timeZone)}–${isoTime(new Date(a.endsAt), timeZone)}, ${a.name || t('common.notSet')}, ${t(`appointmentStatus.${a.status}`)}`}
-                                style={{
-                                  top: (top / 60) * HOUR_HEIGHT,
-                                  height: Math.max(((bottom - top) / 60) * HOUR_HEIGHT, 22),
-                                }}
-                                onClick={() =>
-                                  editable && a.status === 'scheduled' ? setEditing(a) : openLead(a)
-                                }
-                              >
-                                <span className={styles.eventTime}>
-                                  {isoTime(new Date(a.startsAt), timeZone)}–
-                                  {isoTime(new Date(a.endsAt), timeZone)}
-                                </span>
-                                <span className={styles.eventName}>
-                                  {a.name || t('common.notSet')}
-                                </span>
-                              </button>
-                            );
-                          })}
-                        </div>
-                      </div>
-                    ))}
+                      );
+                    })}
                   </section>
 
-                  <ul className={styles.agenda} aria-label={t('appointments.calendar')}>
+                  <ul
+                    className={styles.agenda}
+                    aria-label={t('appointments.calendar')}
+                    data-stale={appointments.isPlaceholderData || undefined}
+                  >
                     {days.map((day) => (
                       <li key={day}>
                         <h3 className={cx(styles.agendaDay, day === today && styles.today)}>
@@ -214,6 +266,7 @@ export function Appointments() {
                                 styles.agendaItem,
                                 a.status === 'cancelled' && styles.cancelled,
                               )}
+                              disabled={!canOpenLead}
                               onClick={() => openLead(a)}
                             >
                               <span className={styles.eventTime}>
@@ -250,6 +303,7 @@ export function Appointments() {
           appointment={editing}
           locations={list}
           onClose={() => setEditing(null)}
+          onOpenLead={canOpenLead ? () => openLead(editing) : undefined}
         />
       )}
     </Page>

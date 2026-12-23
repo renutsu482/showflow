@@ -19,6 +19,23 @@
   min-width: 820px;
 }
 
+.week,
+.agenda {
+  transition: opacity var(--duration-fast) var(--easing);
+}
+
+.week[data-stale],
+.agenda[data-stale] {
+  opacity: 0.5;
+}
+
+.emptyWeek {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border-bottom: var(--border-width) solid var(--color-border-light);
+  color: var(--color-text-secondary);
+}
+
 .hours {
   border-right: var(--border-width) solid var(--color-border-light);
 }
@@ -66,8 +83,6 @@
 
 .event {
   position: absolute;
-  left: 2px;
-  right: 2px;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
@@ -94,6 +109,17 @@
   border-color: var(--color-status-sale-text);
   background: var(--color-status-sale-bg);
   color: var(--color-status-sale-text);
+}
+
+.noShow {
+  border-color: var(--color-border);
+  background: var(--color-bg-app);
+  color: var(--color-text-secondary);
+}
+
+.event:disabled,
+.agendaItem:disabled {
+  cursor: default;
 }
 
 .cancelled {
@@ -165,7 +191,8 @@
     display: block;
   }
 
-  .range {
+  .range,
+  .emptyWeek {
     display: none;
   }
 }
