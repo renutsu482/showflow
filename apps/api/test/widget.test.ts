@@ -3,6 +3,7 @@ import { join } from 'node:path';
 
 import {
   DEFAULT_DESIGN,
+  DEFAULT_THANKS,
   DEFAULT_FORM_FIELDS,
   EMPTY_FORM_TEXTS,
   formFieldListSchema,
@@ -168,6 +169,7 @@ describeDb('widget and lead intake', () => {
     expect(res.body.consents.privacy.text).not.toContain('{company}');
     expect(res.body.token).toMatch(/^\d+\./);
     expect(res.body.design).toEqual(DEFAULT_DESIGN);
+    expect(res.body.thanks).toEqual(DEFAULT_THANKS);
     expect(res.body.fields.at(-1)).toMatchObject({
       type: 'phone',
       width: 'half',
@@ -582,6 +584,11 @@ describeDb('forms API', () => {
       texts: { ...EMPTY_FORM_TEXTS, title: { de: 'Beratung anfragen', en: '' } },
       accentColor: '#0B4F7C',
       design: { ...DEFAULT_DESIGN, radius: 12, labels: 'left' },
+      thanks: {
+        responseTime: { de: 'innerhalb von 24 Stunden', en: 'within 24 hours' },
+        showSummary: true,
+        redirectUrl: `${SITE}/danke`,
+      },
     };
     const designed = await api(ctx, marketing).patch(`/forms/${created.body.form.id}`).send(design);
     expect(designed.status).toBe(200);

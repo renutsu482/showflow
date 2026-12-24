@@ -5,6 +5,7 @@ import type {
   FormDesign,
   FormField,
   FormTexts,
+  FormThanks,
   TimeWindow,
 } from '@showflow/shared/constants';
 
@@ -21,6 +22,7 @@ export interface FormConfig {
   texts: FormTexts;
   accentColor: string;
   design: FormDesign;
+  thanks: FormThanks;
   timeWindows: TimeWindow[];
   privacyPolicyUrl: string;
   dateRange: { min: string; max: string };

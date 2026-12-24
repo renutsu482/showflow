@@ -31,6 +31,8 @@ const de = {
   formChanged:
     'Das Formular wurde inzwischen geändert. Bitte laden Sie es neu, Ihre Angaben bleiben erhalten.',
   reload: 'Neu laden',
+  yes: 'Ja',
+  no: 'Nein',
 };
 
 export type Messages = typeof de;
@@ -66,6 +68,8 @@ const en: Messages = {
   formChanged:
     'The form has been changed in the meantime. Please reload it, your entries are kept.',
   reload: 'Reload',
+  yes: 'Yes',
+  no: 'No',
 };
 
 export const MESSAGES = { de, en } as const;

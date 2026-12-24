@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import {
   DEFAULT_ACCENT,
   DEFAULT_DESIGN,
+  DEFAULT_THANKS,
   DEFAULT_FORM_FIELDS,
   EMPTY_FORM_TEXTS,
 } from '@showflow/shared';
@@ -24,6 +25,7 @@ const FORM: WidgetForm = {
   texts: EMPTY_FORM_TEXTS,
   accentColor: DEFAULT_ACCENT,
   design: DEFAULT_DESIGN,
+  thanks: DEFAULT_THANKS,
   createdAt: '2026-12-01T09:00:00Z',
   updatedAt: '2026-12-01T09:00:00Z',
 };

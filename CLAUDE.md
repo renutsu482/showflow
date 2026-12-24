@@ -111,13 +111,14 @@ Approved by the user on 2026-12-23. Design and plan: `docs/superpowers/specs/` a
   - The page `/widget/preview/form` is the real widget without a form: the editor sends it the unsaved one by `postMessage` (`WIDGET_MESSAGE.preview`); only the web app may frame it, and it sends nothing. `GET /forms/preview-data` has the branches and consent texts for it.
   - `POST /forms/:id/copy` copies a form as an inactive one with a new embed key and without webhooks.
   - The page is called "Form Builder". The editor (`apps/web/src/routes/settings/forms/`) has a preview with the real widget (`PreviewDialog.tsx`, `PreviewFrame.tsx`), a design tab with themes (`DesignTab.tsx`, `themes.ts`), undo and redo (`history.ts`), and width and placeholder per field. The list copies forms.
-- Deploy note: migration `0013` replaces the function `find_widget_form`: stop API and worker, run `pnpm db:migrate`, then start the new version.
+  - The thank-you page has its own tab (`ThanksTab.tsx`): title, text with the placeholders `{name}`, `{company}`, `{branch}` and `{responseTime}`, response time, an optional summary of the request without contact details, and an optional redirect to an `https` address. Stored in `forms.thanks` (`constants.ts`, `form-fields.ts`, migration `0014_form_thanks.sql`), drawn by `apps/widget/src/frame/thanks.ts`; the loader fires `showflow:submitted` first and then redirects.
+- Deploy note: migrations `0013` and `0014` replace the function `find_widget_form`: stop API and worker, run `pnpm db:migrate`, then start the new version.
 
-### Where we stopped (2026-12-23)
-Part 1 of phase 8 (tasks 1 to 4 of the plan) is done, CI is green and it is on `main` (`01f46f5`). Nothing is half finished. Part 2 has not been started; the user wants to say when.
+### Where we stopped (2026-12-24)
+Part 1 of phase 8 (tasks 1 to 4 of the plan) is on `main` (`01f46f5`). Part 2 is in progress: task 5 (thank-you page) is done on the branch `phase-8-form-builder-design`; `main` follows after task 6.
 
 - **Next, in this order** (`docs/superpowers/plans/2026-12-23-form-builder-design-options.md`):
-  1. Part 2: task 5 thank-you page (title, text, response time, summary, optional redirect), task 6 hidden fields (own URL parameters next to the UTM ones).
+  1. Part 2: task 6 hidden fields (own URL parameters next to the UTM ones).
   2. Part 3: task 7 extra recipients and own customer email text, task 8 tab "Benachrichtigungen".
   3. Part 4: task 9 conditional fields. Then one independent review of the whole phase.
 - **How:** work on `phase-8-form-builder-design`; when CI is green, fast-forward `main` to it (the user approved this instead of a PR). Commits have the author `renutsu482`.

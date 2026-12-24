@@ -1,11 +1,19 @@
 import { describe, expect, it } from 'vitest';
 
-import { contrast, DEFAULT_DESIGN, LOCKED_FIELDS, type FormField } from './constants.js';
+import {
+  contrast,
+  DEFAULT_DESIGN,
+  DEFAULT_THANKS,
+  fillText,
+  LOCKED_FIELDS,
+  type FormField,
+} from './constants.js';
 import {
   accentColorSchema,
   DEFAULT_FORM_FIELDS,
   formDesignSchema,
   formFieldListSchema,
+  formThanksSchema,
 } from './form-fields.js';
 
 const text = (de = '', en = '') => ({ de, en });
@@ -106,6 +114,23 @@ describe('form fields', () => {
     expect(valid({ width: 399 })).toBe(false);
     expect(valid({ width: 961 })).toBe(false);
     expect(valid({ fieldBorder: 'red' })).toBe(false);
+  });
+
+  it('fills placeholders as text; an unknown one stays', () => {
+    const values = { name: '{branch} $& <b>', branch: 'Hamburg' };
+    expect(fillText('{name}, {branch}, {other}, {toString}', values)).toBe(
+      '{branch} $& <b>, Hamburg, {other}, {toString}',
+    );
+  });
+
+  it('redirects to https addresses only', () => {
+    const valid = (redirectUrl: string) =>
+      formThanksSchema.safeParse({ ...DEFAULT_THANKS, redirectUrl }).success;
+    expect(valid('')).toBe(true);
+    expect(valid('https://www.kuechenstudio-weber.example/danke?a=1')).toBe(true);
+    expect(valid('http://www.kuechenstudio-weber.example')).toBe(false);
+    expect(valid('javascript:alert(1)')).toBe(false);
+    expect(valid('/danke')).toBe(false);
   });
 
   it('rejects accent colors below 4.5:1 on white', () => {

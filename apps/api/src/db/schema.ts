@@ -13,6 +13,7 @@ import type {
   FormDesign,
   FormField,
   FormTexts,
+  FormThanks,
   LeadAnswer,
   LeadStatus,
   Locale,
@@ -302,6 +303,13 @@ export const forms = pgTable(
       .notNull()
       .default(
         sql`'{"width":640,"fieldSize":"medium","spacing":"normal","radius":4,"font":"sans","fontSize":14,"labels":"top","button":"left","border":true,"background":"#FFFFFF","text":"#333333","fieldBackground":"#FFFFFF","fieldBorder":"#EBEBEB"}'::jsonb`,
+      ),
+    /** DEFAULT_THANKS, written out for the same reason. */
+    thanks: jsonb()
+      .$type<FormThanks>()
+      .notNull()
+      .default(
+        sql`'{"responseTime":{"de":"","en":""},"showSummary":false,"redirectUrl":""}'::jsonb`,
       ),
     createdAt: createdAt(),
     updatedAt: updatedAt(),

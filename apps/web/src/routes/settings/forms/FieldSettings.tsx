@@ -33,7 +33,7 @@ const EMPTY: LocalText = { de: '', en: '' };
 const LOCALES = ['de', 'en'] as const;
 
 /** One text in both languages. An empty English text falls back to the German one. */
-function LocalInput({
+export function LocalInput({
   label,
   value,
   standard = EMPTY,
@@ -240,8 +240,6 @@ const FORM_TEXTS = [
   { key: 'title', standard: 'title', maxLength: 120 },
   { key: 'intro', standard: 'intro', maxLength: 500, long: true },
   { key: 'button', standard: 'submit', maxLength: 40 },
-  { key: 'thanksTitle', standard: 'successTitle', maxLength: 120 },
-  { key: 'thanksText', standard: 'successText', maxLength: 500, long: true },
 ] as const;
 
 /** Texts of the form itself. */

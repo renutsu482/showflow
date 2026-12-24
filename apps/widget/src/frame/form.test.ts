@@ -1,4 +1,4 @@
-import { DEFAULT_DESIGN, type FormField } from '@showflow/shared/constants';
+import { DEFAULT_DESIGN, DEFAULT_THANKS, type FormField } from '@showflow/shared/constants';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { renderForm, type FormDeps } from './form';
@@ -43,6 +43,7 @@ const config: FormConfig = {
   texts: { title: text(), intro: text(), button: text(), thanksTitle: text(), thanksText: text() },
   accentColor: '#1E5A47',
   design: DEFAULT_DESIGN,
+  thanks: DEFAULT_THANKS,
   timeWindows: ['morning', 'midday', 'afternoon', 'evening'],
   privacyPolicyUrl: 'https://www.kuechenstudio-weber.example/datenschutz',
   dateRange: { min: '2026-12-21', max: '2027-12-21' },

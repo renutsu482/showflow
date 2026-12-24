@@ -84,6 +84,36 @@ export interface FormTexts {
   thanksText: LocalText;
 }
 
+/** What visitors see after sending, next to the thank-you texts. */
+export interface FormThanks {
+  /** Fills {responseTime}, e.g. "innerhalb von 24 Stunden". Empty: the standard "in Kürze". */
+  responseTime: LocalText;
+  /** Lists branch, date and answers of the request. */
+  showSummary: boolean;
+  /** An https address the website goes to after sending; empty: stay on the page. */
+  redirectUrl: string;
+}
+
+export const DEFAULT_THANKS: FormThanks = {
+  responseTime: { de: '', en: '' },
+  showSummary: false,
+  redirectUrl: '',
+};
+
+/** Fills placeholders like {name}. Unknown ones stay; filled-in values are not searched again. */
+export const fillText = (text: string, values: Record<string, string>): string =>
+  text.replace(/\{(\w+)\}/g, (whole, key: string) =>
+    Object.hasOwn(values, key) ? values[key]! : whole,
+  );
+
+export const isHttpsUrl = (value: string): boolean => {
+  try {
+    return new URL(value).protocol === 'https:';
+  } catch {
+    return false;
+  }
+};
+
 export const DEFAULT_ACCENT = '#1E5A47';
 
 export const FIELD_SIZES = ['small', 'medium', 'large'] as const;
@@ -196,7 +226,7 @@ export const WIDGET_MESSAGE = {
   attribution: 'showflow:attribution',
   resize: 'showflow:resize',
   submitted: 'showflow:submitted',
-  /** From the form editor to the preview page: the unsaved form. */
+  /** From the form editor to the preview page: the unsaved form, or its thank-you page. */
   preview: 'showflow:preview',
 } as const;
 
@@ -306,7 +336,8 @@ export const STANDARD_TEXTS = {
     optional: 'optional',
     submit: 'Anfrage senden',
     successTitle: 'Vielen Dank!',
-    successText: 'Ihre Anfrage ist eingegangen. Die Filiale meldet sich in Kürze bei Ihnen.',
+    successText: 'Ihre Anfrage ist eingegangen. Die Filiale meldet sich {responseTime} bei Ihnen.',
+    responseTime: 'in Kürze',
   },
   en: {
     title: 'Request an appointment',
@@ -320,6 +351,7 @@ export const STANDARD_TEXTS = {
     optional: 'optional',
     submit: 'Send request',
     successTitle: 'Thank you!',
-    successText: 'We have received your request. The branch will contact you shortly.',
+    successText: 'We have received your request. The branch will contact you {responseTime}.',
+    responseTime: 'shortly',
   },
 };

@@ -5,6 +5,7 @@ import type {
   FormDesign,
   FormField,
   FormTexts,
+  FormThanks,
   LeadAnswer,
   LeadStatus,
   Locale,
@@ -130,6 +131,7 @@ export interface WidgetForm {
   texts: FormTexts;
   accentColor: string;
   design: FormDesign;
+  thanks: FormThanks;
   createdAt: string;
   updatedAt: string;
 }

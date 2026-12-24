@@ -380,6 +380,7 @@
       "texts": "Texte",
       "accentColor": "Akzentfarbe",
       "design": "Design",
+      "thanks": "Danke-Seite",
       "copiedFrom": "Kopie von"
     }
   },
@@ -448,6 +449,7 @@
       "tabs": {
         "edit": "Felder",
         "design": "Design",
+        "thanks": "Danke-Seite",
         "webhooks": "Verknüpfungen",
         "embed": "Einbetten"
       },
@@ -487,9 +489,7 @@
       "texts": {
         "title": "Titel",
         "intro": "Einleitung",
-        "button": "Schaltfläche",
-        "thanksTitle": "Danke-Titel",
-        "thanksText": "Danke-Text"
+        "button": "Schaltfläche"
       },
       "formTexts": "Texte des Formulars",
       "undo": "Rückgängig",
@@ -503,6 +503,7 @@
         "phone": "Handy"
       },
       "sampleBranch": "Musterfiliale",
+      "sampleAnswer": "Beispielantwort",
       "placeholder": "Platzhalter",
       "width": "Breite",
       "widthHint": "Schmale Felder stehen nebeneinander. Auf dem Handy hat jedes Feld die ganze Breite.",
@@ -565,6 +566,17 @@
         "redirect": "Der Empfänger hat mit einer Weiterleitung geantwortet. Bitte tragen Sie die endgültige Adresse ein.",
         "status": "Der Empfänger hat mit Status {{status}} geantwortet."
       }
+    },
+    "thanks": {
+      "title": "Titel",
+      "text": "Text",
+      "placeholders": "Platzhalter in Titel und Text: {name}, {company}, {branch} (Filiale) und {responseTime} (Antwortzeit).",
+      "responseTime": "Antwortzeit",
+      "responseTimeHint": "Ersetzt {responseTime}, z. B. „innerhalb von 24 Stunden“. Versprechen Sie nur, was alle Filialen einhalten. Fehlt die englische Angabe, steht in englischen Texten „shortly“.",
+      "showSummary": "Zusammenfassung der Anfrage zeigen",
+      "showSummaryHint": "Zeigt Filiale, Wunschtermin und Antworten, aber keine Kontaktdaten.",
+      "redirectUrl": "Weiterleitung (URL)",
+      "redirectUrlHint": "Öffnet nach dem Absenden diese Seite Ihrer Website. Die Danke-Seite ist dann nur kurz zu sehen. Leer lassen, um keine Weiterleitung zu nutzen."
     },
     "copyForm": "{{name}} kopieren",
     "design": {

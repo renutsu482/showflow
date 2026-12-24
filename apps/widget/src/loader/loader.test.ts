@@ -1,7 +1,10 @@
 import { WIDGET_MESSAGE } from '@showflow/shared/constants';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { mount } from './index';
+import { goTo } from './navigate';
+
+vi.mock('./navigate', () => ({ goTo: vi.fn() }));
 
 let frame: HTMLIFrameElement;
 const receive = (data: object, origin = location.origin) =>
@@ -22,6 +25,28 @@ describe('widget loader', () => {
     expect(resize(480)).toBe('480px');
     expect(resize(5000)).toBe('480px');
     expect(resize('100vw')).toBe('480px');
+  });
+
+  it('tells the website first, then goes to the address of the form', () => {
+    vi.mocked(goTo).mockClear();
+    const order: string[] = [];
+    vi.mocked(goTo).mockImplementation((url) => void order.push(url));
+    const onSubmitted = () => void order.push('event');
+    window.addEventListener('showflow:submitted', onSubmitted);
+    receive({
+      type: WIDGET_MESSAGE.submitted,
+      redirectUrl: 'https://www.kuechenstudio-weber.example/danke',
+    });
+    window.removeEventListener('showflow:submitted', onSubmitted);
+    expect(order).toEqual(['event', 'https://www.kuechenstudio-weber.example/danke']);
+  });
+
+  it('stays on the page without a safe address', () => {
+    vi.mocked(goTo).mockClear();
+    for (const redirectUrl of [undefined, '', 'javascript:alert(1)', 'http://weber.example', 7]) {
+      receive({ type: WIDGET_MESSAGE.submitted, redirectUrl });
+    }
+    expect(goTo).not.toHaveBeenCalled();
   });
 
   it('ignores messages of other origins', () => {

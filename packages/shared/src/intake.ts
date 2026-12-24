@@ -4,6 +4,7 @@ import {
   CONSENT_KINDS,
   DEFAULT_ACCENT,
   DEFAULT_DESIGN,
+  DEFAULT_THANKS,
   MAX_FIELD_OPTIONS,
   MAX_FORM_FIELDS,
   TIME_WINDOWS,
@@ -16,6 +17,7 @@ import {
   formDesignSchema,
   formFieldListSchema,
   formTextsSchema,
+  formThanksSchema,
 } from './form-fields.js';
 import { emailSchema, localeSchema, uuidSchema } from './schemas.js';
 
@@ -74,6 +76,7 @@ export const formBodySchema = z.object({
   texts: formTextsSchema.default(EMPTY_FORM_TEXTS),
   accentColor: accentColorSchema.default(DEFAULT_ACCENT),
   design: formDesignSchema.default(DEFAULT_DESIGN),
+  thanks: formThanksSchema.default(DEFAULT_THANKS),
 });
 export type FormBody = z.infer<typeof formBodySchema>;
 
@@ -86,6 +89,7 @@ export const updateFormBodySchema = z.object({
   texts: formTextsSchema.optional(),
   accentColor: accentColorSchema.optional(),
   design: formDesignSchema.optional(),
+  thanks: formThanksSchema.optional(),
 });
 
 // --- Lead intake ------------------------------------------------------------------

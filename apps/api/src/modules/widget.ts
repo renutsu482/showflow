@@ -95,6 +95,7 @@ export function widgetRouter(deps: AppDeps): Router {
       texts: form.texts,
       accentColor: form.accentColor,
       design: form.design,
+      thanks: form.thanks,
       privacyPolicyUrl: form.privacyPolicyUrl,
     });
   });

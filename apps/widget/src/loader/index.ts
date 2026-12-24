@@ -11,11 +11,13 @@
 import {
   DEFAULT_DESIGN,
   FORM_WIDTH,
+  isHttpsUrl,
   WIDGET_MESSAGE,
   type Attribution,
 } from '@showflow/shared/constants';
 
 import { firstTouch, forgetFirstTouch, readAttribution } from './attribution';
+import { goTo } from './navigate';
 
 export interface MountOptions {
   /** Public key of the form. */
@@ -84,7 +86,12 @@ export function mount(options: MountOptions): HTMLIFrameElement {
 window.addEventListener('message', (event: MessageEvent) => {
   const entry = mounted.find((m) => m.frame.contentWindow === event.source);
   if (!entry || event.origin !== entry.origin) return;
-  const data = event.data as { type?: string; height?: unknown; maxWidth?: unknown } | null;
+  const data = event.data as {
+    type?: string;
+    height?: unknown;
+    maxWidth?: unknown;
+    redirectUrl?: unknown;
+  } | null;
   switch (data?.type) {
     case WIDGET_MESSAGE.ready:
       sendAttribution(entry);
@@ -104,6 +111,10 @@ window.addEventListener('message', (event: MessageEvent) => {
     case WIDGET_MESSAGE.submitted:
       // For the website's own analytics; carries no personal data.
       window.dispatchEvent(new CustomEvent('showflow:submitted'));
+      if (typeof data.redirectUrl === 'string' && isHttpsUrl(data.redirectUrl)) {
+        goTo(data.redirectUrl);
+        break;
+      }
       // The form is replaced by a short thank-you note: bring it back into view.
       if (entry.frame.getBoundingClientRect().top < 0) {
         entry.frame.scrollIntoView({ block: 'start' });

@@ -7,15 +7,18 @@ import {
   isAccentColor,
   isBuiltIn,
   isHexColor,
+  isHttpsUrl,
   isLocked,
   MAX_FORM_FIELDS,
   MIN_CONTRAST,
   normalizeOrigin,
+  type AnswerValue,
   type FormBody,
   type FormDesign,
   type FormField,
   type FormFieldType,
   type FormTexts,
+  type FormThanks,
 } from '@showflow/shared';
 
 import type { PreviewData, WidgetForm } from '../../../api/types';
@@ -30,6 +33,7 @@ export interface Draft {
   texts: FormTexts;
   accentColor: string;
   design: FormDesign;
+  thanks: FormThanks;
 }
 
 const lines = (value: string) =>
@@ -47,6 +51,7 @@ export const toDraft = (form: WidgetForm): Draft => ({
   texts: form.texts,
   accentColor: form.accentColor,
   design: form.design,
+  thanks: form.thanks,
 });
 
 /** Options without the rows that were left empty. */
@@ -60,6 +65,7 @@ export const toBody = ({ origins, ...draft }: Draft): FormBody => ({
   name: draft.name.trim(),
   privacyPolicyUrl: draft.privacyPolicyUrl.trim(),
   allowedOrigins: lines(origins),
+  thanks: { ...draft.thanks, redirectUrl: draft.thanks.redirectUrl.trim() },
   fields: draft.fields.map((field) => ({ ...field, options: filledOptions(field) })),
 });
 
@@ -161,7 +167,7 @@ const designErrors = (design: FormDesign): [string, string | undefined][] =>
 
 /** What the widget needs to show the draft, even one that cannot be saved yet. */
 export function previewConfig(draft: Draft, data: PreviewData, sampleBranch: string) {
-  const { fields, texts, accentColor, design, privacyPolicyUrl } = toBody(draft);
+  const { fields, texts, accentColor, design, thanks, privacyPolicyUrl } = toBody(draft);
   const colors = DESIGN_COLORS.map((key) => [
     key,
     isHexColor(design[key]) ? design[key] : DEFAULT_DESIGN[key],
@@ -173,9 +179,47 @@ export function previewConfig(draft: Draft, data: PreviewData, sampleBranch: str
       data.locations.length > 0 ? data.locations : [{ id: 'sample', name: sampleBranch, city: '' }],
     fields,
     texts,
+    thanks,
     accentColor: isAccentColor(accentColor) ? accentColor : DEFAULT_ACCENT,
     design: { ...design, ...Object.fromEntries(colors) } as FormDesign,
     privacyPolicyUrl: isHttpUrl(privacyPolicyUrl) ? privacyPolicyUrl : '#',
+  };
+}
+
+/** An invented request for the thank-you page, with an answer to every question. */
+export function sampleRequest(config: ReturnType<typeof previewConfig>, sampleText: string) {
+  const { fields, locations, dateRange, timeWindows } = config;
+  const answer = ({ type, options }: FormField): AnswerValue | undefined => {
+    switch (type) {
+      case 'text':
+      case 'textarea':
+        return sampleText;
+      case 'number':
+        return 3;
+      case 'date':
+        return dateRange.min;
+      case 'select':
+        return options[0]?.de;
+      case 'multiselect':
+        return options.slice(0, 2).map((o) => o.de);
+      case 'checkbox':
+        return true;
+      default:
+        return undefined;
+    }
+  };
+  return {
+    locationId: locations[0]!.id,
+    name: 'Anna Schmidt',
+    preferredDate: dateRange.min,
+    timeWindow: timeWindows[0] ?? null,
+    interest: fields.find((f) => f.type === 'interest')?.options[0]?.de ?? null,
+    answers: Object.fromEntries(
+      fields.flatMap((field) => {
+        const value = answer(field);
+        return value === undefined ? [] : [[field.id, value]];
+      }),
+    ) as Record<string, AnswerValue>,
   };
 }
 
@@ -185,6 +229,12 @@ export function draftErrors(draft: Draft): Map<string, string> {
     ...draft.fields.map((f): [string, string | undefined] => [f.id, fieldError(f)]),
     ['accentColor', isAccentColor(draft.accentColor) ? undefined : 'forms.errors.color'],
     ...designErrors(draft.design),
+    [
+      'thanks.redirectUrl',
+      !draft.thanks.redirectUrl.trim() || isHttpsUrl(draft.thanks.redirectUrl.trim())
+        ? undefined
+        : 'forms.invalidUrl',
+    ],
     ['name', draft.name.trim() ? undefined : 'validation.required'],
     ['origins', invalidOrigin(draft.origins) === undefined ? undefined : 'forms.invalidDomain'],
     ['privacyPolicyUrl', urlError(draft.privacyPolicyUrl)],

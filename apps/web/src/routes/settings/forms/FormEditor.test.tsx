@@ -4,6 +4,7 @@ import {
   DEFAULT_ACCENT,
   DEFAULT_DESIGN,
   DEFAULT_FORM_FIELDS,
+  DEFAULT_THANKS,
   EMPTY_FORM_TEXTS,
   WIDGET_MESSAGE,
   type FormBody,
@@ -28,6 +29,7 @@ const FORM: WidgetForm = {
   texts: EMPTY_FORM_TEXTS,
   accentColor: DEFAULT_ACCENT,
   design: DEFAULT_DESIGN,
+  thanks: DEFAULT_THANKS,
   createdAt: '2026-12-01T09:00:00Z',
   updatedAt: '2026-12-01T09:00:00Z',
 };
@@ -242,6 +244,55 @@ describe('form editor', () => {
     expect(screen.getByRole('tab', { name: 'Design' })).toHaveAttribute('aria-selected', 'true');
     expect(screen.getAllByText(/Text ist auf dieser Farbe schwer lesbar/)).toHaveLength(2);
     expect(saved()).toEqual([]);
+  });
+
+  it('edits the thank-you page and shows it with an invented request', async () => {
+    const { user, saved } = await open();
+    await user.click(screen.getByRole('tab', { name: 'Danke-Seite' }));
+    const frame = await screen.findByTitle<HTMLIFrameElement>('Vorschau des Formulars');
+    const post = vi.spyOn(frame.contentWindow!, 'postMessage').mockImplementation(() => undefined);
+    const origin = new URL(frame.src).origin;
+    act(() => {
+      window.dispatchEvent(
+        new MessageEvent('message', {
+          data: { type: WIDGET_MESSAGE.ready },
+          origin,
+          source: frame.contentWindow,
+        }),
+      );
+    });
+
+    const responseTime = 'innerhalb von 24 Stunden';
+    await user.type(within(settings()).getByLabelText('Antwortzeit (Deutsch)'), responseTime);
+    await user.click(within(settings()).getByRole('checkbox', { name: /^Zusammenfassung/ }));
+    const thanks = {
+      responseTime: { de: responseTime, en: '' },
+      showSummary: true,
+      redirectUrl: '',
+    };
+    expect(post).toHaveBeenLastCalledWith(
+      {
+        type: WIDGET_MESSAGE.preview,
+        config: expect.objectContaining({ thanks }),
+        sent: expect.objectContaining({ locationId: 'l-hamburg', interest: 'Küche' }),
+      },
+      origin,
+    );
+
+    // An address without https is reported on its own tab.
+    const url = () => within(settings()).getByLabelText(/^Weiterleitung/);
+    await user.type(url(), 'http://weber.example');
+    await user.click(screen.getByRole('tab', { name: 'Felder' }));
+    await user.click(screen.getByRole('button', { name: 'Speichern' }));
+    expect(url()).toBeInvalid();
+    expect(saved()).toEqual([]);
+    await user.clear(url());
+    await user.type(url(), ' https://weber.example/danke ');
+    await user.click(screen.getByRole('button', { name: 'Speichern' }));
+    await screen.findByText('Änderungen gespeichert.');
+    expect(saved()).toEqual([
+      { thanks: { ...thanks, redirectUrl: 'https://weber.example/danke' } },
+    ]);
   });
 
   it('previews the unsaved form in the real widget', async () => {

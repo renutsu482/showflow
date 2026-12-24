@@ -380,6 +380,7 @@
       "texts": "Texts",
       "accentColor": "Accent color",
       "design": "Design",
+      "thanks": "Thank-you page",
       "copiedFrom": "Copy of"
     }
   },
@@ -448,6 +449,7 @@
       "tabs": {
         "edit": "Fields",
         "design": "Design",
+        "thanks": "Thank-you page",
         "webhooks": "Connections",
         "embed": "Embed"
       },
@@ -487,9 +489,7 @@
       "texts": {
         "title": "Title",
         "intro": "Introduction",
-        "button": "Button",
-        "thanksTitle": "Thank-you title",
-        "thanksText": "Thank-you text"
+        "button": "Button"
       },
       "formTexts": "Form texts",
       "undo": "Undo",
@@ -503,6 +503,7 @@
         "phone": "Phone"
       },
       "sampleBranch": "Sample branch",
+      "sampleAnswer": "Sample answer",
       "placeholder": "Placeholder",
       "width": "Width",
       "widthHint": "Narrow fields sit side by side. On phones every field has the full width.",
@@ -565,6 +566,17 @@
         "redirect": "The receiver answered with a redirect. Please enter the final address.",
         "status": "The receiver answered with status {{status}}."
       }
+    },
+    "thanks": {
+      "title": "Title",
+      "text": "Text",
+      "placeholders": "Placeholders in title and text: {name}, {company}, {branch} and {responseTime}.",
+      "responseTime": "Response time",
+      "responseTimeHint": "Replaces {responseTime}, e.g. “within 24 hours”. Only promise what every branch can keep. Without an English value, English texts say “shortly”.",
+      "showSummary": "Show a summary of the request",
+      "showSummaryHint": "Shows branch, preferred date and answers, but no contact details.",
+      "redirectUrl": "Redirect (URL)",
+      "redirectUrlHint": "Opens this page of your website after sending. The thank-you page is then only visible for a moment. Leave empty for no redirect."
     },
     "copyForm": "Copy {{name}}",
     "design": {

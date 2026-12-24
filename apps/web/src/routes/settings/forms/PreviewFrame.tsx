@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 
 import { usePreviewData } from '../../../api/hooks';
 import { errorMessage } from '../../../components/errors';
-import { previewConfig, type Draft } from './draft';
+import { previewConfig, sampleRequest, type Draft } from './draft';
 import styles from './editor.module.css';
 
 /** The unsaved form in the real widget, which gets it by postMessage. */
@@ -14,12 +14,15 @@ export function PreviewFrame({
   scriptUrl,
   locale,
   width,
+  thanks = false,
 }: {
   draft: Draft;
   scriptUrl: string;
   locale: Locale;
   /** Narrower than the design, e.g. a phone. */
   width?: number;
+  /** Shows the thank-you page with an invented request instead of the form. */
+  thanks?: boolean;
 }) {
   const { t } = useTranslation();
   const query = usePreviewData(locale);
@@ -36,10 +39,12 @@ export function PreviewFrame({
   }, [scriptUrl, locale]);
 
   const sample = t('forms.editor.sampleBranch');
-  const config = useMemo(
-    () => query.data && previewConfig(draft, query.data, sample),
-    [draft, query.data, sample],
-  );
+  const sampleText = t('forms.editor.sampleAnswer');
+  const content = useMemo(() => {
+    if (!query.data) return undefined;
+    const config = previewConfig(draft, query.data, sample);
+    return thanks ? { config, sent: sampleRequest(config, sampleText) } : { config };
+  }, [draft, query.data, sample, sampleText, thanks]);
 
   useEffect(() => {
     const onMessage = (event: MessageEvent) => {
@@ -54,11 +59,14 @@ export function PreviewFrame({
     return () => window.removeEventListener('message', onMessage);
   }, [url]);
 
-  const loaded = config !== undefined;
+  const loaded = content !== undefined;
   useEffect(() => {
-    if (ready === 0 || !config) return;
-    ref.current?.contentWindow?.postMessage({ type: WIDGET_MESSAGE.preview, config }, url.origin);
-  }, [ready, config, url]);
+    if (ready === 0 || !content) return;
+    ref.current?.contentWindow?.postMessage(
+      { type: WIDGET_MESSAGE.preview, ...content },
+      url.origin,
+    );
+  }, [ready, content, url]);
 
   if (query.isError) return <Alert tone="error">{errorMessage(t, query.error)}</Alert>;
   if (!loaded) return <Spinner size={18} label={t('common.loading')} />;

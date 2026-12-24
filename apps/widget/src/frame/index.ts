@@ -7,9 +7,11 @@ import './frame.css';
 
 import { WIDGET_MESSAGE, type Attribution } from '@showflow/shared/constants';
 
+import { applyDesign } from './design';
 import { el } from './dom';
 import { renderForm } from './form';
 import { MESSAGES } from './i18n';
+import { renderThanks, type SentRequest } from './thanks';
 import type { FormConfig, Locale, SubmitResult } from './types';
 
 const params = new URLSearchParams(location.search);
@@ -35,11 +37,15 @@ window.addEventListener('message', (event: MessageEvent) => {
     type?: string;
     attribution?: Attribution;
     config?: FormConfig;
+    sent?: SentRequest;
   } | null;
   if (data?.type === WIDGET_MESSAGE.attribution && data.attribution) {
     attribution = data.attribution;
   }
-  if (isPreview && data?.type === WIDGET_MESSAGE.preview && data.config) show(data.config);
+  if (isPreview && data?.type === WIDGET_MESSAGE.preview && data.config) {
+    if (data.sent) showThanks(data.config, data.sent);
+    else show(data.config);
+  }
 });
 
 function postSize(): void {
@@ -92,6 +98,14 @@ async function start(): Promise<void> {
   show(config);
 }
 
+/** The thank-you page alone, for the tab of the form editor that changes it. */
+function showThanks(config: FormConfig, sent: SentRequest): void {
+  maxWidth = config.design.width;
+  applyDesign(config.design, config.accentColor);
+  renderThanks(root, config, t, sent);
+  postSize();
+}
+
 function show(config: FormConfig, typed?: FormData): void {
   maxWidth = config.design.width;
   postSize();
@@ -107,7 +121,8 @@ function show(config: FormConfig, typed?: FormData): void {
     attribution: () => attribution,
     submit: isPreview ? async () => ({ ok: true }) : submit,
     refreshToken: async (old) => (await loadConfig(old)).token,
-    onSubmitted: () => post({ type: WIDGET_MESSAGE.submitted }),
+    onSubmitted: () =>
+      post({ type: WIDGET_MESSAGE.submitted, redirectUrl: config.thanks.redirectUrl }),
     reload: async (typed) => {
       // The old token stays: a new one would make a quick second attempt look like a bot.
       show({ ...(await loadConfig()), token: config.token }, typed);

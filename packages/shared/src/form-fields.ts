@@ -10,6 +10,7 @@ import {
   FORM_FONTS,
   FORM_SPACINGS,
   FORM_WIDTH,
+  isHttpsUrl,
   LABEL_POSITIONS,
   LOCKED_FIELDS,
   MAX_FIELD_OPTIONS,
@@ -22,6 +23,7 @@ import {
   type FormField,
   type FormFieldType,
   type FormTexts,
+  type FormThanks,
   type LocalText,
 } from './constants.js';
 
@@ -97,6 +99,16 @@ export const formTextsSchema: z.ZodType<FormTexts, unknown> = z.object({
   button: localText(40),
   thanksTitle: localText(120),
   thanksText: localText(500),
+});
+
+export const formThanksSchema: z.ZodType<FormThanks, unknown> = z.object({
+  responseTime: localText(60),
+  showSummary: z.boolean(),
+  redirectUrl: z
+    .string()
+    .trim()
+    .max(2000)
+    .refine((url) => !url || isHttpsUrl(url), 'Needs an https address'),
 });
 
 const HEX_COLOR = /^#[0-9a-f]{6}$/i;

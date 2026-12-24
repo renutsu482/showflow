@@ -53,9 +53,10 @@ import { record, redo, startEditing, undo } from './history';
 import { LanguageToggle } from './LanguageToggle';
 import { PreviewDialog } from './PreviewDialog';
 import { PreviewFrame } from './PreviewFrame';
+import { ThanksSettings } from './ThanksTab';
 import { WebhooksTab } from './WebhooksTab';
 
-const TABS = ['edit', 'design', 'webhooks', 'embed'] as const;
+const TABS = ['edit', 'design', 'thanks', 'webhooks', 'embed'] as const;
 type Tab = (typeof TABS)[number];
 const EMBED_SETTINGS = ['name', 'origins', 'privacyPolicyUrl'];
 
@@ -183,6 +184,7 @@ function Editor({ form, scriptUrl }: { form: WidgetForm; scriptUrl: string }) {
     if (first !== undefined) {
       if (EMBED_SETTINGS.includes(first)) setTab('embed');
       else if (first === 'accentColor' || first.startsWith('design.')) setTab('design');
+      else if (first.startsWith('thanks.')) setTab('thanks');
       else {
         setTab('edit');
         select(first);
@@ -353,19 +355,30 @@ function Editor({ form, scriptUrl }: { form: WidgetForm; scriptUrl: string }) {
             canEdit={canEdit}
             onChange={(patch) => change(patch, Object.keys(patch)[0])}
           />
-        ) : tab === 'design' ? (
+        ) : tab === 'design' || tab === 'thanks' ? (
           <div className={styles.columns}>
             {wide && (
               <div className={styles.canvas}>
                 <div className={styles.canvasBar}>
                   <LanguageToggle value={locale} onChange={setLocale} />
                 </div>
-                <PreviewFrame draft={draft} scriptUrl={scriptUrl} locale={locale} />
+                <PreviewFrame
+                  // The scroll position and typed text of one must not show in the other.
+                  key={tab}
+                  draft={draft}
+                  scriptUrl={scriptUrl}
+                  locale={locale}
+                  thanks={tab === 'thanks'}
+                />
               </div>
             )}
             <section className={styles.settings} aria-label={t('forms.editor.settings')}>
               <fieldset disabled={!canEdit} className={styles.settingsBody}>
-                <DesignSettings draft={draft} errors={errors} onChange={change} />
+                {tab === 'design' ? (
+                  <DesignSettings draft={draft} errors={errors} onChange={change} />
+                ) : (
+                  <ThanksSettings draft={draft} errors={errors} onChange={change} />
+                )}
               </fieldset>
             </section>
           </div>

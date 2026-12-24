@@ -1,5 +1,6 @@
 import {
   DEFAULT_DESIGN,
+  DEFAULT_THANKS,
   WIDGET_MESSAGE,
   type FormField,
   type FormTexts,
@@ -34,6 +35,7 @@ const config = (title: string): FormConfig => ({
   ) as unknown as FormTexts,
   accentColor: '#1E5A47',
   design: DEFAULT_DESIGN,
+  thanks: DEFAULT_THANKS,
   timeWindows: [],
   privacyPolicyUrl: 'https://www.kuechenstudio-weber.example/datenschutz',
   dateRange: { min: '2026-12-21', max: '2027-12-21' },
@@ -80,6 +82,23 @@ describe('form preview', () => {
     expect(title()).toBeUndefined();
     receive('Entwurf');
     expect(title()).toBe('Entwurf');
+    receive('Entwurf 2');
+    expect(title()).toBe('Entwurf 2');
+  });
+
+  it('shows the thank-you page alone while it is edited', () => {
+    window.dispatchEvent(
+      new MessageEvent('message', {
+        data: {
+          type: WIDGET_MESSAGE.preview,
+          config: config('Entwurf'),
+          sent: { locationId: 'l-hh', name: 'Anna Schmidt', answers: {} },
+        },
+        origin: EDITOR,
+        source: window.parent,
+      }),
+    );
+    expect(title()).toBe(MESSAGES.de.successTitle);
     receive('Entwurf 2');
     expect(title()).toBe('Entwurf 2');
   });

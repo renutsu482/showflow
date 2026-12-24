@@ -1,8 +1,15 @@
-import type { AnswerValue, Attribution, FormField, TimeWindow } from '@showflow/shared/constants';
+import {
+  fillText,
+  type AnswerValue,
+  type Attribution,
+  type FormField,
+  type TimeWindow,
+} from '@showflow/shared/constants';
 
 import { applyDesign } from './design';
 import { el } from './dom';
 import { localText, type Messages } from './i18n';
+import { renderThanks } from './thanks';
 import type { FormConfig, FormValues, LeadRequest, SubmitResult } from './types';
 import { validate } from './validate';
 
@@ -20,8 +27,6 @@ export interface FormDeps {
   /** Input to start with, by control name. */
   typed?: FormData;
 }
-
-const fill = (text: string, company: string) => text.replaceAll('{company}', company);
 
 /** Name of the form field for an API error path (e.g. "consents.privacy"). */
 const fieldOfPath = (path: string) => path.replace(/^(consents|answers)\./, '');
@@ -276,7 +281,7 @@ export function renderForm(root: HTMLElement, deps: FormDeps): void {
     el('h1', { class: 'title', text: localText(texts.title, locale, t.title) }),
     el('p', {
       class: 'intro',
-      text: fill(localText(texts.intro, locale, t.intro), config.company),
+      text: fillText(localText(texts.intro, locale, t.intro), { company: config.company }),
     }),
     alert,
   );
@@ -469,17 +474,7 @@ export function renderForm(root: HTMLElement, deps: FormDeps): void {
     try {
       const result = await deps.submit(request);
       if (result.ok) {
-        root.replaceChildren(
-          el(
-            'div',
-            { class: 'success', role: 'status' },
-            el('h1', {
-              class: 'title',
-              text: localText(texts.thanksTitle, locale, t.successTitle),
-            }),
-            el('p', { text: localText(texts.thanksText, locale, t.successText) }),
-          ),
-        );
+        renderThanks(root, config, t, request);
         deps.onSubmitted();
         return;
       }

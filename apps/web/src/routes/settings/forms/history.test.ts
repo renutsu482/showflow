@@ -1,4 +1,4 @@
-import { DEFAULT_ACCENT, DEFAULT_DESIGN, EMPTY_FORM_TEXTS } from '@showflow/shared';
+import { DEFAULT_ACCENT, DEFAULT_DESIGN, DEFAULT_THANKS, EMPTY_FORM_TEXTS } from '@showflow/shared';
 import { describe, expect, it } from 'vitest';
 
 import type { Draft } from './draft';
@@ -13,6 +13,7 @@ const DRAFT: Draft = {
   texts: EMPTY_FORM_TEXTS,
   accentColor: DEFAULT_ACCENT,
   design: DEFAULT_DESIGN,
+  thanks: DEFAULT_THANKS,
 };
 
 describe('editor history', () => {
