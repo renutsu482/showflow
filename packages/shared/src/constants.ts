@@ -123,6 +123,18 @@ export const DEFAULT_MAIL: FormMail = {
   text: { de: '', en: '' },
 };
 
+/** Used while the form has no own texts; the editor shows them as placeholders. */
+export const STANDARD_MAIL: FormMail = {
+  subject: {
+    de: 'Ihre Terminanfrage bei {company}',
+    en: 'Your appointment request at {company}',
+  },
+  text: {
+    de: 'vielen Dank für Ihre Terminanfrage. Die Filiale {branch} meldet sich bei Ihnen, um den Termin zu bestätigen.',
+    en: 'thank you for your appointment request. The {branch} branch will contact you to confirm the appointment.',
+  },
+};
+
 /** Members who get a copy of every request of a form, next to the branch's contacts. */
 export const MAX_FORM_RECIPIENTS = 10;
 

@@ -456,6 +456,7 @@
         "edit": "Felder",
         "design": "Design",
         "thanks": "Danke-Seite",
+        "notifications": "Benachrichtigungen",
         "webhooks": "Verknüpfungen",
         "embed": "Einbetten"
       },
@@ -591,6 +592,29 @@
       "showSummaryHint": "Zeigt Filiale, Wunschtermin und Antworten, aber keine Kontaktdaten.",
       "redirectUrl": "Weiterleitung (URL)",
       "redirectUrlHint": "Öffnet nach dem Absenden diese Seite Ihrer Website. Die Danke-Seite ist dann nur kurz zu sehen. Leer lassen, um keine Weiterleitung zu nutzen."
+    },
+    "notifications": {
+      "branches": "Wer benachrichtigt wird",
+      "branchesHint": "Jede Anfrage geht an die gewählte Filiale. Ansprechpartner und Wartezeit gelten für alle Formulare und werden bei der Filiale eingestellt.",
+      "noBranches": "Noch keine Filialen angelegt.",
+      "open": "Filiale öffnen",
+      "openBranch": "Filiale {{name}} öffnen",
+      "first": "Sofort per E-Mail: {{names}}",
+      "firstSms": "Sofort per E-Mail und SMS: {{names}}",
+      "then_one": "Ohne Bestätigung nach {{count}} Minute: {{names}}",
+      "then_other": "Ohne Bestätigung nach {{count}} Minuten: {{names}}",
+      "noContact": "Keine Filialleitung hinterlegt: Alle werden sofort benachrichtigt, eine Eskalation gibt es nicht.",
+      "recipients": "Weitere Empfänger",
+      "recipientsHint": "Erhalten eine Kopie jeder Anfrage dieses Formulars per E-Mail, nur zur Information. Zur Auswahl stehen Personen, die Anfragen mit Kontaktdaten sehen dürfen. Wer ohnehin benachrichtigt wird, erhält keine zweite E-Mail.",
+      "ownBranches": "Nur für die eigenen Filialen",
+      "limit": "Höchstens {{count}} Empfänger pro Formular.",
+      "invalidRecipient": "Mindestens eine Person darf keine Anfragen mehr sehen. Die Liste wurde aktualisiert. Bitte prüfen und erneut speichern.",
+      "mail": "E-Mail an Kunden",
+      "mailHint": "Bestätigt den Eingang der Anfrage. Anrede, Filiale, Wunschtermin und Kalendereintrag sind immer enthalten.",
+      "subject": "Betreff",
+      "text": "Text",
+      "placeholders": "Platzhalter in Betreff und Text: {name}, {company}, {branch} (Filiale) und {responseTime} (Antwortzeit, siehe Danke-Seite).",
+      "languageHint": "Leere Felder nutzen den Standardtext. Gibt es Ihren Text nur auf Deutsch, erhalten auch englischsprachige Kunden die ganze E-Mail auf Deutsch."
     },
     "copyForm": "{{name}} kopieren",
     "design": {

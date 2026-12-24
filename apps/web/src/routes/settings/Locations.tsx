@@ -1,5 +1,6 @@
 import { useMemo, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useSearchParams } from 'react-router';
 import {
   IconAbc,
   IconBuildingStore,
@@ -56,7 +57,15 @@ export function Locations() {
   const canEdit = can(me, ['settings', 'edit']);
   const locations = useLocations();
   const members = useMemberOptions();
-  const [editing, setEditing] = useState<Editing>(null);
+  const [picked, setEditing] = useState<Editing>(null);
+  // The form editor links to one branch.
+  const [params, setParams] = useSearchParams();
+  const linked = locations.data?.find((l) => l.id === params.get('branch'));
+  const editing: Editing = picked ?? (linked ? { mode: 'edit', location: linked } : null);
+  const close = () => {
+    setEditing(null);
+    if (params.has('branch')) setParams({}, { replace: true });
+  };
 
   const memberName = useMemo(() => {
     const byId = new Map((members.data ?? []).map((m) => [m.id, m.name]));
@@ -159,7 +168,7 @@ export function Locations() {
           members={members.data ?? []}
           membersLoading={members.isPending}
           canEdit={canEdit}
-          onClose={() => setEditing(null)}
+          onClose={close}
         />
       )}
     </Page>

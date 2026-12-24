@@ -4,6 +4,7 @@ import {
   DEFAULT_ACCENT,
   DEFAULT_DESIGN,
   DEFAULT_FORM_FIELDS,
+  DEFAULT_MAIL,
   DEFAULT_THANKS,
   EMPTY_FORM_TEXTS,
   WIDGET_MESSAGE,
@@ -30,6 +31,7 @@ const FORM: WidgetForm = {
   accentColor: DEFAULT_ACCENT,
   design: DEFAULT_DESIGN,
   thanks: DEFAULT_THANKS,
+  mail: DEFAULT_MAIL,
   createdAt: '2026-12-01T09:00:00Z',
   updatedAt: '2026-12-01T09:00:00Z',
 };

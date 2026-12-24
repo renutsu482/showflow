@@ -22,7 +22,12 @@ import { useTranslation } from 'react-i18next';
 import { Link, Navigate, useBlocker, useParams } from 'react-router';
 
 import { isApiError } from '../../../api/client';
-import { useForms, useSaveForm } from '../../../api/hooks';
+import {
+  useFormNotifications,
+  useForms,
+  useSaveForm,
+  useSaveFormRecipients,
+} from '../../../api/hooks';
 import type { WidgetForm } from '../../../api/types';
 import { can } from '../../../auth/access';
 import { useSession } from '../../../auth/guards';
@@ -51,12 +56,13 @@ import { FIELD_ICONS, PALETTE_GROUPS, shownLabel } from './fieldTypes';
 import { END, FORM_SETTINGS, FormCanvas } from './FormCanvas';
 import { record, redo, startEditing, undo } from './history';
 import { LanguageToggle } from './LanguageToggle';
+import { NotificationsTab } from './NotificationsTab';
 import { PreviewDialog } from './PreviewDialog';
 import { PreviewFrame } from './PreviewFrame';
 import { ThanksSettings } from './ThanksTab';
 import { WebhooksTab } from './WebhooksTab';
 
-const TABS = ['edit', 'design', 'thanks', 'webhooks', 'embed'] as const;
+const TABS = ['edit', 'design', 'notifications', 'thanks', 'webhooks', 'embed'] as const;
 type Tab = (typeof TABS)[number];
 const EMBED_SETTINGS = ['name', 'origins', 'privacyPolicyUrl'];
 
@@ -109,6 +115,7 @@ function Editor({ form, scriptUrl }: { form: WidgetForm; scriptUrl: string }) {
   const canEdit = can(me, ['forms', 'edit']);
   const wide = useWide();
   const save = useSaveForm();
+  const saveRecipients = useSaveFormRecipients(form.id);
 
   // Compared with what was loaded or saved here: a refetch must not touch the draft.
   const [saved, setSaved] = useState(() => toDraft(form));
@@ -118,6 +125,13 @@ function Editor({ form, scriptUrl }: { form: WidgetForm; scriptUrl: string }) {
     setEditing((e) => ({ ...e, draft: next(e.draft) }));
   const [submitted, setSubmitted] = useState(false);
   const [tab, setTab] = useState<Tab>('edit');
+  const notifications = useFormNotifications(form.id, tab === 'notifications');
+  if (notifications.data && saved.recipients === null) {
+    // Loaded with the tab; from here on they are part of the draft like everything else.
+    const { recipients } = notifications.data;
+    setSaved((s) => ({ ...s, recipients }));
+    setDraft((d) => ({ ...d, recipients }));
+  }
   const [locale, setLocale] = useState<Locale>(i18n.language === 'en' ? 'en' : 'de');
   const [selected, setSelected] = useState(FORM_SETTINGS);
   const [newId, setNewId] = useState<string | null>(null);
@@ -178,8 +192,27 @@ function Editor({ form, scriptUrl }: { form: WidgetForm; scriptUrl: string }) {
     setSelected(FORM_SETTINGS);
   };
 
+  const recipientsChanged = JSON.stringify(draft.recipients) !== JSON.stringify(saved.recipients);
+  const onSaveRecipients = () => {
+    const sent = draft.recipients;
+    if (!sent || !recipientsChanged) return;
+    // Someone who lost access since the list was loaded is not on it any more.
+    const eligible = notifications.data?.eligible.map((m) => m.membershipId) ?? sent;
+    saveRecipients.mutate(
+      sent.filter((id) => eligible.includes(id)),
+      {
+        onSuccess: ({ recipients }) => {
+          setSaved((s) => ({ ...s, recipients }));
+          setDraft((d) => (d.recipients === sent ? { ...d, recipients } : d));
+        },
+        onError: () => setTab('notifications'),
+      },
+    );
+  };
+
   const onSave = () => {
     setSubmitted(true);
+    saveRecipients.reset();
     const first = draftErrors(draft).keys().next().value;
     if (first !== undefined) {
       if (EMBED_SETTINGS.includes(first)) setTab('embed');
@@ -192,8 +225,10 @@ function Editor({ form, scriptUrl }: { form: WidgetForm; scriptUrl: string }) {
       return;
     }
     if (Object.keys(changedBody(draft, saved)).length === 0) {
-      setDraft(() => saved);
+      save.reset();
+      setDraft((d) => ({ ...saved, recipients: d.recipients }));
       setSubmitted(false);
+      onSaveRecipients();
       return;
     }
     save.mutate(
@@ -202,9 +237,13 @@ function Editor({ form, scriptUrl }: { form: WidgetForm; scriptUrl: string }) {
         onSuccess: (data) => {
           if (!data.form) return;
           const next = toDraft(data.form);
-          setSaved(next);
-          setDraft((current) => rebase(current, draft, next));
+          setSaved((s) => ({ ...next, recipients: s.recipients }));
+          setDraft((current) => ({
+            ...rebase(current, draft, next),
+            recipients: current.recipients,
+          }));
           setSubmitted(false);
+          onSaveRecipients();
         },
         onError: (error) => {
           if (isApiError(error, 409, 'name_taken')) setTab('embed');
@@ -275,7 +314,11 @@ function Editor({ form, scriptUrl }: { form: WidgetForm; scriptUrl: string }) {
           {canEdit && (
             <>
               <span role="status" className={styles.saveState}>
-                {dirty ? t('forms.editor.unsaved') : save.isSuccess ? t('common.saved') : ''}
+                {dirty
+                  ? t('forms.editor.unsaved')
+                  : save.isSuccess || saveRecipients.isSuccess
+                    ? t('common.saved')
+                    : ''}
               </span>
               <IconButton
                 size="sm"
@@ -297,7 +340,12 @@ function Editor({ form, scriptUrl }: { form: WidgetForm; scriptUrl: string }) {
             {t('forms.editor.preview')}
           </Button>
           {canEdit && (
-            <Button variant="primary" size="sm" loading={save.isPending} onClick={onSave}>
+            <Button
+              variant="primary"
+              size="sm"
+              loading={save.isPending || saveRecipients.isPending}
+              onClick={onSave}
+            >
               {t('common.save')}
             </Button>
           )}
@@ -335,15 +383,29 @@ function Editor({ form, scriptUrl }: { form: WidgetForm; scriptUrl: string }) {
         aria-labelledby={`form-tab-${tab}`}
         className={styles.panel}
       >
-        {(!canEdit || (save.isError && !nameTaken)) && (
+        {(!canEdit || (save.isError && !nameTaken) || saveRecipients.isError) && (
           <div className={styles.notice}>
             {!canEdit && <Alert tone="info">{t('common.readOnly')}</Alert>}
             {save.isError && !nameTaken && (
               <Alert tone="error">{errorMessage(t, save.error)}</Alert>
             )}
+            {saveRecipients.isError && (
+              <Alert tone="error">
+                {errorMessage(t, saveRecipients.error, {
+                  invalid_recipient: t('forms.notifications.invalidRecipient'),
+                })}
+              </Alert>
+            )}
           </div>
         )}
-        {tab === 'webhooks' ? (
+        {tab === 'notifications' ? (
+          <NotificationsTab
+            query={notifications}
+            draft={draft}
+            canEdit={canEdit}
+            onChange={change}
+          />
+        ) : tab === 'webhooks' ? (
           <WebhooksTab formId={form.id} />
         ) : tab === 'embed' ? (
           <EmbedTab

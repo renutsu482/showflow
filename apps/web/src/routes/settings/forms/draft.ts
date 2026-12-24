@@ -20,7 +20,9 @@ import {
   type FormField,
   type FormFieldType,
   type FormTexts,
+  type FormMail,
   type FormThanks,
+  type LocalText,
 } from '@showflow/shared';
 
 import type { PreviewData, WidgetForm } from '../../../api/types';
@@ -36,6 +38,9 @@ export interface Draft {
   accentColor: string;
   design: FormDesign;
   thanks: FormThanks;
+  mail: FormMail;
+  /** Extra recipients. Null until loaded; saved with a request of their own. */
+  recipients: string[] | null;
 }
 
 const lines = (value: string) =>
@@ -54,6 +59,8 @@ export const toDraft = (form: WidgetForm): Draft => ({
   accentColor: form.accentColor,
   design: form.design,
   thanks: form.thanks,
+  mail: form.mail,
+  recipients: null,
 });
 
 /** Options without the rows that were left empty. */
@@ -62,12 +69,19 @@ const filledOptions = (field: FormField) =>
     .map(({ de, en }) => ({ de: de.trim(), en: en.trim() }))
     .filter(({ de, en }) => de || en);
 
-export const toBody = ({ origins, ...draft }: Draft): Omit<FormBody, 'mail'> => ({
+/** Pasted text can contain tabs and line breaks, which the API refuses in a subject. */
+const oneLine = ({ de, en }: LocalText): LocalText => ({
+  de: de.replace(/\p{Cc}+/gu, ' '),
+  en: en.replace(/\p{Cc}+/gu, ' '),
+});
+
+export const toBody = ({ origins, recipients: _, ...draft }: Draft): FormBody => ({
   ...draft,
   name: draft.name.trim(),
   privacyPolicyUrl: draft.privacyPolicyUrl.trim(),
   allowedOrigins: lines(origins),
   thanks: { ...draft.thanks, redirectUrl: draft.thanks.redirectUrl.trim() },
+  mail: { ...draft.mail, subject: oneLine(draft.mail.subject) },
   fields: draft.fields.map((field) => ({ ...field, options: filledOptions(field) })),
 });
 

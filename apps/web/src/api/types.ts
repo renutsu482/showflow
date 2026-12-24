@@ -5,6 +5,7 @@ import type {
   FormDesign,
   FormField,
   FormTexts,
+  FormMail,
   FormThanks,
   LeadAnswer,
   LeadStatus,
@@ -132,6 +133,7 @@ export interface WidgetForm {
   accentColor: string;
   design: FormDesign;
   thanks: FormThanks;
+  mail: FormMail;
   createdAt: string;
   updatedAt: string;
 }
@@ -144,6 +146,22 @@ export interface PreviewData {
   timeWindows: TimeWindow[];
   dateRange: { min: string; max: string };
   consents: Record<ConsentKind, { id: string; text: string }>;
+}
+
+/** Who is told about a request of a form. Names only. */
+export interface FormNotifications {
+  branches: Array<{
+    id: string;
+    name: string;
+    first: string[];
+    sms: boolean;
+    escalationMinutes: number;
+    /** Empty without a branch lead: then everyone is told at once. */
+    then: string[];
+  }>;
+  /** Membership ids, in the order of `eligible`. */
+  recipients: string[];
+  eligible: Array<{ membershipId: string; name: string; allBranches: boolean }>;
 }
 
 export interface WebhookDelivery {

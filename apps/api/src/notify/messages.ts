@@ -4,6 +4,7 @@
  */
 import {
   fillText,
+  STANDARD_MAIL,
   STANDARD_TEXTS,
   TIME_WINDOW_HOURS,
   type FormMail,
@@ -269,9 +270,11 @@ export function customerEmail(params: {
       branch: where,
       responseTime: params.responseTime[locale] || STANDARD_TEXTS[locale].responseTime,
     });
-  const subject = own(mail.subject[locale]).replace(/\s+/g, ' ').trim();
+  const subject = own(mail.subject[locale] || STANDARD_MAIL.subject[locale])
+    .replace(/\s+/g, ' ')
+    .trim();
   // An empty line starts a new paragraph.
-  const ownText = own(mail.text[locale])
+  const text = own(mail.text[locale] || STANDARD_MAIL.text[locale])
     .split(/(?:\r?\n[^\S\n]*){2,}/)
     .filter(Boolean);
   const attachments = params.ics
@@ -279,14 +282,10 @@ export function customerEmail(params: {
     : undefined;
   const message =
     locale === 'de'
-      ? renderMail(lead.email, subject || `Ihre Terminanfrage bei ${branch.tenantName}`, {
+      ? renderMail(lead.email, subject, {
           paragraphs: [
             `Guten Tag ${lead.name},`,
-            ...(ownText.length > 0
-              ? ownText
-              : [
-                  `vielen Dank für Ihre Terminanfrage. Die Filiale ${where} meldet sich bei Ihnen, um den Termin zu bestätigen.`,
-                ]),
+            ...text,
             ...(params.ics
               ? ['Im Anhang finden Sie einen vorläufigen Kalendereintrag für Ihren Wunschtermin.']
               : []),
@@ -298,14 +297,10 @@ export function customerEmail(params: {
           ],
           footer: `Diese E-Mail wurde automatisch versendet, weil Sie auf der Website von ${branch.tenantName} einen Termin angefragt haben.`,
         })
-      : renderMail(lead.email, subject || `Your appointment request at ${branch.tenantName}`, {
+      : renderMail(lead.email, subject, {
           paragraphs: [
             `Hello ${lead.name},`,
-            ...(ownText.length > 0
-              ? ownText
-              : [
-                  `thank you for your appointment request. The ${where} branch will contact you to confirm the appointment.`,
-                ]),
+            ...text,
             ...(params.ics
               ? ['A provisional calendar entry for your preferred time is attached.']
               : []),

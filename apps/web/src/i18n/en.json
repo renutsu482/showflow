@@ -456,6 +456,7 @@
         "edit": "Fields",
         "design": "Design",
         "thanks": "Thank-you page",
+        "notifications": "Notifications",
         "webhooks": "Connections",
         "embed": "Embed"
       },
@@ -591,6 +592,29 @@
       "showSummaryHint": "Shows branch, preferred date and answers, but no contact details.",
       "redirectUrl": "Redirect (URL)",
       "redirectUrlHint": "Opens this page of your website after sending. The thank-you page is then only visible for a moment. Leave empty for no redirect."
+    },
+    "notifications": {
+      "branches": "Who is notified",
+      "branchesHint": "Every request goes to the chosen branch. Contacts and waiting time apply to all forms and are set at the branch.",
+      "noBranches": "No branches yet.",
+      "open": "Open branch",
+      "openBranch": "Open branch {{name}}",
+      "first": "At once by email: {{names}}",
+      "firstSms": "At once by email and SMS: {{names}}",
+      "then_one": "Not acknowledged after {{count}} minute: {{names}}",
+      "then_other": "Not acknowledged after {{count}} minutes: {{names}}",
+      "noContact": "No branch lead set: everyone is notified at once and nothing escalates.",
+      "recipients": "Extra recipients",
+      "recipientsHint": "Get a copy of every request of this form by email, for information only. You can choose people who may see requests with contact details. Anyone who is notified anyway gets no second email.",
+      "ownBranches": "Only for their own branches",
+      "limit": "At most {{count}} recipients per form.",
+      "invalidRecipient": "At least one person may no longer see requests. The list was updated. Please check it and save again.",
+      "mail": "Email to customers",
+      "mailHint": "Confirms that the request arrived. Greeting, branch, preferred time and calendar entry are always included.",
+      "subject": "Subject",
+      "text": "Text",
+      "placeholders": "Placeholders in subject and text: {name}, {company}, {branch} and {responseTime} (response time, see thank-you page).",
+      "languageHint": "Empty fields use the standard text. If your text exists in German only, English-speaking customers get the whole email in German, too."
     },
     "copyForm": "Copy {{name}}",
     "design": {

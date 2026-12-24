@@ -29,6 +29,7 @@ import type {
   LeadDetail,
   LeadsPage,
   AuditPage,
+  FormNotifications,
   FormsResponse,
   Invitation,
   InvitationPreview,
@@ -47,6 +48,7 @@ export const keys = {
   locations: ['locations'] as const,
   forms: ['forms'] as const,
   previewData: (locale: string) => ['forms', 'preview-data', locale] as const,
+  formNotifications: (formId: string) => ['form-notifications', formId] as const,
   webhooks: (formId: string) => ['webhooks', formId] as const,
   deliveries: (webhookId: string) => ['webhook-deliveries', webhookId] as const,
   members: ['members'] as const,
@@ -309,6 +311,31 @@ export function useDeleteForm() {
   return useMutation({
     mutationFn: (id: string) => api<void>(`/forms/${id}`, { method: 'DELETE' }),
     onSuccess: () => client.invalidateQueries({ queryKey: keys.forms }),
+  });
+}
+
+/** Not cached beyond the editor: contacts and roles change on other screens. */
+export function useFormNotifications(formId: string, enabled: boolean) {
+  return useQuery({
+    queryKey: keys.formNotifications(formId),
+    queryFn: () => api<FormNotifications>(`/forms/${formId}/notifications`),
+    enabled,
+    staleTime: 0,
+    gcTime: 0,
+  });
+}
+
+export function useSaveFormRecipients(formId: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (membershipIds: string[]) =>
+      api<FormNotifications>(`/forms/${formId}/recipients`, {
+        method: 'PUT',
+        body: { membershipIds },
+      }),
+    onSuccess: (data) => client.setQueryData(keys.formNotifications(formId), data),
+    // Someone on the list may have lost access meanwhile.
+    onError: () => client.invalidateQueries({ queryKey: keys.formNotifications(formId) }),
   });
 }
 
