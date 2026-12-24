@@ -69,7 +69,7 @@ export async function createLeadFromWidget(
   if (interest && !interestField?.options.some((o) => o.de === interest)) {
     throw invalid('interest', 'Unknown option');
   }
-  const own = readAnswers(form.fields, body.answers);
+  const own = readAnswers(form.fields, body.answers, body.hidden);
   if (!own.ok) throw badRequest('validation_error', 'Invalid request', own.issues);
 
   return withContext(db, { tenantId: form.tenantId }, async (tx) => {

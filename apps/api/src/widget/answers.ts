@@ -1,6 +1,7 @@
 import {
-  isBuiltIn,
-  isContent,
+  isHidden,
+  isQuestion,
+  MAX_HIDDEN_VALUE,
   type AnswerValue,
   type FormField,
   type LeadAnswer,
@@ -46,6 +47,18 @@ function readValue(field: FormField, raw: unknown): AnswerValue | null | undefin
 }
 
 /**
+ * The value of a hidden field, else its default. Never an issue: the visitor could not fix it.
+ * Characters that PostgreSQL cannot store in JSON (NUL, half emojis) are dropped.
+ */
+function readHidden(field: FormField, raw: unknown): string {
+  const value =
+    typeof raw === 'string'
+      ? [...raw.replace(/[\p{Cc}\p{Cs}]/gu, '').trim()].slice(0, MAX_HIDDEN_VALUE).join('')
+      : '';
+  return value || (field.defaultValue ?? '');
+}
+
+/**
  * Checks the answers to a form's own questions. They are stored with the question as it
  * was asked, so later changes of the form do not alter them. An answer to a question that
  * was removed after the customer opened the form is an issue too, so it is not lost silently.
@@ -57,16 +70,30 @@ const isEmpty = (raw: unknown) =>
   (typeof raw === 'string' && !raw.trim()) ||
   (Array.isArray(raw) && raw.length === 0);
 
-export function readAnswers(fields: FormField[], raw: Record<string, unknown>): AnswerResult {
+export function readAnswers(
+  fields: FormField[],
+  raw: Record<string, unknown>,
+  hidden: Record<string, unknown> = {},
+): AnswerResult {
   const answers: LeadAnswer[] = [];
   const issues: { path: string; message: string }[] = [];
-  const questions = fields.filter((f) => !isBuiltIn(f.type) && !isContent(f.type));
   for (const [id, value] of Object.entries(raw)) {
-    if (!isEmpty(value) && !questions.some((f) => f.id === id)) {
+    if (!isEmpty(value) && !fields.some((f) => isQuestion(f.type) && f.id === id)) {
       issues.push({ path: `answers.${id}`, message: 'Unknown question' });
     }
   }
-  for (const field of questions) {
+  for (const field of fields) {
+    if (isHidden(field.type)) {
+      const value = readHidden(
+        field,
+        Object.hasOwn(hidden, field.id) ? hidden[field.id] : undefined,
+      );
+      if (value) {
+        answers.push({ fieldId: field.id, type: field.type, label: field.label.de, value });
+      }
+      continue;
+    }
+    if (!isQuestion(field.type)) continue;
     const path = `answers.${field.id}`;
     const value = readValue(field, Object.hasOwn(raw, field.id) ? raw[field.id] : undefined);
     if (value === undefined) issues.push({ path, message: 'Invalid answer' });

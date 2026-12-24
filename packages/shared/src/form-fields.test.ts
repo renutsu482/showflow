@@ -102,6 +102,29 @@ describe('form fields', () => {
     expect(parsed('date')).toEqual(text());
   });
 
+  it('reads hidden fields from distinct, valid parameters', () => {
+    const hidden = (id: string, param?: string) =>
+      question({ id, type: 'hidden', required: true, param });
+    const saved = formFieldListSchema.parse(withField(hidden('f_hidden001', 'campaign_id')));
+    expect(saved.at(-1)).toMatchObject({
+      param: 'campaign_id',
+      defaultValue: '',
+      required: false,
+    });
+    for (const param of [undefined, '', 'a b', 'a&b', 'ä', 'x'.repeat(61)]) {
+      expect(ok(withField(hidden('f_hidden001', param)))).toBe(false);
+    }
+    const two = (a: string, b: string) => [
+      ...withField(hidden('f_hidden001', a)),
+      hidden('f_hidden002', b),
+    ];
+    expect(ok(two('ref', 'ref'))).toBe(false);
+    expect(ok(two('ref', 'Ref'))).toBe(true);
+    // Other fields do not keep the settings of hidden ones.
+    const plain = formFieldListSchema.parse(withField(question({ param: 'ref' }))).at(-1);
+    expect(plain).not.toHaveProperty('param');
+  });
+
   it('accepts only designs that can be read', () => {
     const valid = (patch: object) =>
       formDesignSchema.safeParse({ ...DEFAULT_DESIGN, ...patch }).success;

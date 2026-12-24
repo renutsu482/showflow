@@ -434,7 +434,8 @@
       "multiselect": "Multiple choice",
       "checkbox": "Checkbox",
       "heading": "Heading",
-      "paragraph": "Description"
+      "paragraph": "Description",
+      "hidden": "Hidden field"
     },
     "errors": {
       "label": "Please enter a German label.",
@@ -442,7 +443,9 @@
       "optionsDiffer": "Each option may appear only once.",
       "color": "This color has too little contrast on white or is not a value like #1E5A47.",
       "colorValue": "Please enter a color value such as #1E5A47.",
-      "contrast": "The text is hard to read on this color. Please change one of the two colors."
+      "contrast": "The text is hard to read on this color. Please change one of the two colors.",
+      "param": "Please enter a parameter name made of letters, digits, _, - or .",
+      "paramDiffers": "Another field already reads this parameter."
     },
     "editor": {
       "all": "All forms",
@@ -459,7 +462,8 @@
       "groups": {
         "questions": "Questions",
         "content": "Texts",
-        "builtIn": "Appointment"
+        "builtIn": "Appointment",
+        "hidden": "Hidden"
       },
       "preview": "Preview",
       "previewLanguage": "Preview language",
@@ -478,6 +482,13 @@
       },
       "label": "Label",
       "text": "Text",
+      "param": "URL parameter",
+      "paramHint": "Visitors do not see this field. The value comes from the address of the page, e.g. ?{{param}}=123. Upper and lower case matter.",
+      "paramCaptured": "{{param}} is captured with every request automatically. It does not need a field of its own.",
+      "defaultValue": "Default value",
+      "defaultValueHint": "Used when the address has no value. Empty: the request then does not have this field.",
+      "hiddenPrivacy": "The value appears in the request, the export and webhooks. Anyone can change it in the address, and it counts as personal data.",
+      "notShown": "not visible to visitors",
       "help": "Help text",
       "required": "Required",
       "options": "Options",

@@ -7,8 +7,10 @@ import {
   isAccentColor,
   isBuiltIn,
   isHexColor,
+  isHidden,
   isHttpsUrl,
   isLocked,
+  isParamName,
   MAX_FORM_FIELDS,
   MIN_CONTRAST,
   normalizeOrigin,
@@ -102,6 +104,7 @@ const newField = (type: FormFieldType): FormField =>
         options: hasOptions(type) ? [{ de: '', en: '' }] : [],
         width: 'full',
         placeholder: { de: '', en: '' },
+        ...(isHidden(type) ? { param: '', defaultValue: '' } : {}),
       };
 
 export const canAdd = (fields: FormField[], type: FormFieldType) =>
@@ -143,8 +146,14 @@ export const invalidOrigin = (origins: string) =>
 export const urlError = (url: string) =>
   !url.trim() ? 'validation.required' : isHttpUrl(url.trim()) ? undefined : 'forms.invalidUrl';
 
-function fieldError(field: FormField): string | undefined {
+function fieldError(field: FormField, fields: FormField[]): string | undefined {
   if (!isBuiltIn(field.type) && !field.label.de.trim()) return 'forms.errors.label';
+  if (isHidden(field.type)) {
+    if (!isParamName(field.param ?? '')) return 'forms.errors.param';
+    return fields.some((f) => f !== field && f.param === field.param)
+      ? 'forms.errors.paramDiffers'
+      : undefined;
+  }
   if (!hasOptions(field.type)) return undefined;
   const values = filledOptions(field).map((o) => o.de);
   if (values.length === 0 || values.includes('')) return 'forms.errors.options';
@@ -226,7 +235,7 @@ export function sampleRequest(config: ReturnType<typeof previewConfig>, sampleTe
 /** Messages (i18n keys) by field id or setting, in the order they appear on the page. */
 export function draftErrors(draft: Draft): Map<string, string> {
   const all: [string, string | undefined][] = [
-    ...draft.fields.map((f): [string, string | undefined] => [f.id, fieldError(f)]),
+    ...draft.fields.map((f): [string, string | undefined] => [f.id, fieldError(f, draft.fields)]),
     ['accentColor', isAccentColor(draft.accentColor) ? undefined : 'forms.errors.color'],
     ...designErrors(draft.design),
     [

@@ -160,6 +160,12 @@ mounts it from code.
 - **How it works.** `widget.js` (about 1.4 KB gzip) inserts an iframe that loads the form page from
   the API. The page receives the campaign data of the host page (`utm_*`, `gclid`, `fbclid`,
   referrer, landing page without query string) through `postMessage`; both sides check the origin.
+- **Hidden fields.** A form can read own URL parameters of the host page, e.g. `?campaign_id=42`
+  (names are case-sensitive). Visitors do not see these fields. The loader passes on only the
+  parameters the form asks for, cut to 200 characters; without a value the field's default is
+  used. The values are stored with the answers and appear in the request, the export and in
+  `answers` of webhooks. They count as personal data, anyone can change them in the address, and a
+  problem with one never blocks a request. `utm_*`, `gclid` and `fbclid` need no hidden field.
 - **Allowed domains.** Every form lists the websites allowed to embed it. The form page sends a
   `Content-Security-Policy: frame-ancestors` header with exactly these origins, and the config and
   submit endpoints reject other origins.

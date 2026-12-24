@@ -49,6 +49,20 @@ describe('widget loader', () => {
     expect(goTo).not.toHaveBeenCalled();
   });
 
+  it('sends the values of hidden fields to the form only', () => {
+    history.replaceState(null, '', '/?campaign_id=42&email=a%40b.de');
+    const post = vi.spyOn(frame.contentWindow!, 'postMessage').mockImplementation(() => undefined);
+    const names = ['campaign_id'];
+    receive({ type: WIDGET_MESSAGE.params, names }, 'https://evil.example');
+    expect(post).not.toHaveBeenCalled();
+    receive({ type: WIDGET_MESSAGE.params, names });
+    expect(post).toHaveBeenCalledWith(
+      { type: WIDGET_MESSAGE.values, values: { campaign_id: '42' } },
+      location.origin,
+    );
+    history.replaceState(null, '', '/');
+  });
+
   it('ignores messages of other origins', () => {
     receive({ type: WIDGET_MESSAGE.resize, height: 500, maxWidth: 800 }, 'https://evil.example');
     expect(frame.style.maxWidth).toBe('640px');

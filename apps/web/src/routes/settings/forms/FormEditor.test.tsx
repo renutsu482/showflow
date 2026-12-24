@@ -186,6 +186,33 @@ describe('form editor', () => {
     });
   });
 
+  it('adds a hidden field and explains parameters that are captured anyway', async () => {
+    const { user, saved } = await open();
+    await user.click(screen.getByRole('button', { name: 'Verstecktes Feld' }));
+    await user.type(within(settings()).getByLabelText(/^Bezeichnung \(Deutsch\)/), 'Kampagne');
+    const param = within(settings()).getByLabelText(/^URL-Parameter/);
+    await user.type(param, 'utm_source');
+    expect(within(settings()).getByText(/automatisch erfasst/)).toBeInTheDocument();
+    await user.clear(param);
+    await user.type(param, 'a&b');
+    await user.click(screen.getByRole('button', { name: 'Speichern' }));
+    expect(param).toBeInvalid();
+    expect(saved()).toEqual([]);
+    await user.clear(param);
+    await user.type(param, 'campaign_id');
+    expect(within(settings()).queryByText(/automatisch erfasst/)).not.toBeInTheDocument();
+    await user.type(within(settings()).getByLabelText(/^Standardwert/), 'web');
+    expect(within(settings()).queryByLabelText(/^Breite/)).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Speichern' }));
+    await screen.findByText('Änderungen gespeichert.');
+    expect(saved()[0]!.fields!.at(-1)).toMatchObject({
+      type: 'hidden',
+      label: { de: 'Kampagne', en: '' },
+      param: 'campaign_id',
+      defaultValue: 'web',
+    });
+  });
+
   it('takes changes back and does them again', async () => {
     const { user } = await open();
     const undoButton = screen.getByRole('button', { name: 'Rückgängig' });

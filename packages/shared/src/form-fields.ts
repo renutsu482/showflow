@@ -10,12 +10,15 @@ import {
   FORM_FONTS,
   FORM_SPACINGS,
   FORM_WIDTH,
+  HIDDEN_TYPES,
   isHttpsUrl,
   LABEL_POSITIONS,
   LOCKED_FIELDS,
   MAX_FIELD_OPTIONS,
   MAX_FORM_FIELDS,
+  MAX_HIDDEN_VALUE,
   MIN_CONTRAST,
+  PARAM_NAME,
   PLACEHOLDER_TYPES,
   QUESTION_TYPES,
   REMOVABLE_FIELDS,
@@ -34,6 +37,10 @@ export const isBuiltIn = (type: FormFieldType) =>
   includes(LOCKED_FIELDS, type) || includes(REMOVABLE_FIELDS, type);
 export const isLocked = (type: FormFieldType) => includes(LOCKED_FIELDS, type);
 export const isContent = (type: FormFieldType) => includes(CONTENT_TYPES, type);
+export const isHidden = (type: FormFieldType) => includes(HIDDEN_TYPES, type);
+/** Own questions, which visitors answer. */
+export const isQuestion = (type: FormFieldType) => includes(QUESTION_TYPES, type);
+export const isParamName = (value: string) => PARAM_NAME.test(value);
 export const hasOptions = (type: FormFieldType) =>
   type === 'select' || type === 'multiselect' || type === 'interest';
 export const hasPlaceholder = (type: FormFieldType) => includes(PLACEHOLDER_TYPES, type);
@@ -49,13 +56,21 @@ const QUESTION_ID = /^f_[a-z0-9]{8,20}$/;
 const fieldSchema = z
   .object({
     id: z.string().max(30),
-    type: z.enum([...LOCKED_FIELDS, ...REMOVABLE_FIELDS, ...QUESTION_TYPES, ...CONTENT_TYPES]),
+    type: z.enum([
+      ...LOCKED_FIELDS,
+      ...REMOVABLE_FIELDS,
+      ...QUESTION_TYPES,
+      ...CONTENT_TYPES,
+      ...HIDDEN_TYPES,
+    ]),
     label: localText(1000),
     help: localText(300),
     required: z.boolean(),
     options: z.array(localText(60)).max(MAX_FIELD_OPTIONS),
     width: z.enum(FIELD_WIDTHS).default('full'),
     placeholder: localText(100).default(empty),
+    param: z.string().trim().max(60).optional(),
+    defaultValue: z.string().trim().max(MAX_HIDDEN_VALUE).optional(),
   })
   .superRefine((field, ctx) => {
     const issue = (path: string, message: string) =>
@@ -66,17 +81,22 @@ const fieldSchema = z
     if (!isBuiltIn(field.type) && !field.label.de) issue('label', 'German text required');
     if (field.type !== 'paragraph' && Math.max(field.label.de.length, field.label.en.length) > 200)
       issue('label', 'Too long');
+    if (isHidden(field.type) && !isParamName(field.param ?? '')) {
+      issue('param', 'Invalid parameter name');
+    }
     if (hasOptions(field.type)) {
       const values = field.options.map((o) => o.de);
       if (values.length === 0 || values.includes('')) issue('options', 'German option required');
       else if (new Set(values).size !== values.length) issue('options', 'Options must differ');
     }
   })
-  .transform((field) => ({
+  .transform(({ param, defaultValue, ...field }) => ({
     ...field,
-    required: isLocked(field.type) || (field.required && !isContent(field.type)),
+    required:
+      isLocked(field.type) || (field.required && !isContent(field.type) && !isHidden(field.type)),
     options: hasOptions(field.type) ? field.options : [],
     placeholder: hasPlaceholder(field.type) ? field.placeholder : empty(),
+    ...(isHidden(field.type) ? { param: param!, defaultValue: defaultValue ?? '' } : {}),
   }));
 
 /** The form in display order. The consent block always follows it and is not part of the list. */
@@ -87,6 +107,10 @@ export const formFieldListSchema: z.ZodType<FormField[], unknown> = z
     const ids = fields.map((f) => f.id);
     if (new Set(ids).size !== ids.length) {
       ctx.addIssue({ code: 'custom', message: 'Field ids must differ' });
+    }
+    const params = fields.flatMap((f) => (f.param === undefined ? [] : [f.param]));
+    if (new Set(params).size !== params.length) {
+      ctx.addIssue({ code: 'custom', message: 'Parameters must differ' });
     }
     for (const id of LOCKED_FIELDS) {
       if (!ids.includes(id)) ctx.addIssue({ code: 'custom', message: `Missing field: ${id}` });

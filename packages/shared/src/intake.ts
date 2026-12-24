@@ -151,6 +151,11 @@ export const leadIntakeBodySchema = z.object({
     )
     .refine((answers) => Object.keys(answers).length <= MAX_FORM_FIELDS, 'Too many answers')
     .default({}),
+  /**
+   * Values of hidden fields by field id. The visitor cannot see or correct them, so nothing
+   * in here may refuse the request.
+   */
+  hidden: z.record(z.string(), z.unknown()).catch({}),
   name: z.string().trim().min(1).max(200),
   email: emailSchema,
   phone: phoneInputSchema,

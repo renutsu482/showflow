@@ -2,6 +2,7 @@ import { useDraggable, useDroppable } from '@dnd-kit/core';
 import {
   hasOptions,
   isAccentColor,
+  isHidden,
   isLocked,
   STANDARD_TEXTS,
   type FormField,
@@ -11,6 +12,7 @@ import {
 import {
   IconArrowDown,
   IconArrowUp,
+  IconEyeOff,
   IconGripVertical,
   IconLock,
   IconTrash,
@@ -68,10 +70,25 @@ function Control({ field, locale }: { field: FormField; locale: Locale }) {
 }
 
 function Preview({ field, locale, name }: { field: FormField; locale: Locale; name: string }) {
+  const { t } = useTranslation();
   const label = shownLabel(field, locale);
   const text = label || <span className={styles.placeholder}>{name}</span>;
   if (field.type === 'heading') return <span className={styles.fakeHeading}>{text}</span>;
   if (field.type === 'paragraph') return <span className={styles.fakeParagraph}>{text}</span>;
+  if (isHidden(field.type)) {
+    return (
+      <span className={styles.fakeHidden}>
+        <IconEyeOff size={14} aria-hidden />
+        <span>
+          {text}
+          <span className={styles.fakeHelp}>
+            {' · '}
+            {field.param ? `?${field.param}=…` : t('forms.editor.notShown')}
+          </span>
+        </span>
+      </span>
+    );
+  }
   const help = field.help[locale] || field.help.de;
   const optional = !field.required && (
     <span className={styles.fakeHelp}> ({STANDARD_TEXTS[locale].optional})</span>

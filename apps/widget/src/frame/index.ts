@@ -25,6 +25,7 @@ const embedded = window.parent !== window;
 const isPreview = basePath.endsWith('/widget/preview/form');
 
 let attribution: Attribution = {};
+let paramValues: Record<string, string> = {};
 let maxWidth: number | undefined;
 
 function post(message: Record<string, unknown>): void {
@@ -38,10 +39,12 @@ window.addEventListener('message', (event: MessageEvent) => {
     attribution?: Attribution;
     config?: FormConfig;
     sent?: SentRequest;
+    values?: Record<string, string>;
   } | null;
   if (data?.type === WIDGET_MESSAGE.attribution && data.attribution) {
     attribution = data.attribution;
   }
+  if (data?.type === WIDGET_MESSAGE.values && data.values) paramValues = data.values;
   if (isPreview && data?.type === WIDGET_MESSAGE.preview && data.config) {
     if (data.sent) showThanks(data.config, data.sent);
     else show(data.config);
@@ -113,12 +116,16 @@ function show(config: FormConfig, typed?: FormData): void {
     message(t.noLocations, 'alert');
     return;
   }
+  // An old loader does not answer; the request then has the default values.
+  const names = config.fields.flatMap((f) => f.param ?? []);
+  if (names.length > 0) post({ type: WIDGET_MESSAGE.params, names });
   renderForm(root, {
     config,
     typed,
     t,
     parentOrigin,
     attribution: () => attribution,
+    params: () => paramValues,
     submit: isPreview ? async () => ({ ok: true }) : submit,
     refreshToken: async (old) => (await loadConfig(old)).token,
     onSubmitted: () =>

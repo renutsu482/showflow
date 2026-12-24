@@ -40,11 +40,14 @@ export const QUESTION_TYPES = [
 ] as const;
 /** Text between the fields, without an answer. */
 export const CONTENT_TYPES = ['heading', 'paragraph'] as const;
+/** Not shown to visitors: the value comes from the address of the page around the form. */
+export const HIDDEN_TYPES = ['hidden'] as const;
 export type FormFieldType =
   | (typeof LOCKED_FIELDS)[number]
   | (typeof REMOVABLE_FIELDS)[number]
   | (typeof QUESTION_TYPES)[number]
-  | (typeof CONTENT_TYPES)[number];
+  | (typeof CONTENT_TYPES)[number]
+  | (typeof HIDDEN_TYPES)[number];
 
 /** Fields where a text inside the empty control makes sense. */
 export const PLACEHOLDER_TYPES = ['name', 'email', 'phone', 'text', 'textarea', 'number'] as const;
@@ -52,6 +55,10 @@ export const PLACEHOLDER_TYPES = ['name', 'email', 'phone', 'text', 'textarea', 
 /** Share of the row. Narrow neighbours that fit share one. */
 export const FIELD_WIDTHS = ['full', 'half', 'third'] as const;
 export type FieldWidth = (typeof FIELD_WIDTHS)[number];
+
+/** Names of URL parameters a hidden field can read. */
+export const PARAM_NAME = /^[A-Za-z0-9_.-]{1,60}$/;
+export const MAX_HIDDEN_VALUE = 200;
 
 export const MAX_FORM_FIELDS = 40;
 export const MAX_FIELD_OPTIONS = 30;
@@ -73,6 +80,10 @@ export interface FormField {
   options: LocalText[];
   width: FieldWidth;
   placeholder: LocalText;
+  /** Hidden fields only: the URL parameter with the value. */
+  param?: string;
+  /** Hidden fields only: used when the address has no value. */
+  defaultValue?: string;
 }
 
 /** Texts around the fields; empty means the widget's standard text. */
@@ -226,6 +237,10 @@ export const WIDGET_MESSAGE = {
   attribution: 'showflow:attribution',
   resize: 'showflow:resize',
   submitted: 'showflow:submitted',
+  /** From the frame: names of the URL parameters its hidden fields read. */
+  params: 'showflow:params',
+  /** The loader's answer: the values of those that are in the address. */
+  values: 'showflow:values',
   /** From the form editor to the preview page: the unsaved form, or its thank-you page. */
   preview: 'showflow:preview',
 } as const;

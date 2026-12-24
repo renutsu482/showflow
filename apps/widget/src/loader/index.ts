@@ -16,7 +16,7 @@ import {
   type Attribution,
 } from '@showflow/shared/constants';
 
-import { firstTouch, forgetFirstTouch, readAttribution } from './attribution';
+import { firstTouch, forgetFirstTouch, readAttribution, readParams } from './attribution';
 import { goTo } from './navigate';
 
 export interface MountOptions {
@@ -91,10 +91,17 @@ window.addEventListener('message', (event: MessageEvent) => {
     height?: unknown;
     maxWidth?: unknown;
     redirectUrl?: unknown;
+    names?: unknown;
   } | null;
   switch (data?.type) {
     case WIDGET_MESSAGE.ready:
       sendAttribution(entry);
+      break;
+    case WIDGET_MESSAGE.params:
+      entry.frame.contentWindow?.postMessage(
+        { type: WIDGET_MESSAGE.values, values: readParams(location.href, data.names) },
+        entry.origin,
+      );
       break;
     case WIDGET_MESSAGE.resize:
       if (typeof data.height === 'number' && data.height > 0) {

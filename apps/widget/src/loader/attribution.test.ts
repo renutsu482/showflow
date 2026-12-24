@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
-import { firstTouch, forgetFirstTouch, readAttribution, STORAGE_KEY } from './attribution';
+import {
+  firstTouch,
+  forgetFirstTouch,
+  readAttribution,
+  readParams,
+  STORAGE_KEY,
+} from './attribution';
 
 describe('readAttribution', () => {
   it('reads campaign parameters and drops the query from the landing page', () => {
@@ -20,6 +26,20 @@ describe('readAttribution', () => {
 
   it('keeps an empty referrer as null', () => {
     expect(readAttribution('https://shop.example/', '').referrer).toBeNull();
+  });
+});
+
+describe('readParams', () => {
+  const page = 'https://shop.example/?campaign_id=42&email=a%40b.de&empty=&long=' + 'x'.repeat(500);
+
+  it('returns only the parameters it was asked for', () => {
+    expect(readParams(page, ['campaign_id', 'missing', 'empty'])).toEqual({ campaign_id: '42' });
+    expect(readParams(page, ['long']).long).toHaveLength(200);
+  });
+
+  it('copes with anything it is sent', () => {
+    expect(readParams(page, undefined)).toEqual({});
+    expect(readParams(page, [7, null, 'a b', {}])).toEqual({});
   });
 });
 

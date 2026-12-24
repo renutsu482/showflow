@@ -328,6 +328,13 @@
   white-space: pre-line;
 }
 
+.fakeHidden {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  overflow-wrap: anywhere;
+}
+
 .fakeHeading {
   font-size: var(--font-size-lg);
   font-weight: var(--font-weight-semibold);

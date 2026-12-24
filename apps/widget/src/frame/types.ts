@@ -57,6 +57,8 @@ export interface LeadRequest {
   email: string;
   phone: string;
   answers: Record<string, AnswerValue>;
+  /** Values of hidden fields; the API uses the default of those that are missing. */
+  hidden: Record<string, string>;
   consents: Record<ConsentKind, boolean>;
   consentTextIds: Record<ConsentKind, string>;
   attribution: Attribution;

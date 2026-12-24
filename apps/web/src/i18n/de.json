@@ -434,7 +434,8 @@
       "multiselect": "Mehrfachauswahl",
       "checkbox": "Kontrollkästchen",
       "heading": "Überschrift",
-      "paragraph": "Beschreibung"
+      "paragraph": "Beschreibung",
+      "hidden": "Verstecktes Feld"
     },
     "errors": {
       "label": "Bitte eine deutsche Bezeichnung eingeben.",
@@ -442,7 +443,9 @@
       "optionsDiffer": "Jede Option darf nur einmal vorkommen.",
       "color": "Diese Farbe hat zu wenig Kontrast zu Weiß oder ist kein Wert wie #1E5A47.",
       "colorValue": "Bitte einen Farbwert wie #1E5A47 eingeben.",
-      "contrast": "Der Text ist auf dieser Farbe schwer lesbar. Bitte eine der beiden Farben ändern."
+      "contrast": "Der Text ist auf dieser Farbe schwer lesbar. Bitte eine der beiden Farben ändern.",
+      "param": "Bitte einen Parameternamen aus Buchstaben, Ziffern, _, - oder . eingeben.",
+      "paramDiffers": "Ein anderes Feld liest diesen Parameter bereits."
     },
     "editor": {
       "all": "Alle Formulare",
@@ -459,7 +462,8 @@
       "groups": {
         "questions": "Fragen",
         "content": "Texte",
-        "builtIn": "Termin"
+        "builtIn": "Termin",
+        "hidden": "Versteckt"
       },
       "preview": "Vorschau",
       "previewLanguage": "Sprache der Vorschau",
@@ -478,6 +482,13 @@
       },
       "label": "Bezeichnung",
       "text": "Text",
+      "param": "URL-Parameter",
+      "paramHint": "Besucher sehen das Feld nicht. Der Wert kommt aus der Adresse der Seite, z. B. ?{{param}}=123. Groß- und Kleinschreibung zählt.",
+      "paramCaptured": "{{param}} wird bei jeder Anfrage automatisch erfasst. Ein eigenes Feld ist dafür nicht nötig.",
+      "defaultValue": "Standardwert",
+      "defaultValueHint": "Gilt, wenn die Adresse keinen Wert enthält. Leer: Das Feld fehlt dann in der Anfrage.",
+      "hiddenPrivacy": "Der Wert erscheint in der Anfrage, im Export und in Webhooks. Er kann von jedem in der Adresse geändert werden und gilt als personenbezogen.",
+      "notShown": "für Besucher unsichtbar",
       "help": "Hilfetext",
       "required": "Pflichtfeld",
       "options": "Optionen",

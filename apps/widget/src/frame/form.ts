@@ -18,6 +18,8 @@ export interface FormDeps {
   t: Messages;
   parentOrigin: string;
   attribution: () => Attribution;
+  /** Values from the address of the page around the form, by parameter. */
+  params: () => Record<string, string>;
   submit: (request: LeadRequest) => Promise<SubmitResult>;
   /** Exchanges the load token for a fresh one after the form expired. */
   refreshToken: (old: string) => Promise<string>;
@@ -208,7 +210,7 @@ export function renderForm(root: HTMLElement, deps: FormDeps): void {
     return wrap(field, '', control);
   }
 
-  function render(field: FormField): HTMLElement {
+  function render(field: FormField): HTMLElement | null {
     const content = localText(field.label, locale, '');
     switch (field.type) {
       case 'locationId': {
@@ -271,6 +273,8 @@ export function renderForm(root: HTMLElement, deps: FormDeps): void {
         return multiselect(field);
       case 'checkbox':
         return checkbox(field);
+      case 'hidden':
+        return null;
     }
   }
 
@@ -289,6 +293,7 @@ export function renderForm(root: HTMLElement, deps: FormDeps): void {
   const fields = el('div', { class: 'fields' });
   for (const field of config.fields) {
     const cell = render(field);
+    if (!cell) continue;
     cell.classList.add(`w-${field.width}`);
     fields.append(cell);
   }
@@ -424,6 +429,15 @@ export function renderForm(root: HTMLElement, deps: FormDeps): void {
     };
   };
 
+  const hiddenValues = (): Record<string, string> => {
+    const params = deps.params();
+    return Object.fromEntries(
+      config.fields.flatMap(({ id, param }) =>
+        param !== undefined && Object.hasOwn(params, param) ? [[id, params[param]!]] : [],
+      ),
+    );
+  };
+
   /** Controls with input the browser cannot read, such as letters in a number field. */
   const unreadable = (): Record<string, string> => {
     const errors: Record<string, string> = {};
@@ -460,6 +474,7 @@ export function renderForm(root: HTMLElement, deps: FormDeps): void {
       email: v.email.trim(),
       phone: v.phone.trim(),
       answers: v.answers,
+      hidden: hiddenValues(),
       consents: { privacy: v.privacy, marketing: v.marketing, sms: v.sms },
       consentTextIds: {
         privacy: config.consents.privacy.id,

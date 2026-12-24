@@ -364,6 +364,33 @@ describeDb('widget and lead intake', () => {
     ]);
   });
 
+  it('stores hidden values as answers and never refuses a request because of them', async () => {
+    const hidden = {
+      ...QUESTION,
+      id: 'f_hidden001',
+      type: 'hidden' as const,
+      label: { de: 'Kampagne', en: '' },
+      required: false,
+      param: 'campaign_id',
+      defaultValue: 'web',
+    };
+    const s = await setup({ fields: [...DEFAULT_FORM_FIELDS, hidden] });
+    const sent = [
+      { f_hidden001: 'herbst\u0000 🍂', f_removed1: 'x' },
+      { f_hidden001: 'a'.repeat(500) },
+      'broken',
+      undefined,
+    ];
+    for (const values of sent) {
+      expect((await submit(lead(s, { hidden: values }))).status).toBe(201);
+    }
+    expect((await storedLeads()).map((l) => l.answers)).toEqual(
+      ['herbst 🍂', 'a'.repeat(200), 'web', 'web'].map((value) => [
+        { fieldId: 'f_hidden001', type: 'hidden', label: 'Kampagne', value },
+      ]),
+    );
+  });
+
   it('converts forms of the old format', async () => {
     const migration = readFileSync(join(MIGRATIONS_FOLDER, '0009_form_fields.sql'), 'utf8');
     const update = migration

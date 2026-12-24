@@ -5,6 +5,7 @@ import {
   IconCalendarEvent,
   IconCheckbox,
   IconCursorText,
+  IconEyeOff,
   IconHeading,
   IconHeart,
   IconListCheck,
@@ -18,6 +19,7 @@ import {
 } from '@tabler/icons-react';
 import {
   CONTENT_TYPES,
+  HIDDEN_TYPES,
   QUESTION_TYPES,
   REMOVABLE_FIELDS,
   STANDARD_TEXTS,
@@ -43,12 +45,14 @@ export const FIELD_ICONS: Record<FormFieldType, Icon> = {
   checkbox: IconCheckbox,
   heading: IconHeading,
   paragraph: IconTextCaption,
+  hidden: IconEyeOff,
 };
 
 export const PALETTE_GROUPS = [
   { id: 'questions', types: QUESTION_TYPES },
   { id: 'content', types: CONTENT_TYPES },
   { id: 'builtIn', types: REMOVABLE_FIELDS },
+  { id: 'hidden', types: HIDDEN_TYPES },
 ] as const;
 
 /** The widget's own label of a built-in field. */

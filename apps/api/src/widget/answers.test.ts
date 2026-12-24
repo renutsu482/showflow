@@ -122,6 +122,29 @@ describe('readAnswers', () => {
     expect([fits('textarea', 2000), fits('textarea', 2001)]).toEqual([true, false]);
   });
 
+  it('takes hidden values, else the default, and never refuses them', () => {
+    const fields = [
+      question('f_hidden001', 'hidden', { param: 'campaign_id', defaultValue: 'web' }),
+      question('f_comment1', 'text'),
+      question('f_hidden002', 'hidden', { param: 'ref', defaultValue: '' }),
+    ];
+    const values = (hidden: Record<string, unknown>) => {
+      const result = readAnswers(fields, { f_comment1: 'x' }, hidden);
+      return result.ok ? result.answers.map((a) => a.value) : result.issues;
+    };
+    expect(values({ f_hidden001: ' 42 ', f_hidden002: 'flyer' })).toEqual(['42', 'x', 'flyer']);
+    expect(values({})).toEqual(['web', 'x']);
+    expect(values({ f_removed1: 'x', f_hidden001: { a: 1 }, f_hidden002: 7 })).toEqual([
+      'web',
+      'x',
+    ]);
+    expect(values({ f_hidden001: 'a'.repeat(500) })).toEqual(['a'.repeat(200), 'x']);
+    // PostgreSQL refuses these in JSON.
+    expect(values({ f_hidden001: 'a\u0000b\ud83d' })).toEqual(['ab', 'x']);
+    // A question cannot be answered as a hidden field, nor the other way round.
+    expect(paths(fields, { f_hidden001: 'x' })).toEqual(['answers.f_hidden001']);
+  });
+
   it('is not confused by names of object properties', () => {
     expect(
       readAnswers([question('f_a0000001', 'text')], Object.create({ f_a0000001: 'x' })),

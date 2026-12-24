@@ -1,10 +1,13 @@
 import {
+  ATTRIBUTION_PARAMS,
   FIELD_WIDTHS,
   hasOptions,
   hasPlaceholder,
   isContent,
+  isHidden,
   isLocked,
   MAX_FIELD_OPTIONS,
+  MAX_HIDDEN_VALUE,
   STANDARD_TEXTS,
   type FieldWidth,
   type FormField,
@@ -13,6 +16,7 @@ import {
 } from '@showflow/shared';
 import { IconArrowUp, IconPlus, IconTrash } from '@tabler/icons-react';
 import {
+  Alert,
   Button,
   Checkbox,
   Field,
@@ -150,6 +154,50 @@ function Options({
   );
 }
 
+const CAPTURED: readonly string[] = Object.values(ATTRIBUTION_PARAMS);
+
+/** Where a hidden field gets its value from. */
+function HiddenSettings({
+  field: { param = '', defaultValue = '' },
+  error,
+  onChange,
+}: {
+  field: FormField;
+  error?: string;
+  onChange: (patch: Partial<FormField>) => void;
+}) {
+  const { t } = useTranslation();
+  return (
+    <>
+      <Field
+        label={t('forms.editor.param')}
+        hint={t('forms.editor.paramHint', { param: param || 'campaign_id' })}
+        required
+        error={error}
+      >
+        <Input
+          value={param}
+          maxLength={60}
+          spellCheck={false}
+          autoCapitalize="none"
+          onChange={(e) => onChange({ param: e.target.value.trim() })}
+        />
+      </Field>
+      {CAPTURED.includes(param) && (
+        <Alert tone="info">{t('forms.editor.paramCaptured', { param })}</Alert>
+      )}
+      <Field label={t('forms.editor.defaultValue')} hint={t('forms.editor.defaultValueHint')}>
+        <Input
+          value={defaultValue}
+          maxLength={MAX_HIDDEN_VALUE}
+          onChange={(e) => onChange({ defaultValue: e.target.value })}
+        />
+      </Field>
+      <p className={styles.hint}>{t('forms.editor.hiddenPrivacy')}</p>
+    </>
+  );
+}
+
 export function FieldSettings({
   field,
   error,
@@ -172,6 +220,7 @@ export function FieldSettings({
   const standard = standardLabel(field.type);
   const paragraph = field.type === 'paragraph';
   const labelError = error === 'forms.errors.label';
+  const hidden = isHidden(field.type);
   return (
     <div ref={root}>
       <FormStack>
@@ -190,7 +239,14 @@ export function FieldSettings({
           autoFocus={isNew}
           onChange={(label) => onChange({ label })}
         />
-        {!isContent(field.type) && (
+        {hidden && (
+          <HiddenSettings
+            field={field}
+            error={error && !labelError ? t(error) : undefined}
+            onChange={onChange}
+          />
+        )}
+        {!isContent(field.type) && !hidden && (
           <>
             <LocalInput
               label={t('forms.editor.help')}
@@ -221,16 +277,18 @@ export function FieldSettings({
             onChange={(options) => onChange({ options })}
           />
         )}
-        <Field label={t('forms.editor.width')} hint={t('forms.editor.widthHint')}>
-          <Select
-            value={field.width}
-            options={FIELD_WIDTHS.map((value) => ({
-              value,
-              label: t(`forms.editor.widths.${value}`),
-            }))}
-            onChange={(e) => onChange({ width: e.target.value as FieldWidth })}
-          />
-        </Field>
+        {!hidden && (
+          <Field label={t('forms.editor.width')} hint={t('forms.editor.widthHint')}>
+            <Select
+              value={field.width}
+              options={FIELD_WIDTHS.map((value) => ({
+                value,
+                label: t(`forms.editor.widths.${value}`),
+              }))}
+              onChange={(e) => onChange({ width: e.target.value as FieldWidth })}
+            />
+          </Field>
+        )}
       </FormStack>
     </div>
   );

@@ -1,4 +1,10 @@
-import { ATTRIBUTION_PARAMS, type Attribution } from '@showflow/shared/constants';
+import {
+  ATTRIBUTION_PARAMS,
+  MAX_FORM_FIELDS,
+  MAX_HIDDEN_VALUE,
+  PARAM_NAME,
+  type Attribution,
+} from '@showflow/shared/constants';
 
 export const STORAGE_KEY = 'showflow_first_touch';
 export const STORAGE_DAYS = 30;
@@ -20,6 +26,18 @@ export function readAttribution(href: string, referrer: string): Attribution {
     if (value) result[field as keyof typeof ATTRIBUTION_PARAMS] = value;
   }
   return result;
+}
+
+/** Values of the URL parameters a form asks for, and of no others. */
+export function readParams(href: string, names: unknown): Record<string, string> {
+  const { searchParams } = new URL(href);
+  return Object.fromEntries(
+    (Array.isArray(names) ? names.slice(0, MAX_FORM_FIELDS) : []).flatMap((name: unknown) => {
+      const value =
+        typeof name === 'string' && PARAM_NAME.test(name) ? searchParams.get(name) : null;
+      return value ? [[name, value.slice(0, MAX_HIDDEN_VALUE)]] : [];
+    }),
+  );
 }
 
 interface StoredTouch {

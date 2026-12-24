@@ -64,6 +64,7 @@ function setup(overrides: Partial<FormDeps> = {}) {
     t: MESSAGES.de,
     parentOrigin: 'https://www.kuechenstudio-weber.example',
     attribution: () => ({ utmSource: 'google', gclid: 'abc' }),
+    params: () => ({}),
     submit: vi.fn(async () => ({ ok: true as const })),
     refreshToken: vi.fn(async () => 'token-2'),
     onSubmitted: vi.fn(),
@@ -134,12 +135,36 @@ describe('widget form', () => {
       email: 'anna@example.com',
       phone: '040 1234567',
       answers: {},
+      hidden: {},
       consents: { privacy: true, marketing: false, sms: true },
       consentTextIds: { privacy: 'c-p', marketing: 'c-m', sms: 'c-s' },
       attribution: { utmSource: 'google', gclid: 'abc' },
     } satisfies LeadRequest);
     expect(root.querySelector('[role="status"] h1')!.textContent).toBe('Vielen Dank!');
     expect(deps.onSubmitted).toHaveBeenCalled();
+  });
+
+  it('sends hidden values without showing the fields', async () => {
+    const hidden = (id: string, param: string) =>
+      field(id, 'hidden', { label: text('Kampagne'), param, defaultValue: 'web' });
+    const deps = setup({
+      config: {
+        ...config,
+        fields: [
+          ...config.fields,
+          hidden('f_hidd00001', 'campaign_id'),
+          hidden('f_hidd00002', 'constructor'),
+        ],
+        thanks: { ...DEFAULT_THANKS, showSummary: true },
+      },
+      params: () => ({ campaign_id: '42', other: 'x' }),
+    });
+    expect(root.textContent).not.toContain('Kampagne');
+    fillValid();
+    await submitForm();
+    expect(vi.mocked(deps.submit).mock.calls[0]![0].hidden).toEqual({ f_hidd00001: '42' });
+    expect(root.querySelector('dl')).not.toBeNull();
+    expect(root.textContent).not.toContain('Kampagne');
   });
 
   it('links the privacy policy and hides the honeypot from assistive technology', () => {

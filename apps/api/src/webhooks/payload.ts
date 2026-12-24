@@ -1,6 +1,6 @@
 import {
-  isBuiltIn,
-  isContent,
+  isHidden,
+  isQuestion,
   type AnswerValue,
   type ConsentKind,
   type FormField,
@@ -84,6 +84,8 @@ function sampleAnswer(field: FormField): AnswerValue {
       return field.options[0]?.de ?? '';
     case 'multiselect':
       return field.options.slice(0, 1).map((o) => o.de);
+    case 'hidden':
+      return field.defaultValue || 'Beispielwert';
     default:
       return 'Beispielantwort';
   }
@@ -102,7 +104,7 @@ export function sampleLead(fields: FormField[]): PayloadSource {
       timeWindow: 'afternoon',
       interest: fields.find((f) => f.type === 'interest')?.options[0]?.de ?? null,
       answers: fields
-        .filter((f) => !isBuiltIn(f.type) && !isContent(f.type))
+        .filter((f) => isQuestion(f.type) || isHidden(f.type))
         .map((f) => ({ fieldId: f.id, type: f.type, label: f.label.de, value: sampleAnswer(f) })),
       locale: 'de',
       channel: 'google',
