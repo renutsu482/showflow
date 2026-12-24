@@ -68,6 +68,7 @@ export function AuditDetails({
         return locations.find((l) => l.id === value)?.name ?? value;
       case 'leadContactMembershipId':
       case 'backupContactMembershipId':
+      case 'recipientMembershipIds':
         return members.find((m) => m.id === value)?.name ?? value;
       case 'country':
         return t(`locations.countries.${value}`, { defaultValue: value });

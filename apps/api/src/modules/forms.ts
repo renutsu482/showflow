@@ -6,7 +6,7 @@ import { Router } from 'express';
 
 import { writeAudit } from '../audit/audit.js';
 import { withContext } from '../db/client.js';
-import { forms, tenants } from '../db/schema.js';
+import { formRecipients, forms, tenants } from '../db/schema.js';
 import { conflict, notFound } from '../lib/errors.js';
 import { isForeignKeyViolation, isUniqueViolation, parseId } from '../lib/http.js';
 import { dbContext, requireAuth, requirePermission, tenantContext } from '../middleware/auth.js';
@@ -88,6 +88,18 @@ export function formsRouter(deps: AppDeps): Router {
           })
           .returning();
         if (!created) throw new Error('Failed to copy form');
+        const recipients = await tx
+          .select({
+            tenantId: formRecipients.tenantId,
+            membershipId: formRecipients.membershipId,
+          })
+          .from(formRecipients)
+          .where(and(eq(formRecipients.tenantId, ctx.tenantId), eq(formRecipients.formId, id)));
+        if (recipients.length > 0) {
+          await tx
+            .insert(formRecipients)
+            .values(recipients.map((r) => ({ ...r, formId: created.id })));
+        }
         await writeAudit(tx, req.auditContext, {
           tenantId: ctx.tenantId,
           actorUserId: ctx.userId,

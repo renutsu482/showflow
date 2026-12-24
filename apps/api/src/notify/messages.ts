@@ -2,7 +2,15 @@
  * Texts of lead notifications: staff email and SMS (new request, escalation) and the
  * customer confirmation. SMS never contain customer data, only the branch and the link.
  */
-import { TIME_WINDOW_HOURS, type Locale, type TimeWindow } from '@showflow/shared';
+import {
+  fillText,
+  STANDARD_TEXTS,
+  TIME_WINDOW_HOURS,
+  type FormMail,
+  type Locale,
+  type LocalText,
+  type TimeWindow,
+} from '@showflow/shared';
 
 import type { MailMessage } from '../mail/mailer.js';
 
@@ -67,7 +75,7 @@ function renderMail(to: string, subject: string, body: Section): MailMessage {
     body.footer,
   ].join('\n\n');
   const html = [
-    ...body.paragraphs.map((p) => `<p>${escapeHtml(p)}</p>`),
+    ...body.paragraphs.map((p) => `<p>${escapeHtml(p).replace(/\r?\n/g, '<br>')}</p>`),
     ...(details.length > 0
       ? [
           `<table cellpadding="4" cellspacing="0" style="border-collapse:collapse">${details
@@ -116,6 +124,31 @@ const branchName = (b: BranchInfo, locale: Locale) =>
 const interestRow = (lead: LeadInfo, standardLabel: string): Array<[string, string]> =>
   lead.interest ? [[lead.interestLabel ?? standardLabel, lead.interest]] : [];
 
+const repeatNote = (lead: LeadInfo, branch: BranchInfo, locale: Locale): string[] => {
+  if (!lead.duplicateOf) return [];
+  const first = formatDateTime(lead.duplicateOf, branch.timeZone);
+  return [
+    locale === 'de'
+      ? `Wiederholte Anfrage: dieselbe Person hat am ${first} schon angefragt.`
+      : `Repeat request: the same person already asked on ${first}.`,
+  ];
+};
+
+function staffDetails(lead: LeadInfo, branch: BranchInfo, locale: Locale): Array<[string, string]> {
+  const de = locale === 'de';
+  const time = preferredTime(lead, locale);
+  return [
+    ['Name', lead.name],
+    [de ? 'Telefon' : 'Phone', lead.phone],
+    [de ? 'E-Mail' : 'Email', lead.email],
+    ...(time ? ([[de ? 'Wunschtermin' : 'Preferred time', time]] as Array<[string, string]>) : []),
+    ...interestRow(lead, de ? 'Interesse' : 'Interested in'),
+    [de ? 'Filiale' : 'Branch', branchName(branch, locale)],
+    [de ? 'Eingegangen' : 'Received', formatDateTime(lead.createdAt, branch.timeZone)],
+    [de ? 'Kanal' : 'Channel', lead.channel],
+  ];
+}
+
 export type StaffKind = 'new_lead' | 'escalation';
 
 export function staffEmail(params: {
@@ -129,8 +162,6 @@ export function staffEmail(params: {
 }): MailMessage {
   const { lead, branch, locale } = params;
   const where = branchName(branch, locale);
-  const received = formatDateTime(lead.createdAt, branch.timeZone);
-  const time = preferredTime(lead, locale);
   if (locale === 'de') {
     const subject =
       params.kind === 'escalation'
@@ -141,24 +172,8 @@ export function staffEmail(params: {
         ? `Diese Anfrage für ${where} wurde nach ${params.escalationMinutes} Minuten noch nicht bestätigt. Bitte kümmern Sie sich darum oder sprechen Sie die Filiale an.`
         : `Für ${where} ist eine neue Terminanfrage eingegangen. Bitte bestätigen Sie, dass Sie sich darum kümmern.`;
     return renderMail(params.to, subject, {
-      paragraphs: [
-        intro,
-        ...(lead.duplicateOf
-          ? [
-              `Wiederholte Anfrage: dieselbe Person hat am ${formatDateTime(lead.duplicateOf, branch.timeZone)} schon angefragt.`,
-            ]
-          : []),
-      ],
-      details: [
-        ['Name', lead.name],
-        ['Telefon', lead.phone],
-        ['E-Mail', lead.email],
-        ...(time ? ([['Wunschtermin', time]] as Array<[string, string]>) : []),
-        ...interestRow(lead, 'Interesse'),
-        ['Filiale', where],
-        ['Eingegangen', received],
-        ['Kanal', lead.channel],
-      ],
+      paragraphs: [intro, ...repeatNote(lead, branch, locale)],
+      details: staffDetails(lead, branch, locale),
       action: { label: 'Anfrage bestätigen', url: params.ackUrl },
       footer: `Sie erhalten diese Nachricht als Ansprechpartner von ${branch.tenantName}.`,
     });
@@ -172,27 +187,41 @@ export function staffEmail(params: {
       ? `This request for ${where} has not been acknowledged after ${params.escalationMinutes} minutes. Please take care of it or contact the branch.`
       : `A new appointment request for ${where} has arrived. Please confirm that you are taking care of it.`;
   return renderMail(params.to, subject, {
-    paragraphs: [
-      intro,
-      ...(lead.duplicateOf
-        ? [
-            `Repeat request: the same person already asked on ${formatDateTime(lead.duplicateOf, branch.timeZone)}.`,
-          ]
-        : []),
-    ],
-    details: [
-      ['Name', lead.name],
-      ['Phone', lead.phone],
-      ['Email', lead.email],
-      ...(time ? ([['Preferred time', time]] as Array<[string, string]>) : []),
-      ...interestRow(lead, 'Interested in'),
-      ['Branch', where],
-      ['Received', received],
-      ['Channel', lead.channel],
-    ],
+    paragraphs: [intro, ...repeatNote(lead, branch, locale)],
+    details: staffDetails(lead, branch, locale),
     action: { label: 'Acknowledge request', url: params.ackUrl },
     footer: `You receive this message as a contact person of ${branch.tenantName}.`,
   });
+}
+
+/** The request for an extra recipient of the form: for information, nothing to acknowledge. */
+export function copyEmail(params: {
+  to: string;
+  locale: Locale;
+  lead: LeadInfo;
+  branch: BranchInfo;
+}): MailMessage {
+  const { lead, branch, locale } = params;
+  const where = branchName(branch, locale);
+  const de = locale === 'de';
+  return renderMail(
+    params.to,
+    de
+      ? `Kopie: neue Anfrage für ${where}: ${lead.name}`
+      : `Copy: new request for ${where}: ${lead.name}`,
+    {
+      paragraphs: [
+        de
+          ? `Für ${where} ist eine neue Terminanfrage eingegangen. Die zuständigen Ansprechpartner werden gesondert benachrichtigt. Diese Kopie dient nur Ihrer Information.`
+          : `A new appointment request for ${where} has arrived. The responsible contact persons are notified separately. This copy is for your information only.`,
+        ...repeatNote(lead, branch, locale),
+      ],
+      details: staffDetails(lead, branch, locale),
+      footer: de
+        ? `Sie erhalten diese Nachricht als weiterer Empfänger eines Formulars von ${branch.tenantName}.`
+        : `You receive this message as an extra recipient of a form of ${branch.tenantName}.`,
+    },
+  );
 }
 
 /** No customer data: the text goes through the SMS provider to a staff phone. */
@@ -214,24 +243,50 @@ export function staffSms(params: {
     : `New request for ${where}. Please acknowledge: ${params.ackUrl}`;
 }
 
+/**
+ * Confirms that the request arrived. The form's own subject and text replace the standard
+ * ones; greeting, details and footer stay. The email has one language: an own text that exists
+ * in German only makes all of it German.
+ */
 export function customerEmail(params: {
   locale: Locale;
   lead: LeadInfo;
   branch: BranchInfo;
   ics: string | null;
+  mail: FormMail;
+  /** What the form promises on its thank-you page. */
+  responseTime: LocalText;
 }): MailMessage {
-  const { lead, branch, locale } = params;
+  const { lead, branch, mail } = params;
+  const main = mail.text.de || mail.text.en ? mail.text : mail.subject;
+  const locale = main.de && !main[params.locale] ? 'de' : params.locale;
   const time = preferredTime(lead, locale);
   const where = branch.locationName ?? branch.tenantName;
+  const own = (text: string) =>
+    fillText(text, {
+      name: lead.name,
+      company: branch.tenantName,
+      branch: where,
+      responseTime: params.responseTime[locale] || STANDARD_TEXTS[locale].responseTime,
+    });
+  const subject = own(mail.subject[locale]).replace(/\s+/g, ' ').trim();
+  // An empty line starts a new paragraph.
+  const ownText = own(mail.text[locale])
+    .split(/(?:\r?\n[^\S\n]*){2,}/)
+    .filter(Boolean);
   const attachments = params.ics
     ? [{ filename: 'termin.ics', content: params.ics, contentType: 'text/calendar; charset=utf-8' }]
     : undefined;
   const message =
     locale === 'de'
-      ? renderMail(lead.email, `Ihre Terminanfrage bei ${branch.tenantName}`, {
+      ? renderMail(lead.email, subject || `Ihre Terminanfrage bei ${branch.tenantName}`, {
           paragraphs: [
             `Guten Tag ${lead.name},`,
-            `vielen Dank für Ihre Terminanfrage. Die Filiale ${where} meldet sich bei Ihnen, um den Termin zu bestätigen.`,
+            ...(ownText.length > 0
+              ? ownText
+              : [
+                  `vielen Dank für Ihre Terminanfrage. Die Filiale ${where} meldet sich bei Ihnen, um den Termin zu bestätigen.`,
+                ]),
             ...(params.ics
               ? ['Im Anhang finden Sie einen vorläufigen Kalendereintrag für Ihren Wunschtermin.']
               : []),
@@ -243,10 +298,14 @@ export function customerEmail(params: {
           ],
           footer: `Diese E-Mail wurde automatisch versendet, weil Sie auf der Website von ${branch.tenantName} einen Termin angefragt haben.`,
         })
-      : renderMail(lead.email, `Your appointment request at ${branch.tenantName}`, {
+      : renderMail(lead.email, subject || `Your appointment request at ${branch.tenantName}`, {
           paragraphs: [
             `Hello ${lead.name},`,
-            `thank you for your appointment request. The ${where} branch will contact you to confirm the appointment.`,
+            ...(ownText.length > 0
+              ? ownText
+              : [
+                  `thank you for your appointment request. The ${where} branch will contact you to confirm the appointment.`,
+                ]),
             ...(params.ics
               ? ['A provisional calendar entry for your preferred time is attached.']
               : []),

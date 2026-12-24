@@ -323,6 +323,7 @@
       "appointment.created": "Termin geplant",
       "appointment.updated": "Termin geändert",
       "form.deleted": "Formular gelöscht",
+      "form.recipients_updated": "Weitere Empfänger geändert",
       "webhook.created": "Webhook angelegt",
       "webhook.updated": "Webhook geändert",
       "webhook.secret_rotated": "Webhook-Schlüssel erneuert",
@@ -381,6 +382,8 @@
       "accentColor": "Akzentfarbe",
       "design": "Design",
       "thanks": "Danke-Seite",
+      "mail": "E-Mail an Kunden",
+      "recipientMembershipIds": "Weitere Empfänger",
       "copiedFrom": "Kopie von"
     }
   },
@@ -696,6 +699,7 @@
   },
   "notificationKind": {
     "new_lead": "Neue Anfrage",
+    "new_lead_copy": "Kopie der Anfrage",
     "escalation": "Eskalation",
     "customer_confirmation": "Eingangsbestätigung",
     "appointment_scheduled": "Terminbestätigung",

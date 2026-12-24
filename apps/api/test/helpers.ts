@@ -174,6 +174,7 @@ export function api(ctx: TestContext, cookie?: string) {
   return {
     get: (url: string) => wrap(agent.get(url)),
     post: (url: string) => wrap(agent.post(url)),
+    put: (url: string) => wrap(agent.put(url)),
     patch: (url: string) => wrap(agent.patch(url)),
     delete: (url: string) => wrap(agent.delete(url)),
   };

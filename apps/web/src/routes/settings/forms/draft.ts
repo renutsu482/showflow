@@ -62,7 +62,7 @@ const filledOptions = (field: FormField) =>
     .map(({ de, en }) => ({ de: de.trim(), en: en.trim() }))
     .filter(({ de, en }) => de || en);
 
-export const toBody = ({ origins, ...draft }: Draft): FormBody => ({
+export const toBody = ({ origins, ...draft }: Draft): Omit<FormBody, 'mail'> => ({
   ...draft,
   name: draft.name.trim(),
   privacyPolicyUrl: draft.privacyPolicyUrl.trim(),

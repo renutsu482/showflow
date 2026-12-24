@@ -4,9 +4,11 @@ import {
   CONSENT_KINDS,
   DEFAULT_ACCENT,
   DEFAULT_DESIGN,
+  DEFAULT_MAIL,
   DEFAULT_THANKS,
   MAX_FIELD_OPTIONS,
   MAX_FORM_FIELDS,
+  MAX_FORM_RECIPIENTS,
   TIME_WINDOWS,
   type Attribution,
 } from './constants.js';
@@ -16,6 +18,7 @@ import {
   EMPTY_FORM_TEXTS,
   formDesignSchema,
   formFieldListSchema,
+  formMailSchema,
   formTextsSchema,
   formThanksSchema,
 } from './form-fields.js';
@@ -77,6 +80,7 @@ export const formBodySchema = z.object({
   accentColor: accentColorSchema.default(DEFAULT_ACCENT),
   design: formDesignSchema.default(DEFAULT_DESIGN),
   thanks: formThanksSchema.default(DEFAULT_THANKS),
+  mail: formMailSchema.default(DEFAULT_MAIL),
 });
 export type FormBody = z.infer<typeof formBodySchema>;
 
@@ -90,6 +94,15 @@ export const updateFormBodySchema = z.object({
   accentColor: accentColorSchema.optional(),
   design: formDesignSchema.optional(),
   thanks: formThanksSchema.optional(),
+  mail: formMailSchema.optional(),
+});
+
+/** The whole list of members who get a copy of the form's requests. */
+export const formRecipientsBodySchema = z.object({
+  membershipIds: z
+    .array(uuidSchema)
+    .max(MAX_FORM_RECIPIENTS)
+    .refine((ids) => new Set(ids).size === ids.length, 'Members must differ'),
 });
 
 // --- Lead intake ------------------------------------------------------------------

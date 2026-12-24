@@ -6,20 +6,24 @@
  * escalation time planned) -> send each notification -> escalate at the due time unless
  * someone acknowledged the lead.
  */
-import type { Locale, NotificationChannel, NotificationKind } from '@showflow/shared';
-import { CUSTOMER_NOTIFICATION_KINDS, TIME_WINDOW_HOURS } from '@showflow/shared';
-import { and, asc, eq, sql } from 'drizzle-orm';
+import type { NotificationChannel, NotificationKind } from '@showflow/shared';
+import {
+  CUSTOMER_NOTIFICATION_KINDS,
+  DEFAULT_MAIL,
+  DEFAULT_THANKS,
+  TIME_WINDOW_HOURS,
+} from '@showflow/shared';
+import { and, eq, sql } from 'drizzle-orm';
 import type { Logger } from 'pino';
 
 import { withContext, type Database, type Transaction } from '../db/client.js';
 import {
   appointments,
+  forms,
   leadEvents,
   leads,
   locations,
-  memberships,
   notifications,
-  roles,
   tenants,
   users,
 } from '../db/schema.js';
@@ -29,6 +33,7 @@ import type { Mailer } from '../mail/mailer.js';
 import { buildIcs } from '../notify/ics.js';
 import {
   appointmentEmail,
+  copyEmail,
   customerEmail,
   type AppointmentMessageKind,
   staffEmail,
@@ -36,6 +41,13 @@ import {
   type BranchInfo,
   type LeadInfo,
 } from '../notify/messages.js';
+import {
+  copyRecipients,
+  escalationRecipients,
+  mayGetCopy,
+  recipientOf,
+  type Recipient,
+} from '../notify/recipients.js';
 import { activeHours, addActiveMinutes, nextActiveTime, zonedTime } from '../notify/time.js';
 import type { SmsProvider } from '../sms/provider.js';
 import type { WebhookPost } from '../webhooks/post.js';
@@ -56,49 +68,6 @@ export interface WorkerDeps {
 export const MAX_SEND_ATTEMPTS = 4;
 
 const now = (deps: WorkerDeps) => (deps.now ? deps.now() : new Date());
-
-interface Recipient {
-  userId: string;
-  email: string;
-  phone: string | null;
-  locale: Locale;
-}
-
-async function recipientOf(tx: Transaction, membershipId: string | null) {
-  if (!membershipId) return null;
-  const [row] = await tx
-    .select({ userId: users.id, email: users.email, phone: users.phone, locale: users.locale })
-    .from(memberships)
-    .innerJoin(users, eq(users.id, memberships.userId))
-    .where(eq(memberships.id, membershipId))
-    .limit(1);
-  return row ?? null;
-}
-
-export async function owners(tx: Transaction, tenantId: string): Promise<Recipient[]> {
-  return tx
-    .select({ userId: users.id, email: users.email, phone: users.phone, locale: users.locale })
-    .from(memberships)
-    .innerJoin(users, eq(users.id, memberships.userId))
-    .innerJoin(roles, eq(roles.id, memberships.roleId))
-    .where(and(eq(memberships.tenantId, tenantId), eq(roles.key, 'owner')))
-    .orderBy(asc(users.name));
-}
-
-/** Backup contact first, then the owners; each person once. */
-async function escalationRecipients(
-  tx: Transaction,
-  tenantId: string,
-  backupMembershipId: string | null,
-): Promise<Recipient[]> {
-  const list = [await recipientOf(tx, backupMembershipId), ...(await owners(tx, tenantId))];
-  const seen = new Set<string>();
-  return list.filter((r): r is Recipient => {
-    if (!r || seen.has(r.userId)) return false;
-    seen.add(r.userId);
-    return true;
-  });
-}
 
 interface NewNotification {
   kind: NotificationKind;
@@ -177,6 +146,7 @@ export async function dispatchLead(deps: WorkerDeps, job: LeadJob): Promise<void
     const people = leadContact
       ? [leadContact]
       : await escalationRecipients(tx, job.tenantId, location?.backupContactMembershipId ?? null);
+    const copies = await copyRecipients(tx, lead, people);
     // A lead moved to another branch is dispatched again; the customer was told already.
     const [confirmed] = await tx
       .select({ id: notifications.id })
@@ -187,6 +157,13 @@ export async function dispatchLead(deps: WorkerDeps, job: LeadJob): Promise<void
       .limit(1);
     const rows: NewNotification[] = [
       ...staffNotifications('new_lead', people, at, nextActiveTime(at, hours)),
+      ...copies.map((r) => ({
+        kind: 'new_lead_copy' as const,
+        channel: 'email' as const,
+        recipientUserId: r.userId,
+        recipientAddress: r.email,
+        scheduledFor: at,
+      })),
       ...(confirmed || !lead.email
         ? []
         : [
@@ -311,9 +288,14 @@ export async function sendNotification(deps: WorkerDeps, job: NotificationJob): 
       if (!lead) return { done: true };
 
       // Staff messages are pointless once someone acknowledged the lead (for example an
-      // SMS held back for the night).
+      // SMS held back for the night). A copy asks for nothing, so it is sent anyway.
       const toCustomer = CUSTOMER_NOTIFICATION_KINDS.includes(n.kind);
-      if (lead.anonymizedAt || (!toCustomer && lead.acknowledgedAt)) {
+      const isCopy = n.kind === 'new_lead_copy';
+      if (
+        lead.anonymizedAt ||
+        (!toCustomer && !isCopy && lead.acknowledgedAt) ||
+        (isCopy && !(await mayGetCopy(tx, n.tenantId, n.recipientUserId, lead.locationId)))
+      ) {
         await tx
           .update(notifications)
           .set({ status: 'cancelled' })
@@ -410,6 +392,13 @@ export async function sendNotification(deps: WorkerDeps, job: NotificationJob): 
       }
 
       if (n.kind === 'customer_confirmation') {
+        const [form] = lead.formId
+          ? await tx
+              .select({ mail: forms.mail, thanks: forms.thanks })
+              .from(forms)
+              .where(eq(forms.id, lead.formId))
+              .limit(1)
+          : [];
         const slot = requestedSlot(lead, timeZone);
         const ics = slot
           ? buildIcs({
@@ -434,7 +423,35 @@ export async function sendNotification(deps: WorkerDeps, job: NotificationJob): 
         return {
           done: false,
           notification: n,
-          email: customerEmail({ locale: lead.locale, lead: info, branch, ics }),
+          email: customerEmail({
+            locale: lead.locale,
+            lead: info,
+            branch,
+            ics,
+            mail: form?.mail ?? DEFAULT_MAIL,
+            responseTime: (form?.thanks ?? DEFAULT_THANKS).responseTime,
+          }),
+        };
+      }
+
+      const [recipient] = n.recipientUserId
+        ? await tx
+            .select({ locale: users.locale })
+            .from(users)
+            .where(eq(users.id, n.recipientUserId))
+            .limit(1)
+        : [];
+      const locale = recipient?.locale ?? 'de';
+
+      if (isCopy) {
+        await tx
+          .update(notifications)
+          .set({ attempts: sql`${notifications.attempts} + 1` })
+          .where(eq(notifications.id, n.id));
+        return {
+          done: false,
+          notification: n,
+          email: copyEmail({ to: n.recipientAddress, locale, lead: info, branch }),
         };
       }
 
@@ -450,14 +467,6 @@ export async function sendNotification(deps: WorkerDeps, job: NotificationJob): 
         })
         .where(eq(notifications.id, n.id));
 
-      const [recipient] = n.recipientUserId
-        ? await tx
-            .select({ locale: users.locale })
-            .from(users)
-            .where(eq(users.id, n.recipientUserId))
-            .limit(1)
-        : [];
-      const locale = recipient?.locale ?? 'de';
       const kind = n.kind === 'escalation' ? 'escalation' : 'new_lead';
       const escalationMinutes = location?.escalationMinutes ?? 0;
       if (n.channel === 'sms') {

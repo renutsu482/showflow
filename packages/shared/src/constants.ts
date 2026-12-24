@@ -111,6 +111,21 @@ export const DEFAULT_THANKS: FormThanks = {
   redirectUrl: '',
 };
 
+/** Own texts of the email customers get after a request; empty: the standard text. */
+export interface FormMail {
+  subject: LocalText;
+  /** Between the greeting and the details of the request. */
+  text: LocalText;
+}
+
+export const DEFAULT_MAIL: FormMail = {
+  subject: { de: '', en: '' },
+  text: { de: '', en: '' },
+};
+
+/** Members who get a copy of every request of a form, next to the branch's contacts. */
+export const MAX_FORM_RECIPIENTS = 10;
+
 /** Fills placeholders like {name}. Unknown ones stay; filled-in values are not searched again. */
 export const fillText = (text: string, values: Record<string, string>): string =>
   text.replace(/\{(\w+)\}/g, (whole, key: string) =>
@@ -265,6 +280,7 @@ export const AUDIT_ACTIONS = [
   'form.created',
   'form.updated',
   'form.deleted',
+  'form.recipients_updated',
   'webhook.created',
   'webhook.updated',
   'webhook.secret_rotated',
@@ -280,6 +296,8 @@ export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 /** What a notification is about. */
 export const NOTIFICATION_KINDS = [
   'new_lead',
+  /** For extra recipients of the form; without an acknowledge link. */
+  'new_lead_copy',
   'escalation',
   'customer_confirmation',
   'appointment_scheduled',

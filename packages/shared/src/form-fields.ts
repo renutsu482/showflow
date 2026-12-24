@@ -25,6 +25,7 @@ import {
   type FormDesign,
   type FormField,
   type FormFieldType,
+  type FormMail,
   type FormTexts,
   type FormThanks,
   type LocalText,
@@ -133,6 +134,12 @@ export const formThanksSchema: z.ZodType<FormThanks, unknown> = z.object({
     .trim()
     .max(2000)
     .refine((url) => !url || isHttpsUrl(url), 'Needs an https address'),
+});
+
+export const formMailSchema: z.ZodType<FormMail, unknown> = z.object({
+  // A line break could add headers to the email.
+  subject: localText(150).refine(({ de, en }) => !/\p{Cc}/u.test(de + en), 'Only one line of text'),
+  text: localText(2000),
 });
 
 const HEX_COLOR = /^#[0-9a-f]{6}$/i;

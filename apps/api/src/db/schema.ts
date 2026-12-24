@@ -12,6 +12,7 @@ import type {
   ConsentKind,
   FormDesign,
   FormField,
+  FormMail,
   FormTexts,
   FormThanks,
   LeadAnswer,
@@ -311,6 +312,11 @@ export const forms = pgTable(
       .default(
         sql`'{"responseTime":{"de":"","en":""},"showSummary":false,"redirectUrl":""}'::jsonb`,
       ),
+    /** Texts of the customer's email. Not part of the public config. DEFAULT_MAIL. */
+    mail: jsonb()
+      .$type<FormMail>()
+      .notNull()
+      .default(sql`'{"subject":{"de":"","en":""},"text":{"de":"","en":""}}'::jsonb`),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
@@ -389,6 +395,24 @@ export const leads = pgTable(
 );
 
 /** Receives every new request of a form. The signing secret is derived, see webhooks/sign.ts. */
+/** Members who get a copy of the form's requests, if they may see them (notify/recipients.ts). */
+export const formRecipients = pgTable(
+  'form_recipients',
+  {
+    tenantId: uuid()
+      .notNull()
+      .references(() => tenants.id, { onDelete: 'cascade' }),
+    formId: uuid()
+      .notNull()
+      .references(() => forms.id, { onDelete: 'cascade' }),
+    membershipId: uuid()
+      .notNull()
+      .references(() => memberships.id, { onDelete: 'cascade' }),
+    createdAt: createdAt(),
+  },
+  (t) => [primaryKey({ columns: [t.formId, t.membershipId] }), index().on(t.membershipId)],
+);
+
 export const webhooks = pgTable(
   'webhooks',
   {
@@ -535,7 +559,7 @@ export const notifications = pgTable(
     index().on(t.tenantId, t.createdAt),
     check(
       'notifications_kind',
-      sql`${t.kind} in ('new_lead', 'escalation', 'customer_confirmation', 'appointment_scheduled', 'appointment_updated', 'appointment_cancelled')`,
+      sql`${t.kind} in ('new_lead', 'new_lead_copy', 'escalation', 'customer_confirmation', 'appointment_scheduled', 'appointment_updated', 'appointment_cancelled')`,
     ),
     check('notifications_channel', sql`${t.channel} in ('email', 'sms')`),
     check('notifications_status', sql`${t.status} in ('queued', 'sent', 'failed', 'cancelled')`),

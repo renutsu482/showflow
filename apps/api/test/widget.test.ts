@@ -170,6 +170,7 @@ describeDb('widget and lead intake', () => {
     expect(res.body.token).toMatch(/^\d+\./);
     expect(res.body.design).toEqual(DEFAULT_DESIGN);
     expect(res.body.thanks).toEqual(DEFAULT_THANKS);
+    expect(res.body).not.toHaveProperty('mail');
     expect(res.body.fields.at(-1)).toMatchObject({
       type: 'phone',
       width: 'half',

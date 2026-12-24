@@ -1,7 +1,9 @@
+import { DEFAULT_MAIL, DEFAULT_THANKS } from '@showflow/shared';
 import { describe, expect, it } from 'vitest';
 
 import {
   appointmentEmail,
+  copyEmail,
   customerEmail,
   staffEmail,
   staffSms,
@@ -27,6 +29,7 @@ const branch = {
   address: 'Musterstraße 1, 20095 Hamburg',
   timeZone: 'Europe/Berlin',
 };
+const standard = { mail: DEFAULT_MAIL, responseTime: DEFAULT_THANKS.responseTime };
 const ackUrl = 'https://app.showflow.example/ack?token=abc';
 
 describe('notification messages', () => {
@@ -65,7 +68,7 @@ describe('notification messages', () => {
         ackUrl,
         escalationMinutes: 15,
       }).text,
-      customerEmail({ locale: 'de', lead: l, branch, ics: null }).text,
+      customerEmail({ ...standard, locale: 'de', lead: l, branch, ics: null }).text,
     ];
     for (const mail of text(renamed)) expect(mail).toContain('Welcher Raum?: Küche');
     for (const mail of text(lead)) expect(mail).toContain('Interesse: Küche');
@@ -100,7 +103,7 @@ describe('notification messages', () => {
   });
 
   it('confirms the request to the customer with an optional calendar file', () => {
-    const mail = customerEmail({ locale: 'de', lead, branch, ics: 'BEGIN:VCALENDAR' });
+    const mail = customerEmail({ ...standard, locale: 'de', lead, branch, ics: 'BEGIN:VCALENDAR' });
     expect(mail.to).toBe('anna@example.com');
     expect(mail.subject).toBe('Ihre Terminanfrage bei Küchenstudio Weber');
     expect(mail.text).toContain('Guten Tag Anna Schmidt,');
@@ -113,6 +116,7 @@ describe('notification messages', () => {
       },
     ]);
     const withoutDate = customerEmail({
+      ...standard,
       locale: 'en',
       lead: { ...lead, preferredDate: null, timeWindow: null },
       branch,
@@ -131,6 +135,48 @@ describe('notification messages', () => {
       escalationMinutes: 15,
     });
     expect(windowOnly.text).toContain('Wunschtermin: Vormittag (09:00–12:00 Uhr)');
+  });
+
+  it("uses the form's own subject and text for the customer and keeps the details", () => {
+    const mail = {
+      subject: { de: 'Danke, {name}', en: '' },
+      text: {
+        de: 'Wir von {company} melden uns {responseTime}.\n\nBitte <b>mitbringen</b>:\nGrundriss',
+        en: '',
+      },
+    };
+    const send = (locale: 'de' | 'en', overrides: object = {}) =>
+      customerEmail({
+        ...standard,
+        mail,
+        locale,
+        lead: { ...lead, name: 'Anna\r\nBcc: x@example.com' },
+        branch,
+        ics: null,
+        ...overrides,
+      });
+    const own = send('de');
+    expect(own.subject).toBe('Danke, Anna Bcc: x@example.com');
+    expect(own.text).toContain('Wir von Küchenstudio Weber melden uns in Kürze.');
+    expect(own.text).not.toContain('vielen Dank für Ihre Terminanfrage');
+    expect(own.text).toContain('Filiale: Hamburg, Musterstraße 1, 20095 Hamburg');
+    expect(own.html).toContain('<p>Bitte &#60;b&#62;mitbringen&#60;/b&#62;:<br>Grundriss</p>');
+    expect(send('de', { responseTime: { de: 'heute', en: '' } }).text).toContain(
+      'melden uns heute.',
+    );
+    // A German text without a translation makes the whole email German.
+    expect(send('en').text).toContain('Wunschtermin: ');
+    const translated = send('en', { mail: { ...mail, text: { de: 'Hallo', en: 'See you soon' } } });
+    expect(translated.subject).toBe('Your appointment request at Küchenstudio Weber');
+    expect(translated.text).toContain('See you soon');
+    expect(translated.text).toContain('Preferred time: ');
+  });
+
+  it('sends copies with the details, but nothing to acknowledge', () => {
+    const mail = copyEmail({ to: 'eva@weber.example', locale: 'de', lead, branch });
+    expect(mail.subject).toBe('Kopie: neue Anfrage für Hamburg: Anna Schmidt');
+    expect(mail.text).toContain('Telefon: +493012345678');
+    expect(mail.text + mail.html).not.toMatch(/ack|href|Anfrage bestätigen/);
   });
 
   it('tells the customer about booked, moved and cancelled appointments', () => {
@@ -156,6 +202,7 @@ describe('notification messages', () => {
 
   it('escapes HTML in user-provided values', () => {
     const mail = customerEmail({
+      ...standard,
       locale: 'de',
       lead: { ...lead, name: '<b>Anna</b>' },
       branch,

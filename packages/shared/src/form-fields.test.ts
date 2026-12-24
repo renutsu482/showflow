@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   contrast,
   DEFAULT_DESIGN,
+  DEFAULT_MAIL,
   DEFAULT_THANKS,
   fillText,
   LOCKED_FIELDS,
@@ -13,6 +14,7 @@ import {
   DEFAULT_FORM_FIELDS,
   formDesignSchema,
   formFieldListSchema,
+  formMailSchema,
   formThanksSchema,
 } from './form-fields.js';
 
@@ -144,6 +146,16 @@ describe('form fields', () => {
     expect(fillText('{name}, {branch}, {other}, {toString}', values)).toBe(
       '{branch} $& <b>, Hamburg, {other}, {toString}',
     );
+  });
+
+  it('refuses a line break in the subject of the customer email', () => {
+    const valid = (subject: string) =>
+      formMailSchema.safeParse({ ...DEFAULT_MAIL, subject: text(subject) }).success;
+    expect(valid('Ihre Anfrage bei {company}')).toBe(true);
+    expect(valid('Anfrage\r\nBcc: x@example.com')).toBe(false);
+    expect(
+      formMailSchema.safeParse({ ...DEFAULT_MAIL, text: text('Zeile 1\nZeile 2') }).success,
+    ).toBe(true);
   });
 
   it('redirects to https addresses only', () => {

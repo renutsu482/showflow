@@ -15,7 +15,8 @@ import {
   webhookDeliveries,
   webhooks,
 } from '../db/schema.js';
-import { owners, type WorkerDeps } from '../jobs/handlers.js';
+import type { WorkerDeps } from '../jobs/handlers.js';
+import { owners } from '../notify/recipients.js';
 import { QUEUES, type WebhookJob } from '../jobs/queue.js';
 import { webhookFailedEmail } from '../mail/templates.js';
 import { sampleLead, webhookPayload, type PayloadSource } from './payload.js';

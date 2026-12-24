@@ -20,6 +20,7 @@ import { overviewRouter } from './modules/overview.js';
 import { locationsRouter } from './modules/locations.js';
 import { membersRouter } from './modules/members.js';
 import { rolesRouter } from './modules/roles.js';
+import { formNotificationsRouter } from './modules/form-notifications.js';
 import { formsRouter } from './modules/forms.js';
 import { webhooksRouter } from './modules/webhooks.js';
 import { widgetRouter } from './modules/widget.js';
@@ -54,6 +55,7 @@ export function createApp(deps: AppDeps): Express {
   app.use(rolesRouter(deps));
   app.use(locationsRouter(deps));
   app.use(formsRouter(deps));
+  app.use(formNotificationsRouter(deps));
   app.use(webhooksRouter(deps));
   app.use(auditLogRouter(deps));
   app.use(leadsRouter(deps));

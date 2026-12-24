@@ -323,6 +323,7 @@
       "appointment.created": "Appointment booked",
       "appointment.updated": "Appointment changed",
       "form.deleted": "Form deleted",
+      "form.recipients_updated": "Extra recipients changed",
       "webhook.created": "Webhook created",
       "webhook.updated": "Webhook changed",
       "webhook.secret_rotated": "Webhook secret renewed",
@@ -381,6 +382,8 @@
       "accentColor": "Accent color",
       "design": "Design",
       "thanks": "Thank-you page",
+      "mail": "Email to customers",
+      "recipientMembershipIds": "Extra recipients",
       "copiedFrom": "Copy of"
     }
   },
@@ -696,6 +699,7 @@
   },
   "notificationKind": {
     "new_lead": "New request",
+    "new_lead_copy": "Copy of the request",
     "escalation": "Escalation",
     "customer_confirmation": "Receipt confirmation",
     "appointment_scheduled": "Appointment confirmation",
