@@ -17,7 +17,7 @@ import {
   webhooks,
 } from '../db/schema.js';
 import { badRequest } from '../lib/errors.js';
-import { readAnswers } from './answers.js';
+import { readAnswers, shownFields } from './answers.js';
 import { addDays, isCalendarDate, todayIn } from './dates.js';
 import { consentTextsByIds, renderConsent, type WidgetForm } from './forms.js';
 
@@ -59,17 +59,24 @@ export async function createLeadFromWidget(
   const dateField = form.fields.find((f) => f.type === 'preferredDate');
   const interestField = form.fields.find((f) => f.type === 'interest');
 
-  const { preferredDate, timeWindow, interest } = body;
-  if (!dateField && (preferredDate || timeWindow)) {
+  if (!dateField && (body.preferredDate || body.timeWindow)) {
     throw invalid('fields.preferredDate', 'Unknown field');
   }
-  if (!interestField && interest) throw invalid('fields.interest', 'Unknown field');
-  if (dateField?.required && !preferredDate) throw invalid('preferredDate', 'Required');
-  if (interestField?.required && !interest) throw invalid('interest', 'Required');
+  if (!interestField && body.interest) throw invalid('fields.interest', 'Unknown field');
+  // What the visitor did not see is neither required nor stored.
+  const shown = shownFields(form.fields, body.answers, body.interest);
+  const showsDate = shown.has('preferredDate');
+  const showsInterest = shown.has('interest');
+  const preferredDate = showsDate ? body.preferredDate : null;
+  const timeWindow = showsDate ? body.timeWindow : null;
+  const interest = showsInterest ? body.interest : null;
+  if (showsDate && dateField?.required && !preferredDate)
+    throw invalid('preferredDate', 'Required');
+  if (showsInterest && interestField?.required && !interest) throw invalid('interest', 'Required');
   if (interest && !interestField?.options.some((o) => o.de === interest)) {
     throw invalid('interest', 'Unknown option');
   }
-  const own = readAnswers(form.fields, body.answers, body.hidden);
+  const own = readAnswers(form.fields, body.answers, body.hidden, shown);
   if (!own.ok) throw badRequest('validation_error', 'Invalid request', own.issues);
 
   return withContext(db, { tenantId: form.tenantId }, async (tx) => {

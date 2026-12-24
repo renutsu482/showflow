@@ -9,12 +9,14 @@ export function validate(
   values: FormValues,
   config: FormConfig,
   t: Messages,
+  /** Ids of the fields on screen; the others are not checked. */
+  shown: Set<string>,
 ): Record<string, string> {
   const errors: Record<string, string> = {};
   if (!values.locationId) errors.locationId = t.requiredChoice;
 
   const date = config.fields.find((f) => f.type === 'preferredDate');
-  if (date) {
+  if (date && shown.has(date.id)) {
     if (!values.preferredDate) {
       if (date.required) errors.preferredDate = t.required;
     } else if (
@@ -26,10 +28,11 @@ export function validate(
   }
 
   const interest = config.fields.find((f) => f.type === 'interest');
-  if (interest?.required && !values.interest) errors.interest = t.requiredChoice;
+  if (interest?.required && shown.has(interest.id) && !values.interest)
+    errors.interest = t.requiredChoice;
 
   for (const { id, type, required } of config.fields) {
-    if (!required || !id.startsWith('f_')) continue;
+    if (!required || !id.startsWith('f_') || !shown.has(id)) continue;
     const answer = values.answers[id];
     if (answer === undefined || answer === false) {
       const isChoice = type === 'select' || type === 'multiselect' || type === 'checkbox';

@@ -2,6 +2,7 @@ import {
   isHidden,
   isQuestion,
   MAX_HIDDEN_VALUE,
+  visibleFields,
   type AnswerValue,
   type FormField,
   type LeadAnswer,
@@ -58,10 +59,23 @@ function readHidden(field: FormField, raw: unknown): string {
   return value || (field.defaultValue ?? '');
 }
 
+/** Ids of the fields that the visitor saw with these answers; the widget uses the same rule. */
+export function shownFields(
+  fields: FormField[],
+  raw: Record<string, unknown>,
+  interest: string | null,
+): Set<string> {
+  const own = fields
+    .filter((f) => isQuestion(f.type) && Object.hasOwn(raw, f.id))
+    .map((f) => [f.id, readValue(f, raw[f.id])]);
+  return visibleFields(fields, { ...Object.fromEntries(own), interest });
+}
+
 /**
  * Checks the answers to a form's own questions. They are stored with the question as it
  * was asked, so later changes of the form do not alter them. An answer to a question that
  * was removed after the customer opened the form is an issue too, so it is not lost silently.
+ * Answers to questions that are not shown are dropped, whatever they are.
  */
 const isEmpty = (raw: unknown) =>
   raw === null ||
@@ -74,6 +88,7 @@ export function readAnswers(
   fields: FormField[],
   raw: Record<string, unknown>,
   hidden: Record<string, unknown> = {},
+  shown = shownFields(fields, raw, null),
 ): AnswerResult {
   const answers: LeadAnswer[] = [];
   const issues: { path: string; message: string }[] = [];
@@ -93,7 +108,7 @@ export function readAnswers(
       }
       continue;
     }
-    if (!isQuestion(field.type)) continue;
+    if (!isQuestion(field.type) || !shown.has(field.id)) continue;
     const path = `answers.${field.id}`;
     const value = readValue(field, Object.hasOwn(raw, field.id) ? raw[field.id] : undefined);
     if (value === undefined) issues.push({ path, message: 'Invalid answer' });

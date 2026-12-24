@@ -49,6 +49,9 @@ export type FormFieldType =
   | (typeof CONTENT_TYPES)[number]
   | (typeof HIDDEN_TYPES)[number];
 
+/** Fields whose answer can decide whether later fields are shown. */
+export const CONDITION_SOURCES = ['interest', 'select', 'multiselect', 'checkbox'] as const;
+
 /** Fields where a text inside the empty control makes sense. */
 export const PLACEHOLDER_TYPES = ['name', 'email', 'phone', 'text', 'textarea', 'number'] as const;
 
@@ -68,6 +71,13 @@ export interface LocalText {
   en: string;
 }
 
+export interface FieldCondition {
+  /** An earlier field of one of CONDITION_SOURCES. */
+  fieldId: string;
+  /** One of them is enough. German option texts; 'true' for a checkbox. */
+  values: string[];
+}
+
 export interface FormField {
   /** Built-in fields: same as the type. Own fields: "f_" and a random part. */
   id: string;
@@ -84,6 +94,8 @@ export interface FormField {
   param?: string;
   /** Hidden fields only: used when the address has no value. */
   defaultValue?: string;
+  /** Shown only after a certain earlier answer; missing: always shown. */
+  showIf?: FieldCondition | null;
 }
 
 /** Texts around the fields; empty means the widget's standard text. */
@@ -214,6 +226,26 @@ export function contrast(a: string, b: string): number {
 export const MIN_CONTRAST = 4.5;
 
 export type AnswerValue = string | number | boolean | string[];
+
+/**
+ * Ids of the fields to show for these answers (by field id). A field that is not shown counts
+ * as unanswered, so everything that depends on it is not shown either.
+ */
+export function visibleFields(
+  fields: FormField[],
+  values: Record<string, AnswerValue | null | undefined>,
+): Set<string> {
+  const visible = new Set<string>();
+  for (const { id, showIf } of fields) {
+    if (showIf) {
+      const value = visible.has(showIf.fieldId) ? values[showIf.fieldId] : null;
+      const given = Array.isArray(value) ? value : [String(value ?? '')];
+      if (!given.some((v) => showIf.values.includes(v))) continue;
+    }
+    visible.add(id);
+  }
+  return visible;
+}
 
 /** Answer to an own question, as it was asked. The value is null when it is hidden. */
 export interface LeadAnswer {

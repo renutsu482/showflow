@@ -1,11 +1,13 @@
 import {
   builtInField,
+  conditionValues,
   contrast,
   DEFAULT_ACCENT,
   DEFAULT_DESIGN,
   hasOptions,
   isAccentColor,
   isBuiltIn,
+  isConditionSource,
   isHexColor,
   isHidden,
   isHttpsUrl,
@@ -14,6 +16,7 @@ import {
   MAX_FORM_FIELDS,
   MIN_CONTRAST,
   normalizeOrigin,
+  visibleFields,
   type AnswerValue,
   type FormBody,
   type FormDesign,
@@ -82,7 +85,13 @@ export const toBody = ({ origins, recipients: _, ...draft }: Draft): FormBody =>
   allowedOrigins: lines(origins),
   thanks: { ...draft.thanks, redirectUrl: draft.thanks.redirectUrl.trim() },
   mail: { ...draft.mail, subject: oneLine(draft.mail.subject) },
-  fields: draft.fields.map((field) => ({ ...field, options: filledOptions(field) })),
+  fields: draft.fields.map((field) => ({
+    ...field,
+    options: filledOptions(field),
+    ...(field.showIf && {
+      showIf: { ...field.showIf, values: field.showIf.values.map((v) => v.trim()) },
+    }),
+  })),
 });
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
@@ -130,7 +139,10 @@ export function addField(fields: FormField[], type: FormFieldType, index: number
 
 export function removeField(fields: FormField[], id: string): FormField[] {
   const field = fields.find((f) => f.id === id);
-  return !field || isLocked(field.type) ? fields : fields.filter((f) => f !== field);
+  if (!field || isLocked(field.type)) return fields;
+  return fields
+    .filter((f) => f !== field)
+    .map((f) => (f.showIf?.fieldId === id ? { ...f, showIf: null } : f));
 }
 
 export function moveField(fields: FormField[], id: string, to: number): FormField[] {
@@ -140,11 +152,62 @@ export function moveField(fields: FormField[], id: string, to: number): FormFiel
   return fields.filter((f) => f !== field).toSpliced(index, 0, field);
 }
 
-export const patchField = (
+/**
+ * The answers a condition asks for, after the options of its source changed. Options have no
+ * id, so a renamed one is found by its place in the list. While it is being typed it can equal
+ * another option; then the condition keeps the last text of its own until they differ again.
+ */
+function followOptions(values: string[], before: string[], after: string[]): string[] {
+  if (after.length < before.length) return values.filter((v) => after.includes(v));
+  const changed = before.flatMap((v, i) => (v === after[i] ? [] : [i]));
+  if (after.length > before.length || changed.length !== 1) return values;
+  const index = changed[0]!;
+  const others = after.toSpliced(index, 1);
+  const to = after[index]!;
+  if (others.includes(to)) return values;
+  const from = others.includes(before[index]!)
+    ? values.find((v) => !before.includes(v))
+    : before[index];
+  return values.map((v) => (v === from ? to : v));
+}
+
+export function patchField(
   fields: FormField[],
   id: string,
   patch: Partial<FormField>,
-): FormField[] => fields.map((f) => (f.id === id ? { ...f, ...patch } : f));
+): FormField[] {
+  const { options } = patch;
+  const before = fields.find((f) => f.id === id)?.options.map((o) => o.de) ?? [];
+  return fields.map((f) => {
+    if (f.id === id) return { ...f, ...patch };
+    if (!options || f.showIf?.fieldId !== id) return f;
+    const values = followOptions(
+      f.showIf.values,
+      before,
+      options.map((o) => o.de),
+    );
+    return { ...f, showIf: { ...f.showIf, values } };
+  });
+}
+
+/** Earlier fields whose answer can decide whether this one is shown. */
+export const conditionSources = (fields: FormField[], id: string): FormField[] =>
+  fields
+    .slice(
+      0,
+      fields.findIndex((f) => f.id === id),
+    )
+    .filter((f) => isConditionSource(f.type));
+
+function conditionError({ id, showIf }: FormField, fields: FormField[]): string | undefined {
+  if (!showIf) return undefined;
+  const source = conditionSources(fields, id).find((f) => f.id === showIf.fieldId);
+  if (!source) return 'forms.errors.condition';
+  const known = conditionValues(source);
+  return showIf.values.length > 0 && showIf.values.every((v) => known.includes(v))
+    ? undefined
+    : 'forms.errors.conditionValues';
+}
 
 export const isHttpUrl = (value: string) => {
   try {
@@ -209,7 +272,7 @@ export function previewConfig(draft: Draft, data: PreviewData, sampleBranch: str
   };
 }
 
-/** An invented request for the thank-you page, with an answer to every question. */
+/** An invented request for the thank-you page, with an answer to every question that is shown. */
 export function sampleRequest(config: ReturnType<typeof previewConfig>, sampleText: string) {
   const { fields, locations, dateRange, timeWindows } = config;
   const answer = ({ type, options }: FormField): AnswerValue | undefined => {
@@ -231,25 +294,30 @@ export function sampleRequest(config: ReturnType<typeof previewConfig>, sampleTe
         return undefined;
     }
   };
+  const interest = fields.find((f) => f.type === 'interest')?.options[0]?.de ?? null;
+  const answers = fields.flatMap((field): [string, AnswerValue][] => {
+    const value = answer(field);
+    return value === undefined ? [] : [[field.id, value]];
+  });
+  const shown = visibleFields(fields, { ...Object.fromEntries(answers), interest });
+  const showsDate = shown.has('preferredDate');
   return {
     locationId: locations[0]!.id,
     name: 'Anna Schmidt',
-    preferredDate: dateRange.min,
-    timeWindow: timeWindows[0] ?? null,
-    interest: fields.find((f) => f.type === 'interest')?.options[0]?.de ?? null,
-    answers: Object.fromEntries(
-      fields.flatMap((field) => {
-        const value = answer(field);
-        return value === undefined ? [] : [[field.id, value]];
-      }),
-    ) as Record<string, AnswerValue>,
+    preferredDate: showsDate ? dateRange.min : null,
+    timeWindow: showsDate ? (timeWindows[0] ?? null) : null,
+    interest: shown.has('interest') ? interest : null,
+    answers: Object.fromEntries(answers.filter(([id]) => shown.has(id))),
   };
 }
 
 /** Messages (i18n keys) by field id or setting, in the order they appear on the page. */
 export function draftErrors(draft: Draft): Map<string, string> {
   const all: [string, string | undefined][] = [
-    ...draft.fields.map((f): [string, string | undefined] => [f.id, fieldError(f, draft.fields)]),
+    ...draft.fields.map((f): [string, string | undefined] => [
+      f.id,
+      fieldError(f, draft.fields) ?? conditionError(f, draft.fields),
+    ]),
     ['accentColor', isAccentColor(draft.accentColor) ? undefined : 'forms.errors.color'],
     ...designErrors(draft.design),
     [

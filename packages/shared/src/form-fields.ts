@@ -2,6 +2,7 @@ import { z } from 'zod';
 
 import {
   BUTTON_POSITIONS,
+  CONDITION_SOURCES,
   CONTENT_TYPES,
   contrast,
   DEFAULT_INTEREST_OPTIONS,
@@ -41,6 +42,12 @@ export const isContent = (type: FormFieldType) => includes(CONTENT_TYPES, type);
 export const isHidden = (type: FormFieldType) => includes(HIDDEN_TYPES, type);
 /** Own questions, which visitors answer. */
 export const isQuestion = (type: FormFieldType) => includes(QUESTION_TYPES, type);
+export const isConditionSource = (type: FormFieldType) => includes(CONDITION_SOURCES, type);
+/** Required built-in fields are always shown; hidden ones never are. */
+export const canHaveCondition = (type: FormFieldType) => !isLocked(type) && !isHidden(type);
+/** Answers a condition can ask for. */
+export const conditionValues = (source: FormField): string[] =>
+  source.type === 'checkbox' ? ['true'] : source.options.map((o) => o.de);
 export const isParamName = (value: string) => PARAM_NAME.test(value);
 export const hasOptions = (type: FormFieldType) =>
   type === 'select' || type === 'multiselect' || type === 'interest';
@@ -72,6 +79,12 @@ const fieldSchema = z
     placeholder: localText(100).default(empty),
     param: z.string().trim().max(60).optional(),
     defaultValue: z.string().trim().max(MAX_HIDDEN_VALUE).optional(),
+    showIf: z
+      .object({
+        fieldId: z.string().max(30),
+        values: z.array(z.string().trim().min(1).max(60)).min(1).max(MAX_FIELD_OPTIONS),
+      })
+      .nullish(),
   })
   .superRefine((field, ctx) => {
     const issue = (path: string, message: string) =>
@@ -82,6 +95,9 @@ const fieldSchema = z
     if (!isBuiltIn(field.type) && !field.label.de) issue('label', 'German text required');
     if (field.type !== 'paragraph' && Math.max(field.label.de.length, field.label.en.length) > 200)
       issue('label', 'Too long');
+    if (field.showIf && !canHaveCondition(field.type)) {
+      issue('showIf', 'This field cannot have a condition');
+    }
     if (isHidden(field.type) && !isParamName(field.param ?? '')) {
       issue('param', 'Invalid parameter name');
     }
@@ -91,13 +107,14 @@ const fieldSchema = z
       else if (new Set(values).size !== values.length) issue('options', 'Options must differ');
     }
   })
-  .transform(({ param, defaultValue, ...field }) => ({
+  .transform(({ param, defaultValue, showIf, ...field }) => ({
     ...field,
     required:
       isLocked(field.type) || (field.required && !isContent(field.type) && !isHidden(field.type)),
     options: hasOptions(field.type) ? field.options : [],
     placeholder: hasPlaceholder(field.type) ? field.placeholder : empty(),
     ...(isHidden(field.type) ? { param: param!, defaultValue: defaultValue ?? '' } : {}),
+    ...(showIf ? { showIf } : {}),
   }));
 
 /** The form in display order. The consent block always follows it and is not part of the list. */
@@ -113,6 +130,18 @@ export const formFieldListSchema: z.ZodType<FormField[], unknown> = z
     if (new Set(params).size !== params.length) {
       ctx.addIssue({ code: 'custom', message: 'Parameters must differ' });
     }
+    fields.forEach(({ showIf }, index) => {
+      if (!showIf) return;
+      const source = fields.slice(0, index).find((f) => f.id === showIf.fieldId);
+      const known = source && isConditionSource(source.type) ? conditionValues(source) : [];
+      if (!showIf.values.every((value) => known.includes(value))) {
+        ctx.addIssue({
+          code: 'custom',
+          path: [index, 'showIf'],
+          message: 'Needs an answer to an earlier choice',
+        });
+      }
+    });
     for (const id of LOCKED_FIELDS) {
       if (!ids.includes(id)) ctx.addIssue({ code: 'custom', message: `Missing field: ${id}` });
     }

@@ -300,6 +300,20 @@
   right: var(--space-2);
 }
 
+.cardCondition {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0 var(--space-6) var(--space-2);
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-sm);
+}
+
+.cardCondition svg {
+  flex: none;
+}
+
 .cardMessage {
   margin: 0;
   padding: 0 var(--space-6) var(--space-2);

@@ -7,6 +7,7 @@ import {
   DEFAULT_THANKS,
   fillText,
   LOCKED_FIELDS,
+  visibleFields,
   type FormField,
 } from './constants.js';
 import {
@@ -32,6 +33,63 @@ const question = (overrides: Partial<FormField> = {}): FormField => ({
 });
 const withField = (field: FormField) => [...DEFAULT_FORM_FIELDS, field];
 const ok = (fields: unknown) => formFieldListSchema.safeParse(fields).success;
+
+describe('conditions', () => {
+  const style = question({
+    id: 'f_style0001',
+    type: 'select',
+    options: [text('Modern'), text('Landhaus')],
+  });
+  const showIf = (fieldId: string, ...values: string[]) => ({ showIf: { fieldId, values } });
+  const colors = question({
+    id: 'f_colors001',
+    type: 'multiselect',
+    options: [text('Rot'), text('Blau')],
+    ...showIf('f_style0001', 'Modern'),
+  });
+  const shade = question({ id: 'f_shade0001', ...showIf('f_colors001', 'Blau') });
+
+  it('hides a whole chain when the first answer changes', () => {
+    const shown = (stil: string | null) => [
+      ...visibleFields([style, colors, shade], { f_style0001: stil, f_colors001: ['Rot', 'Blau'] }),
+    ];
+    expect(shown('Modern')).toEqual(['f_style0001', 'f_colors001', 'f_shade0001']);
+    expect(shown('Landhaus')).toEqual(['f_style0001']);
+    expect(shown(null)).toEqual(['f_style0001']);
+  });
+
+  it('asks for a ticked checkbox with "true"', () => {
+    const box = question({ id: 'f_island001', type: 'checkbox' });
+    const size = question({ id: 'f_size00001', ...showIf('f_island001', 'true') });
+    expect(visibleFields([box, size], { f_island001: true }).has(size.id)).toBe(true);
+    expect(visibleFields([box, size], { f_island001: false }).has(size.id)).toBe(false);
+    expect(ok([...DEFAULT_FORM_FIELDS, box, size])).toBe(true);
+  });
+
+  it('accepts only answers to an earlier choice', () => {
+    expect(ok([...DEFAULT_FORM_FIELDS, style, colors, shade])).toBe(true);
+    expect(ok([...DEFAULT_FORM_FIELDS, colors, style])).toBe(false);
+    expect(ok([...DEFAULT_FORM_FIELDS, colors])).toBe(false);
+    const field = (condition: object, type: FormField['type'] = 'text') =>
+      ok([...DEFAULT_FORM_FIELDS, style, question({ type, param: 'x', ...condition })]);
+    expect(field(showIf('interest', 'Küche'))).toBe(true);
+    expect(field(showIf('f_style0001', 'Barock'))).toBe(false);
+    expect(field(showIf('f_style0001'))).toBe(false);
+    expect(field(showIf('f_budget001', 'Modern'))).toBe(false);
+    expect(field(showIf('locationId', 'Hamburg'))).toBe(false);
+    // Locked fields are always shown, hidden ones never.
+    expect(field(showIf('f_style0001', 'Modern'), 'hidden')).toBe(false);
+    const locked = DEFAULT_FORM_FIELDS.map((f) =>
+      f.id === 'name' ? { ...f, ...showIf('interest', 'Küche') } : f,
+    );
+    expect(ok(locked)).toBe(false);
+  });
+
+  it('stores no empty condition', () => {
+    const fields = formFieldListSchema.parse(withField(question({ showIf: null })));
+    expect(fields.at(-1)).not.toHaveProperty('showIf');
+  });
+});
 
 describe('form fields', () => {
   it('accepts the default fields', () => {

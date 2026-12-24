@@ -426,6 +426,57 @@ describe('widget form', () => {
     expect(byId<HTMLInputElement>('email').value).toBe('anna@example.com');
   });
 
+  describe('conditions', () => {
+    const fields = [
+      ...config.fields.filter((f) => f.type !== 'preferredDate'),
+      field('f_style0001', 'select', { options: [text('Modern'), text('Landhaus')] }),
+      field('f_budget001', 'text', {
+        required: true,
+        showIf: { fieldId: 'f_style0001', values: ['Modern'] },
+      }),
+      builtIn('preferredDate', { showIf: { fieldId: 'f_style0001', values: ['Modern'] } }),
+    ];
+    const choose = (value: string) => {
+      setValue('f_style0001', value);
+      byId('f_style0001').dispatchEvent(new Event('change', { bubbles: true }));
+    };
+    const visible = () => !byId('f_budget001').closest<HTMLElement>('.field')!.hidden;
+
+    it('shows a field only after the right answer and keeps what was typed', async () => {
+      const deps = setup({ config: { ...config, fields } });
+      fillValid();
+      expect(visible()).toBe(false);
+      choose('Modern');
+      expect(visible()).toBe(true);
+      await submitForm();
+      // Shown: now they are required.
+      expect(byId('f_budget001-error').textContent).toBe(MESSAGES.de.required);
+      expect(byId('preferredDate-error').textContent).toBe(MESSAGES.de.required);
+      setValue('f_budget001', '15000');
+      setValue('preferredDate', '2027-01-15');
+      choose('Landhaus');
+      expect(visible()).toBe(false);
+      choose('Modern');
+      expect(byId<HTMLInputElement>('f_budget001').value).toBe('15000');
+
+      choose('Landhaus');
+      await submitForm();
+      expect(vi.mocked(deps.submit).mock.calls[0]![0]).toMatchObject({
+        answers: { f_style0001: 'Landhaus' },
+        preferredDate: null,
+      });
+      expect(vi.mocked(deps.submit).mock.calls[0]![0].answers).not.toHaveProperty('f_budget001');
+    });
+
+    it('starts with the fields for restored input', () => {
+      const typed = new FormData();
+      typed.set('f_style0001', 'Modern');
+      typed.set('f_budget001', '15000');
+      setup({ config: { ...config, fields }, typed });
+      expect(visible()).toBe(true);
+    });
+  });
+
   it('gives every field its share of the row', () => {
     setup({
       config: {

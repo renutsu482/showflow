@@ -448,7 +448,9 @@
       "colorValue": "Please enter a color value such as #1E5A47.",
       "contrast": "The text is hard to read on this color. Please change one of the two colors.",
       "param": "Please enter a parameter name made of letters, digits, _, - or .",
-      "paramDiffers": "Another field already reads this parameter."
+      "paramDiffers": "Another field already reads this parameter.",
+      "condition": "The field of the condition must come earlier in the form.",
+      "conditionValues": "Please choose at least one answer."
     },
     "editor": {
       "all": "All forms",
@@ -460,6 +462,15 @@
         "webhooks": "Connections",
         "embed": "Embed"
       },
+      "condition": "Show",
+      "always": "Always",
+      "ifAnswer": "Depending on the answer to “{{name}}”",
+      "ifChecked": "If “{{name}}” is ticked",
+      "conditionValues": "For these answers",
+      "conditionHint": "A field that is not shown is never required and is missing in the request.",
+      "noSources": "A condition needs a choice or a checkbox further up.",
+      "onlyIf": "Only for “{{name}}”: {{values}}",
+      "onlyIfChecked": "Only if “{{name}}” is ticked",
       "unsaved": "Not saved",
       "palette": "Fields",
       "addField": "Add field",

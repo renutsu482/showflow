@@ -116,13 +116,14 @@ Approved by the user on 2026-12-23. Design and plan: `docs/superpowers/specs/` a
   - Extra recipients per form: up to 10 members get a copy of every request by email, without an acknowledge link (`new_lead_copy`). They need access to requests, personal data and the branch; this is checked when choosing, planning and sending (`apps/api/src/notify/recipients.ts`). `GET /forms/:id/notifications` also shows who is told per branch, `PUT /forms/:id/recipients` saves the list (`modules/form-notifications.ts`). Copying a form copies them.
   - Own subject and text for the customer's email (`forms.mail`, same placeholders as the thank-you page); greeting and details stay. Table and column: migration `0015_form_notifications.sql`.
   - Tab "Benachrichtigungen" (`NotificationsTab.tsx`): who is told per branch and when it escalates (with a link to the branch, `/settings/locations?branch=<id>`), the extra recipients and the customer's email. Recipients are part of the editor's draft, but saved with their own request after the form (`FormEditor.tsx`). The standard texts of the email are in `STANDARD_MAIL` (`constants.ts`).
+  - Conditional fields (`showIf` in the field list): a field is shown only after certain answers to an earlier choice, checkbox or the interest. `visibleFields` in `constants.ts` decides it for widget and API; a source that is not shown counts as unanswered. Not shown means never required, and a value for it is dropped (`shownFields` in `apps/api/src/widget/answers.ts`, `intake.ts`). Required built-in and hidden fields cannot have a condition. In the editor, conditions follow renamed options and go away with their source (`draft.ts`); the canvas shows them as a note. No migration.
 - Deploy note: migrations `0013` and `0014` replace the function `find_widget_form`, `0015` adds a table and a notification kind: stop API and worker, run `pnpm db:migrate`, then start the new version.
 
 ### Where we stopped (2026-12-24)
-Part 1 of phase 8 (tasks 1 to 4 of the plan) is on `main` (`01f46f5`). Part 2 (tasks 5 and 6) is done and on `main` (`9705d5c`). Part 3 (tasks 7 and 8) is done; `main` is fast-forwarded to it once CI is green.
+Part 1 of phase 8 (tasks 1 to 4 of the plan) is on `main` (`01f46f5`). Part 2 (tasks 5 and 6) is done and on `main` (`9705d5c`). Part 3 (tasks 7 and 8) is on `main` (`3bdd5d3`). Part 4 (task 9) is done; `main` is fast-forwarded to it once CI is green.
 
 - **Next, in this order** (`docs/superpowers/plans/2026-12-23-form-builder-design-options.md`):
-  1. Part 4: task 9 conditional fields. Then one independent review of the whole phase.
+  1. One independent review of the whole phase ("Final review" in the plan), then fix the important findings.
 - **How:** work on `phase-8-form-builder-design`; when CI is green, fast-forward `main` to it (the user approved this instead of a PR). Commits have the author `renutsu482`.
 - **Decisions made during part 1:** tasks 1 and 2 are one commit; copies are called "(Kopie)" in every language; a theme keeps the form's width.
 - **Not tested yet:** the real API and database in a browser, a real phone, Safari, Firefox. The database tests run only in CI when there is no local Postgres.

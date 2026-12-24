@@ -112,6 +112,53 @@ describe('form draft', () => {
     ]);
   });
 
+  describe('conditions', () => {
+    const select = addField(DEFAULT_FORM_FIELDS, 'select', 6);
+    const source = select[6]!.id;
+    const withText = addField(select, 'text', 7);
+    const target = withText[7]!.id;
+    const setOptions = (fields: FormField[], ...options: string[]) =>
+      patchField(fields, source, { options: options.map((o) => text(o)) });
+    const fields = patchField(
+      patchField(setOptions(withText, 'Bad', 'Küche'), source, { label: text('Raum') }),
+      target,
+      { label: text('Maße'), showIf: { fieldId: source, values: ['Bad'] } },
+    );
+    const condition = (list: FormField[]) => list.find((f) => f.id === target)!.showIf;
+    const error = (list: FormField[]) =>
+      draftErrors({ ...toDraft(FORM), fields: list }).get(target);
+
+    it('goes away with its source', () => {
+      expect(error(fields)).toBeUndefined();
+      expect(condition(removeField(fields, source))).toBeNull();
+    });
+
+    it('follows a renamed option, even through the name of another one', () => {
+      let list = fields;
+      for (const name of ['Ba', '', 'Küch', 'Küche', 'Küchenplanung']) {
+        list = setOptions(list, name, 'Küche');
+      }
+      expect(condition(list)!.values).toEqual(['Küchenplanung']);
+      // The other option passes through the name of the chosen one.
+      list = setOptions(setOptions(fields, 'Bad', 'Bad'), 'Bad', 'Badewanne');
+      expect(condition(list)!.values).toEqual(['Bad']);
+      expect(condition(setOptions(fields, 'Küche', 'Bad'))!.values).toEqual(['Bad']);
+      expect(condition(setOptions(fields, 'Bad', 'Küche', ''))!.values).toEqual(['Bad']);
+    });
+
+    it('reports a removed option and a source that comes later', () => {
+      const removed = setOptions(fields, 'Küche');
+      expect(condition(removed)!.values).toEqual([]);
+      expect(error(removed)).toBe('forms.errors.conditionValues');
+      expect(error(moveField(fields, target, 0))).toBe('forms.errors.condition');
+    });
+
+    it('sends trimmed answers', () => {
+      const body = toBody({ ...toDraft(FORM), fields: setOptions(fields, 'Bad ', 'Küche') });
+      expect(condition(body.fields)!.values).toEqual(['Bad']);
+    });
+  });
+
   it('previews an unfinished draft', () => {
     const draft = {
       ...toDraft(FORM),

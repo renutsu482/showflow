@@ -479,6 +479,39 @@ describeDb('widget and lead intake', () => {
     expect(await removed({})).toBeNull();
   });
 
+  it('neither requires nor stores fields that are not shown', async () => {
+    const box = { ...QUESTION, id: 'f_planning1', type: 'checkbox' as const, required: false };
+    const showIf = { fieldId: box.id, values: ['true'] };
+    const conditional = (type: 'preferredDate' | 'interest') => ({
+      ...DEFAULT_FORM_FIELDS.find((f) => f.type === type)!,
+      required: true,
+      showIf,
+    });
+    const s = await setup({
+      fields: [
+        ...DEFAULT_FORM_FIELDS.filter((f) => f.type !== 'preferredDate' && f.type !== 'interest'),
+        box,
+        conditional('preferredDate'),
+        conditional('interest'),
+        { ...QUESTION, showIf },
+      ],
+    });
+    expect((await submit(lead(s, { answers: { [QUESTION.id]: 15000 } }))).status).toBe(201);
+    const [stored] = await storedLeads();
+    expect(stored).toMatchObject({
+      preferredDate: null,
+      timeWindow: null,
+      interest: null,
+      interestLabel: null,
+      answers: [],
+    });
+    const shown = await submit(
+      lead(s, { preferredDate: null, timeWindow: null, answers: { [box.id]: true } }),
+    );
+    expect(shown.status).toBe(400);
+    expect(shown.body.error.details[0].path).toBe('preferredDate');
+  });
+
   it('stores what the form called the interest', async () => {
     const s = await setup({
       fields: DEFAULT_FORM_FIELDS.map((f) =>

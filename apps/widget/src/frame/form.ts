@@ -1,5 +1,6 @@
 import {
   fillText,
+  visibleFields,
   type AnswerValue,
   type Attribution,
   type FormField,
@@ -291,11 +292,13 @@ export function renderForm(root: HTMLElement, deps: FormDeps): void {
   );
 
   const fields = el('div', { class: 'fields' });
+  const cells = new Map<string, HTMLElement>();
   for (const field of config.fields) {
     const cell = render(field);
     if (!cell) continue;
     cell.classList.add(`w-${field.width}`);
     fields.append(cell);
+    cells.set(field.id, cell);
   }
   form.append(fields);
 
@@ -375,6 +378,20 @@ export function renderForm(root: HTMLElement, deps: FormDeps): void {
     }
   }
 
+  /** Fields to show for the current answers. */
+  const shownFields = () => {
+    const answers = Object.fromEntries([...answerReaders].map(([id, read]) => [id, read()]));
+    const interest = String(new FormData(form).get('interest') ?? '');
+    return visibleFields(config.fields, { ...answers, interest });
+  };
+  // Only out of sight: what was typed is there again when the field comes back.
+  const showFields = () => {
+    const shown = shownFields();
+    for (const [id, cell] of cells) cell.hidden = !shown.has(id);
+  };
+  form.addEventListener('change', showFields);
+  showFields();
+
   const showAlert = (message: string | null) => {
     alert.textContent = message ?? '';
     alert.hidden = !message;
@@ -405,19 +422,22 @@ export function renderForm(root: HTMLElement, deps: FormDeps): void {
     if (first) controls.get(first)?.[0]?.focus();
   };
 
-  const values = (): FormValues => {
+  /** Input of the fields on screen. */
+  const values = (shown: Set<string>): FormValues => {
     const data = new FormData(form);
     const text = (name: string) => String(data.get(name) ?? '');
+    const showsDate = shown.has('preferredDate');
     const answers: FormValues['answers'] = {};
     for (const [id, read] of answerReaders) {
+      if (!shown.has(id)) continue;
       const value = read();
       if (value !== null) answers[id] = value;
     }
     return {
       locationId: text('locationId'),
-      preferredDate: text('preferredDate'),
-      timeWindow: text('timeWindow'),
-      interest: text('interest'),
+      preferredDate: showsDate ? text('preferredDate') : '',
+      timeWindow: showsDate ? text('timeWindow') : '',
+      interest: shown.has('interest') ? text('interest') : '',
       name: text('name'),
       email: text('email'),
       phone: text('phone'),
@@ -442,6 +462,7 @@ export function renderForm(root: HTMLElement, deps: FormDeps): void {
   const unreadable = (): Record<string, string> => {
     const errors: Record<string, string> = {};
     for (const [name, nodes] of controls) {
+      if (cells.get(name)?.hidden) continue;
       if (nodes.some((node) => node instanceof HTMLInputElement && node.validity.badInput)) {
         errors[name] = t.invalidValue;
       }
@@ -452,8 +473,11 @@ export function renderForm(root: HTMLElement, deps: FormDeps): void {
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
     if (button.disabled) return;
-    const v = values();
-    const errors = { ...validate(v, config, t), ...unreadable() };
+    // Some browsers fill in a form without a change event.
+    showFields();
+    const shown = shownFields();
+    const v = values(shown);
+    const errors = { ...validate(v, config, t, shown), ...unreadable() };
     showErrors(errors);
     if (Object.keys(errors).length > 0) {
       showAlert(t.fixErrors);

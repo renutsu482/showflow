@@ -91,6 +91,28 @@ const pick = (name: string) => within(canvas()).getByRole('button', { name: `${n
 const settings = () => screen.getByRole('region', { name: 'Einstellungen' });
 
 describe('form editor', () => {
+  it('shows a field only for certain answers', async () => {
+    const { user, saved } = await open();
+    await user.click(pick('Telefon'));
+    expect(within(settings()).queryByLabelText('Anzeigen')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Kurztext' }));
+    await user.type(within(settings()).getByLabelText(/^Bezeichnung \(Deutsch\)/), 'Maße');
+    await user.selectOptions(
+      within(settings()).getByLabelText('Anzeigen'),
+      'Je nach Antwort auf „Interesse“',
+    );
+    await user.click(screen.getByRole('button', { name: 'Speichern' }));
+    expect(
+      within(settings()).getByText('Bitte mindestens eine Antwort auswählen.'),
+    ).toBeInTheDocument();
+    const option = DEFAULT_FORM_FIELDS.find((f) => f.type === 'interest')!.options[0]!.de;
+    await user.click(within(settings()).getByRole('checkbox', { name: option }));
+    expect(within(canvas()).getByText(`Nur bei „Interesse“: ${option}`)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Speichern' }));
+    expect(await screen.findByText('Änderungen gespeichert.')).toBeInTheDocument();
+    expect(saved()[0]!.fields.at(-1)!.showIf).toEqual({ fieldId: 'interest', values: [option] });
+  });
+
   it('adds a question, edits it and saves the whole list', async () => {
     const { user, saved } = await open();
     expect(order()).toEqual(['Filiale', 'Wunschtermin', 'Interesse', 'Name', 'E-Mail', 'Telefon']);

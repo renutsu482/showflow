@@ -12,6 +12,7 @@ import {
 import {
   IconArrowDown,
   IconArrowUp,
+  IconArrowsSplit2,
   IconEyeOff,
   IconGripVertical,
   IconLock,
@@ -114,6 +115,7 @@ function FieldCard({
   count,
   locale,
   selected,
+  condition,
   error,
   canEdit,
   dragging,
@@ -122,6 +124,8 @@ function FieldCard({
   onRemove,
 }: {
   field: FormField;
+  /** When it is shown, in words. */
+  condition: string | null;
   index: number;
   count: number;
   selected: boolean;
@@ -135,6 +139,7 @@ function FieldCard({
   const { setNodeRef: setDropRef, isOver } = useDroppable({ id: field.id });
   const typeName = t(`forms.types.${field.type}`);
   const name = shownLabel(field, locale) || typeName;
+  const notes = [condition && `${field.id}-card-condition`, error && `${field.id}-card-error`];
   const over = isOver && dragging !== null && dragging !== index;
   return (
     <li
@@ -167,7 +172,7 @@ function FieldCard({
         className={styles.cardButton}
         aria-label={t('forms.editor.edit', { name })}
         aria-current={selected || undefined}
-        aria-describedby={error ? `${field.id}-card-error` : undefined}
+        aria-describedby={notes.filter(Boolean).join(' ') || undefined}
         onClick={onSelect}
       >
         <Preview field={field} locale={locale} name={typeName} />
@@ -176,6 +181,12 @@ function FieldCard({
         <span className={styles.lock} title={t('forms.editor.locked')}>
           <IconLock size={14} aria-hidden />
         </span>
+      )}
+      {condition && (
+        <p id={`${field.id}-card-condition`} className={styles.cardCondition}>
+          <IconArrowsSplit2 size={14} aria-hidden />
+          {condition}
+        </p>
       )}
       {error && (
         <p id={`${field.id}-card-error`} className={styles.cardMessage}>
@@ -227,7 +238,7 @@ export function FormCanvas({
   onMove,
   onRemove,
 }: Props) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { fields, texts } = draft;
   const { setNodeRef: setEndRef, isOver: overEnd } = useDroppable({ id: END });
   const [announcement, setAnnouncement] = useState('');
@@ -251,6 +262,21 @@ export function FormCanvas({
     const neighbour = fields[index + 1] ?? fields[index - 1];
     if (neighbour) focusNext.current = `${neighbour.id}-card`;
     onRemove(fields[index]!.id);
+  };
+
+  /** Conditional fields are always on the canvas, with a note instead. */
+  const conditionOf = ({ showIf }: FormField): string | null => {
+    const source = fields.find((f) => f.id === showIf?.fieldId);
+    if (!showIf || !source) return null;
+    const name = shownLabel(source, locale) || t(`forms.types.${source.type}`);
+    if (source.type === 'checkbox') return t('forms.editor.onlyIfChecked', { name });
+    const values = source.options
+      .filter((o) => showIf.values.includes(o.de))
+      .map((o) => o[locale] || o.de);
+    return t('forms.editor.onlyIf', {
+      name,
+      values: new Intl.ListFormat(i18n.language, { type: 'disjunction' }).format(values) || '…',
+    });
   };
 
   const standard = STANDARD_TEXTS;
@@ -280,6 +306,7 @@ export function FormCanvas({
             count={fields.length}
             locale={locale}
             selected={selected === field.id}
+            condition={conditionOf(field)}
             error={errors.get(field.id)}
             canEdit={canEdit}
             dragging={dragging}

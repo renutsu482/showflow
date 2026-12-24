@@ -285,6 +285,7 @@ function Editor({ form, scriptUrl }: { form: WidgetForm; scriptUrl: string }) {
         <FieldSettings
           key={field.id}
           field={field}
+          fields={fields}
           error={errors.get(field.id)}
           isNew={field.id === newId}
           onChange={(patch) =>

@@ -1,5 +1,6 @@
 import {
   ATTRIBUTION_PARAMS,
+  canHaveCondition,
   FIELD_WIDTHS,
   hasOptions,
   hasPlaceholder,
@@ -12,6 +13,7 @@ import {
   type FieldWidth,
   type FormField,
   type FormTexts,
+  type Locale,
   type LocalText,
 } from '@showflow/shared';
 import { IconArrowUp, IconPlus, IconTrash } from '@tabler/icons-react';
@@ -30,8 +32,9 @@ import {
 import { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { conditionSources } from './draft';
 import styles from './editor.module.css';
-import { standardLabel } from './fieldTypes';
+import { shownLabel, standardLabel } from './fieldTypes';
 
 const EMPTY: LocalText = { de: '', en: '' };
 const LOCALES = ['de', 'en'] as const;
@@ -198,13 +201,96 @@ function HiddenSettings({
   );
 }
 
+/** When the field is shown: always, or after a certain answer to an earlier choice. */
+function ConditionSettings({
+  field: { id, showIf },
+  fields,
+  error,
+  onChange,
+}: {
+  field: FormField;
+  fields: FormField[];
+  error?: string;
+  onChange: (patch: Partial<FormField>) => void;
+}) {
+  const { t, i18n } = useTranslation();
+  const locale: Locale = i18n.language === 'en' ? 'en' : 'de';
+  const earlier = conditionSources(fields, id);
+  const source = fields.find((f) => f.id === showIf?.fieldId);
+  // A source that was moved behind the field stays selected, with an error.
+  const sources = source && !earlier.includes(source) ? [...earlier, source] : earlier;
+  const pick = (fieldId: string) => {
+    const next = sources.find((f) => f.id === fieldId);
+    onChange({
+      showIf: next ? { fieldId, values: next.type === 'checkbox' ? ['true'] : [] } : null,
+    });
+  };
+  const values = showIf?.values ?? [];
+  const options = source && hasOptions(source.type) ? source.options.filter((o) => o.de) : [];
+  const valueError = error === 'forms.errors.conditionValues';
+
+  return (
+    <>
+      <Field
+        label={t('forms.editor.condition')}
+        hint={t(sources.length > 0 ? 'forms.editor.conditionHint' : 'forms.editor.noSources')}
+        error={error && !valueError ? t(error) : undefined}
+      >
+        <Select
+          value={source?.id ?? ''}
+          disabled={sources.length === 0}
+          options={[
+            { value: '', label: t('forms.editor.always') },
+            ...sources.map((f) => ({
+              value: f.id,
+              label: t(f.type === 'checkbox' ? 'forms.editor.ifChecked' : 'forms.editor.ifAnswer', {
+                name: shownLabel(f, locale) || t(`forms.types.${f.type}`),
+              }),
+            })),
+          ]}
+          onChange={(e) => pick(e.target.value)}
+        />
+      </Field>
+      {showIf && options.length > 0 && (
+        <Fieldset
+          legend={t('forms.editor.conditionValues')}
+          error={valueError ? t(error!) : undefined}
+        >
+          {options.map((option, i) => (
+            <Checkbox
+              key={i}
+              label={option[locale] || option.de}
+              checked={values.includes(option.de)}
+              onChange={(e) =>
+                onChange({
+                  showIf: {
+                    ...showIf,
+                    values: e.target.checked
+                      ? [...values, option.de]
+                      : values.filter((v) => v !== option.de),
+                  },
+                })
+              }
+            />
+          ))}
+        </Fieldset>
+      )}
+    </>
+  );
+}
+
+const CONDITION_ERRORS = ['forms.errors.condition', 'forms.errors.conditionValues'];
+
 export function FieldSettings({
   field,
+  fields,
   error,
   isNew,
   onChange,
 }: {
   field: FormField;
+  /** The whole form: conditions refer to other fields. */
+  fields: FormField[];
   /** i18n key */
   error?: string;
   /** Just added: the label is the next thing to type. */
@@ -220,6 +306,7 @@ export function FieldSettings({
   const standard = standardLabel(field.type);
   const paragraph = field.type === 'paragraph';
   const labelError = error === 'forms.errors.label';
+  const conditionError = error !== undefined && CONDITION_ERRORS.includes(error);
   const hidden = isHidden(field.type);
   return (
     <div ref={root}>
@@ -273,7 +360,7 @@ export function FieldSettings({
         {hasOptions(field.type) && (
           <Options
             options={field.options}
-            error={error && !labelError ? t(error) : undefined}
+            error={error && !labelError && !conditionError ? t(error) : undefined}
             onChange={(options) => onChange({ options })}
           />
         )}
@@ -288,6 +375,14 @@ export function FieldSettings({
               onChange={(e) => onChange({ width: e.target.value as FieldWidth })}
             />
           </Field>
+        )}
+        {canHaveCondition(field.type) && (
+          <ConditionSettings
+            field={field}
+            fields={fields}
+            error={conditionError ? error : undefined}
+            onChange={onChange}
+          />
         )}
       </FormStack>
     </div>

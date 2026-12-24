@@ -145,6 +145,34 @@ describe('readAnswers', () => {
     expect(paths(fields, { f_hidden001: 'x' })).toEqual(['answers.f_hidden001']);
   });
 
+  it('neither requires nor keeps answers to questions that are not shown', () => {
+    const fields = [
+      question('f_fronts01', 'select', { options }),
+      question('f_colour01', 'select', {
+        options,
+        required: true,
+        showIf: { fieldId: 'f_fronts01', values: ['Matt', 'Hochglanz'] },
+      }),
+      question('f_comment1', 'text', {
+        required: true,
+        showIf: { fieldId: 'f_colour01', values: ['Holz'] },
+      }),
+    ];
+    const kept = (raw: Record<string, unknown>) => {
+      const result = readAnswers(fields, raw);
+      return result.ok ? result.answers.map((a) => a.fieldId) : result.issues.map((i) => i.path);
+    };
+    const all = { f_colour01: 'Holz', f_comment1: 'x' };
+    expect(kept({ ...all, f_fronts01: 'Matt' })).toEqual([
+      'f_fronts01',
+      'f_colour01',
+      'f_comment1',
+    ]);
+    expect(kept({ ...all, f_fronts01: 'Holz' })).toEqual(['f_fronts01']);
+    expect(kept({ f_colour01: 7, f_comment1: 7 })).toEqual([]);
+    expect(kept({ f_fronts01: 'Matt' })).toEqual(['answers.f_colour01']);
+  });
+
   it('is not confused by names of object properties', () => {
     expect(
       readAnswers([question('f_a0000001', 'text')], Object.create({ f_a0000001: 'x' })),
