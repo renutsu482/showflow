@@ -220,7 +220,7 @@ describeDb('form notifications', () => {
     expect(await copies(job.leadId)).toEqual(['tom@weber.example email sent']);
   });
 
-  it('replaces a waiting copy when a user moves the request', async () => {
+  it('sends a waiting copy once, for the new branch, when a user moves the request', async () => {
     const s = await setup();
     await choose(s, s.tom.membership.id);
     const job = await createLead(s, s.hamburg.id);
@@ -231,12 +231,11 @@ describeDb('form notifications', () => {
     expect(moved.status).toBe(200);
     await dispatchLead(deps, job);
     await sendAll();
-    // Berlin has no lead contact, so only the owner is told and Tom gets one new copy.
-    expect(await copies(job.leadId)).toEqual([
-      'tom@weber.example email cancelled',
-      'tom@weber.example email sent',
-    ]);
-    expect(mailer.messages.filter((m) => m.to === 'tom@weber.example')).toHaveLength(1);
+    expect(await copies(job.leadId)).toEqual(['tom@weber.example email sent']);
+    const mails = mailer.messages.filter((m) => m.to === 'tom@weber.example');
+    expect(mails).toHaveLength(1);
+    expect(mails[0]!.text).toContain('Berlin');
+    expect(mails[0]!.text).not.toContain('Hamburg');
   });
 
   it('still escalates to someone who got a copy', async () => {
