@@ -126,10 +126,34 @@ Approved by the user on 2026-12-23. Design and plan: `docs/superpowers/specs/` a
 - Deploy note: migrations `0013` and `0014` replace the function `find_widget_form`, `0015` adds a table and a notification kind: back up the database, stop API and worker, run `pnpm db:migrate`, then start the new version.
 
 ### Where we stopped (2026-12-24)
-Part 1 of phase 8 (tasks 1 to 4 of the plan) is on `main` (`01f46f5`). Part 2 (tasks 5 and 6) is done and on `main` (`9705d5c`). Part 3 (tasks 7 and 8) is on `main` (`3bdd5d3`). Part 4 (task 9) is on `main` (`b84c4f5`). The independent review is done and its findings are fixed; `main` is fast-forwarded to the fixes once CI is green. With that, phase 8 is complete.
+Part 1 of phase 8 (tasks 1 to 4 of the plan) is on `main` (`01f46f5`). Part 2 (tasks 5 and 6) is done and on `main` (`9705d5c`). Part 3 (tasks 7 and 8) is on `main` (`3bdd5d3`). Part 4 (task 9) is on `main` (`b84c4f5`). The independent review is done and its findings are fixed, also on `main` (`e90ccda`). Phase 8 is complete.
 
-- **Next:** nothing is planned. Agree on the next phase with the user first (see "Later" in the Roadmap).
-- **How:** work on `phase-8-form-builder-design`; when CI is green, fast-forward `main` to it (the user approved this instead of a PR). Commits have the author `renutsu482`.
+- **Next:** phase 9, sales import. The plan below was shown to the user but is **not approved yet**, and no code is written. Get the answers to its three questions and the go-ahead first.
+- **How:** phase 8 was built on `phase-8-form-builder-design`; the plan proposes the branch `phase-9-sales-import` for phase 9. When CI is green, fast-forward `main` to the branch (the user approved this instead of a PR for phase 8; the plan proposes the same for phase 9). Commits have the author `renutsu482`.
 - **Decisions made during part 1:** tasks 1 and 2 are one commit; copies are called "(Kopie)" in every language; a theme keeps the form's width.
 - **Not tested yet:** the real API and database in a browser, a real phone, Safari, Firefox. The database tests run only in CI when there is no local Postgres.
 - **On another computer:** Node 26 and pnpm (see "Getting started" in the README), `git clone`, `git switch phase-8-form-builder-design`, `pnpm install`. With Docker the whole app runs locally. The fake API used for looking at the screens was a throwaway script and is not in the repository.
+
+### Phase 9: sales import (proposed on 2026-12-24, waiting for approval)
+Goal: import the store's sales, match them to requests, and show revenue per channel and branch in the overview. The revenue fields already exist in the API and the overview (`OverviewRevenue`), but are `null` today. After approval, write the spec and plan to `docs/superpowers/` and take the sales import off the "Later" list.
+
+**Open questions, with the recommended answers:**
+1. Keep the customer data from the sales file? Recommended: no. Email and phone are used only while matching, the name is never read. Stored are the order number, amount, date and matched request. The user should have a lawyer check the DSGVO basis for this comparison.
+2. Longest time between request and sale? Recommended: 12 months.
+3. Show revenue net or gross? Recommended: net, labelled "netto"; the import asks for the net amount column.
+
+**Assumptions:**
+- Matching: email or phone must be exactly equal and the request older than the sale; never by name alone. Several matches: the oldest request wins (first touch). Email and phone pointing to different customers: the sale goes to a "Prüfen" list and a user decides. A matched request becomes "sale", even if it was cancelled.
+- Sales: the order number is unique per tenant, so importing a file twice counts nothing twice and updates changed amounts. A cancelled order (Storno) is taken out of revenue and the number of sales. A whole import can be undone. EUR only.
+- Revenue counts for the day the request was received and for the request's branch. A request set to "sale" by hand counts as a sale without revenue.
+- Importing needs leads: edit, personal data access and no branch restriction (owner, manager). Marketing sees only revenue totals.
+- Erasing a customer keeps the amount for statistics and turns the order number into an irreversible code.
+- No new package: own CSV reader (`;` and `,`, UTF-8 and Windows-1252, `1.234,56`, `21.12.2026`). No `.xlsx`.
+
+**Parts:**
+1. Data and matching: tables with RLS (`0016_sales.sql`: `sales`, `sale_imports`, `sales_keys`), matching rules, Storno, undo, erasure.
+2. CSV screen "Verkäufe": choose a file, map columns (remembered), preview, import, "Prüfen" list, history.
+3. Incoming webhook with a renewable key, stored only as a hash; same rules as the CSV.
+4. Revenue in the overview, sale in the request drawer, README, then an independent review.
+
+**Files:** `packages/shared/src/` `sales.ts`, `csv.ts`; `apps/api/src/sales/` `match.ts`, `import.ts`, `key.ts`; `apps/api/src/modules/` `sales.ts`, `sales-webhook.ts` (changes in `leads.ts`, `overview.ts`, `overview/compute.ts`); `apps/web/src/routes/workspace/sales/` (changes in `LeadDrawer.tsx`, `Overview.tsx`, navigation, `de.json`, `en.json`).
