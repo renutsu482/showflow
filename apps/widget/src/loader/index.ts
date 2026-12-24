@@ -83,6 +83,9 @@ export function mount(options: MountOptions): HTMLIFrameElement {
   return frame;
 }
 
+/** The frame does not scroll, so this has to fit 40 fields with 30 options each on a phone. */
+const MAX_HEIGHT = 60_000;
+
 window.addEventListener('message', (event: MessageEvent) => {
   const entry = mounted.find((m) => m.frame.contentWindow === event.source);
   if (!entry || event.origin !== entry.origin) return;
@@ -105,7 +108,7 @@ window.addEventListener('message', (event: MessageEvent) => {
       break;
     case WIDGET_MESSAGE.resize:
       if (typeof data.height === 'number' && data.height > 0) {
-        entry.frame.style.height = `${Math.min(Math.ceil(data.height), 5000)}px`;
+        entry.frame.style.height = `${Math.min(Math.ceil(data.height), MAX_HEIGHT)}px`;
       }
       if (
         typeof data.maxWidth === 'number' &&

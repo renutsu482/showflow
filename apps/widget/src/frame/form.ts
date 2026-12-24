@@ -470,6 +470,12 @@ export function renderForm(root: HTMLElement, deps: FormDeps): void {
     return errors;
   };
 
+  /** Whether the visitor can see and correct the field of an API error. */
+  const isOnScreen = (name: string) => {
+    const field = errorNodes.get(name)?.parentElement;
+    return !!field && !field.closest('[hidden]');
+  };
+
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
     if (button.disabled) return;
@@ -519,7 +525,7 @@ export function renderForm(root: HTMLElement, deps: FormDeps): void {
       }
       if (result.code === 'validation_error' && result.fields?.length) {
         const paths = result.fields.map((f) => f.path);
-        if (paths.some((path) => isOutdated(path) || !errorNodes.has(fieldOfPath(path)))) {
+        if (paths.some((path) => isOutdated(path) || !isOnScreen(fieldOfPath(path)))) {
           showChanged();
           return;
         }

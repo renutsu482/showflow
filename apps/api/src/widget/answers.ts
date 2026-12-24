@@ -2,6 +2,7 @@ import {
   isHidden,
   isQuestion,
   MAX_HIDDEN_VALUE,
+  storable,
   visibleFields,
   type AnswerValue,
   type FormField,
@@ -32,7 +33,7 @@ function readValue(field: FormField, raw: unknown): AnswerValue | null | undefin
     }
     default: {
       if (typeof raw !== 'string') return undefined;
-      const value = raw.trim();
+      const value = storable(raw).trim();
       if (!value) return null;
       if (field.type === 'select') {
         return field.options.some((o) => o.de === value) ? value : undefined;

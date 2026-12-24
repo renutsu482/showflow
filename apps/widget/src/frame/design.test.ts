@@ -38,6 +38,18 @@ describe('form design', () => {
     expect(contrast(variable('--color-placeholder'), fieldBackground)).toBeGreaterThanOrEqual(4.5);
   });
 
+  it.each([
+    ['#767676', '#FFFFFF', '#333333'],
+    ['#1E5A47', '#1A1A1A', '#FFFFFF'],
+    ['#000000', '#757575', '#FFFFFF'],
+    ['#FFFFFF', '#767676', '#FFFFFF'],
+  ])('keeps the chosen time readable with accent %s on %s', (accent, background, text) => {
+    applyDesign({ ...DEFAULT_DESIGN, background, text, fieldBackground: background }, accent);
+    expect(
+      contrast(variable('--color-chosen'), variable('--color-accent-tint')),
+    ).toBeGreaterThanOrEqual(4.5);
+  });
+
   it('uses the dark browser controls on dark fields only', () => {
     const dark = { background: '#1A1A1A', text: '#FFFFFF', fieldBackground: '#2B2B2B' };
     applyDesign({ ...DEFAULT_DESIGN, ...dark }, DEFAULT_ACCENT);

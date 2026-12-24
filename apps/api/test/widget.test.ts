@@ -365,6 +365,15 @@ describeDb('widget and lead intake', () => {
     ]);
   });
 
+  it('accepts text with characters the database cannot store', async () => {
+    const s = await setup({ fields: [...DEFAULT_FORM_FIELDS, { ...QUESTION, type: 'text' }] });
+    const body = lead(s, { name: 'Anna\0 Schmidt', answers: { [QUESTION.id]: 'Ja\0 \ud83c' } });
+    expect((await submit(body)).status).toBe(201);
+    const [stored] = await storedLeads();
+    expect(stored!.name).toBe('Anna Schmidt');
+    expect(stored!.answers).toMatchObject([{ value: 'Ja' }]);
+  });
+
   it('stores hidden values as answers and never refuses a request because of them', async () => {
     const hidden = {
       ...QUESTION,

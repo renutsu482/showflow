@@ -468,6 +468,27 @@ describe('widget form', () => {
       expect(vi.mocked(deps.submit).mock.calls[0]![0].answers).not.toHaveProperty('f_budget001');
     });
 
+    it.each(['preferredDate', 'timeWindow'])(
+      'offers the changed form when the API asks for a field that is not shown (%s)',
+      async (path) => {
+        setup({
+          config: { ...config, fields },
+          submit: vi.fn(async () => ({
+            ok: false as const,
+            status: 400,
+            code: 'validation_error',
+            fields: [{ path }],
+          })),
+        });
+        fillValid();
+        choose('Landhaus');
+        await submitForm();
+        const alert = root.querySelector('[role="alert"]')!;
+        expect(alert.textContent).toContain(MESSAGES.de.formChanged);
+        expect(alert.querySelector('button')).not.toBeNull();
+      },
+    );
+
     it('starts with the fields for restored input', () => {
       const typed = new FormData();
       typed.set('f_style0001', 'Modern');

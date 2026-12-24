@@ -107,12 +107,15 @@ export const formRecipientsBodySchema = z.object({
 
 // --- Lead intake ------------------------------------------------------------------
 
+/** Drops what PostgreSQL cannot store and nobody can see or type: NUL and half emojis. */
+export const storable = (value: string) => value.replace(/[\0\p{Cs}]/gu, '');
+
 const optionalText = (max: number) =>
   z
     .string()
     .max(max * 4)
     .nullish()
-    .transform((value) => value?.trim().slice(0, max) || null);
+    .transform((value) => (value && storable(value).trim().slice(0, max)) || null);
 
 export const attributionSchema = z.object({
   utmSource: optionalText(200),
@@ -169,7 +172,7 @@ export const leadIntakeBodySchema = z.object({
    * in here may refuse the request.
    */
   hidden: z.record(z.string(), z.unknown()).catch({}),
-  name: z.string().trim().min(1).max(200),
+  name: z.string().transform(storable).pipe(z.string().trim().min(1).max(200)),
   email: emailSchema,
   phone: phoneInputSchema,
   consents: z.object({

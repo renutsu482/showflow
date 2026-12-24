@@ -203,8 +203,9 @@ function conditionError({ id, showIf }: FormField, fields: FormField[]): string 
   if (!showIf) return undefined;
   const source = conditionSources(fields, id).find((f) => f.id === showIf.fieldId);
   if (!source) return 'forms.errors.condition';
-  const known = conditionValues(source);
-  return showIf.values.length > 0 && showIf.values.every((v) => known.includes(v))
+  // As they are saved: an option that was emptied is gone.
+  const known = conditionValues({ ...source, options: filledOptions(source) });
+  return showIf.values.length > 0 && showIf.values.every((v) => known.includes(v.trim()))
     ? undefined
     : 'forms.errors.conditionValues';
 }

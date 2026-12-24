@@ -19,6 +19,7 @@ import {
   type QueueName,
 } from './jobs/queue.js';
 import { createLogger } from './lib/logger.js';
+import { withoutValues } from './lib/safe-error.js';
 import { createMailer } from './mail/mailer.js';
 import { createConsoleSms } from './sms/provider.js';
 import { deliverWebhook } from './webhooks/deliver.js';
@@ -55,7 +56,8 @@ async function work<N extends QueueName>(
         await handler(job.data);
       } catch (err) {
         logger.error({ err, queue: name, jobId: job.id }, 'job failed');
-        throw err;
+        // The queue stores the error with the job.
+        throw withoutValues(err);
       }
     },
   );

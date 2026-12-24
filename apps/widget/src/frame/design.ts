@@ -44,11 +44,15 @@ export function applyDesign(design: FormDesign, accent: string): void {
   );
   const ownAccent = accent.toLowerCase() !== DEFAULT_ACCENT.toLowerCase();
 
+  const tint = mix(accent, 0.12, background);
+
   const variables: Record<string, string> = {
     ...((own || ownAccent) && {
       '--color-accent': accent,
       '--color-accent-hover': mix(accent, 0.85, '#000000'),
-      '--color-accent-tint': mix(accent, 0.12, background),
+      '--color-accent-tint': tint,
+      // Black or white can always be read, whatever the tint does to the text color.
+      '--color-chosen': readable(tint, '#000000', accent, text, '#ffffff'),
       '--color-link': readable(background, text, accent),
     }),
     ...(own && {

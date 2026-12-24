@@ -1,11 +1,14 @@
 import { Writable } from 'node:stream';
 
+import { sql } from 'drizzle-orm';
+import { drizzle } from 'drizzle-orm/node-postgres';
 import express from 'express';
-import { pino } from 'pino';
+import type { Pool } from 'pg';
 import request from 'supertest';
 import { describe, expect, it } from 'vitest';
 
-import { createHttpLogger, REDACT_PATHS } from './logger.js';
+import { createHttpLogger, createLogger } from './logger.js';
+import { withoutValues } from './safe-error.js';
 
 function capture() {
   const lines: Record<string, unknown>[] = [];
@@ -17,12 +20,26 @@ function capture() {
       done();
     },
   });
-  const logger = pino(
-    { level: 'info', redact: { paths: REDACT_PATHS, censor: '[redacted]' } },
-    stream,
-  );
-  return { logger, lines };
+  return { logger: createLogger({ level: 'info' }, stream), lines };
 }
+
+/** What Drizzle throws when the database refuses the query. */
+async function failedQuery(cause: Error): Promise<unknown> {
+  const client = { query: () => Promise.reject(cause) } as unknown as Pool;
+  return drizzle({ client })
+    .execute(sql`insert into leads (name, answers) values (${'Anna Schmidt'}, ${'hidden-42'})`)
+    .then(
+      () => undefined,
+      (err: unknown) => err,
+    );
+}
+const refused = () =>
+  Object.assign(new Error('invalid input syntax: "Anna Schmidt"'), {
+    severity: 'ERROR',
+    code: '22P02',
+    table: 'leads',
+    detail: 'Failing row contains (Anna Schmidt, hidden-42).',
+  });
 
 describe('logging', () => {
   it('redacts passwords, emails, phones, cookies and authorization headers', () => {
@@ -41,6 +58,34 @@ describe('logging', () => {
       expect(out).not.toContain(secret);
     }
     expect(out).toContain('Anna');
+  });
+
+  it('logs failed queries without their values', async () => {
+    const { logger, lines } = capture();
+    const err = await failedQuery(refused());
+    const app = express();
+    app.use(createHttpLogger(logger));
+    app.get('/x', (req, res) => {
+      req.log.error({ err }, 'unhandled error');
+      res.status(500).end();
+    });
+    await request(app).get('/x');
+    logger.error({ err: new Error('job', { cause: err }) }, 'job failed');
+    logger.error({ err: refused() }, 'job failed');
+
+    const out = JSON.stringify(lines);
+    expect(out).not.toMatch(/Anna|hidden-42/);
+    expect(out).toContain('insert into leads (name, answers) values ($1, $2)');
+    expect(out.match(/22P02, leads/g)!.length).toBeGreaterThanOrEqual(3);
+    expect(out).toContain('logger.test');
+  });
+
+  it('keeps the reason of a lost connection and leaves other errors alone', async () => {
+    const err = withoutValues(await failedQuery(new Error('connect ECONNREFUSED'))) as Error;
+    expect(err.message).toContain('connect ECONNREFUSED');
+    expect(`${err.message}${err.stack}`).not.toMatch(/Anna|hidden-42/);
+    const other = new Error('mail server is down');
+    expect(withoutValues(other)).toBe(other);
   });
 
   it('puts the request id on every request log line and redacts headers', async () => {

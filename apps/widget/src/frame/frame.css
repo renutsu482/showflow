@@ -4,6 +4,8 @@
 /* A form's own design replaces these, see design.ts. */
 :root {
   --color-link: var(--color-accent);
+  /* Text on the accent tint. */
+  --color-chosen: var(--color-accent);
   --color-error: var(--color-danger);
   --color-placeholder: var(--color-text-secondary);
   --field-background: var(--color-bg-surface);
@@ -272,7 +274,7 @@ a:focus-visible {
 .choice input:checked + span {
   border-color: var(--color-link);
   background: var(--color-accent-tint);
-  color: var(--color-link);
+  color: var(--color-chosen);
 }
 
 .choice input:focus-visible + span {

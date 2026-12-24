@@ -27,6 +27,11 @@ describe('widget loader', () => {
     expect(resize('100vw')).toBe('480px');
   });
 
+  it('shows very long forms in full', () => {
+    receive({ type: WIDGET_MESSAGE.resize, height: 24_000.4 });
+    expect(frame.style.height).toBe('24001px');
+  });
+
   it('tells the website first, then goes to the address of the form', () => {
     vi.mocked(goTo).mockClear();
     const order: string[] = [];

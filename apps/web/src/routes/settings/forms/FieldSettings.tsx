@@ -265,9 +265,11 @@ function ConditionSettings({
                 onChange({
                   showIf: {
                     ...showIf,
-                    values: e.target.checked
-                      ? [...values, option.de]
-                      : values.filter((v) => v !== option.de),
+                    // An emptied option has no checkbox to take it out with.
+                    values: [
+                      ...values.filter((v) => v && v !== option.de),
+                      ...(e.target.checked ? [option.de] : []),
+                    ],
                   },
                 })
               }

@@ -153,6 +153,12 @@ describe('form draft', () => {
       expect(error(moveField(fields, target, 0))).toBe('forms.errors.condition');
     });
 
+    it('reports an option that was emptied', () => {
+      const emptied = setOptions(fields, '', 'Küche');
+      expect(error(emptied)).toBe('forms.errors.conditionValues');
+      expect(error(setOptions(emptied, 'Bad ', 'Küche'))).toBeUndefined();
+    });
+
     it('sends trimmed answers', () => {
       const body = toBody({ ...toDraft(FORM), fields: setOptions(fields, 'Bad ', 'Küche') });
       expect(condition(body.fields)!.values).toEqual(['Bad']);

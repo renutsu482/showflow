@@ -97,6 +97,16 @@ describe('leadIntakeBodySchema', () => {
     expect(body.attribution.landingPage).toHaveLength(2000);
   });
 
+  it('drops characters the database cannot store', () => {
+    const parsed = leadIntakeBodySchema.parse({
+      ...valid,
+      name: 'Anna\0 Schmidt \ud83c',
+      interest: 'K\0üche 🍂',
+    });
+    expect(parsed).toMatchObject({ name: 'Anna Schmidt', interest: 'Küche 🍂' });
+    expect(leadIntakeBodySchema.safeParse({ ...valid, name: '\0' }).success).toBe(false);
+  });
+
   it('rejects letters in the phone number and malformed dates', () => {
     expect(leadIntakeBodySchema.safeParse({ ...valid, phone: 'call me' }).success).toBe(false);
     expect(leadIntakeBodySchema.safeParse({ ...valid, preferredDate: '21.12.2026' }).success).toBe(

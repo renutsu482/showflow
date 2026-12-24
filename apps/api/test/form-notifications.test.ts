@@ -15,7 +15,12 @@ import {
   userLocationScopes,
   users,
 } from '../src/db/schema.js';
-import { dispatchLead, sendNotification, type WorkerDeps } from '../src/jobs/handlers.js';
+import {
+  dispatchLead,
+  escalateLead,
+  sendNotification,
+  type WorkerDeps,
+} from '../src/jobs/handlers.js';
 import { createMemoryQueue } from '../src/jobs/queue.js';
 import { createLogger } from '../src/lib/logger.js';
 import { createMemoryMailer } from '../src/mail/mailer.js';
@@ -213,6 +218,41 @@ describeDb('form notifications', () => {
       .where(eq(leads.id, job.leadId));
     await dispatchLead(deps, job);
     expect(await copies(job.leadId)).toEqual(['tom@weber.example email sent']);
+  });
+
+  it('replaces a waiting copy when a user moves the request', async () => {
+    const s = await setup();
+    await choose(s, s.tom.membership.id);
+    const job = await createLead(s, s.hamburg.id);
+    const { deps, sendAll, mailer } = worker();
+    await dispatchLead(deps, job);
+    const owner = api(ctx, await login(ctx, 'jonas@weber.example'));
+    const moved = await owner.patch(`/leads/${job.leadId}`).send({ locationId: s.berlin.id });
+    expect(moved.status).toBe(200);
+    await dispatchLead(deps, job);
+    await sendAll();
+    // Berlin has no lead contact, so only the owner is told and Tom gets one new copy.
+    expect(await copies(job.leadId)).toEqual([
+      'tom@weber.example email cancelled',
+      'tom@weber.example email sent',
+    ]);
+    expect(mailer.messages.filter((m) => m.to === 'tom@weber.example')).toHaveLength(1);
+  });
+
+  it('still escalates to someone who got a copy', async () => {
+    const s = await setup();
+    await choose(s, s.tom.membership.id);
+    const job = await createLead(s, s.hamburg.id);
+    const { deps, sendAll, mailer } = worker();
+    await dispatchLead(deps, job);
+    await ctx.owner.db
+      .update(leads)
+      .set({ escalationDueAt: new Date(Date.now() - 1000) })
+      .where(eq(leads.id, job.leadId));
+    await escalateLead(deps, job);
+    await sendAll();
+    const mails = mailer.messages.filter((m) => m.to === 'tom@weber.example');
+    expect(mails.map((m) => m.text.includes('/ack'))).toEqual([false, true]);
   });
 
   it("writes the customer with the form's own texts", async () => {

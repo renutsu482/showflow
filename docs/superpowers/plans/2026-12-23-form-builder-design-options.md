@@ -184,4 +184,4 @@ export const DEFAULT_DESIGN: FormDesign; // today's look
 
 ### Final review
 
-- [ ] One independent review of the whole branch against spec and Review Focus; fix important findings; update `CLAUDE.md` with the deploy note (back up, stop API and worker, `pnpm db:migrate`, start). Push, CI, `main`.
+- [x] One independent review of the whole branch against spec and Review Focus; fix important findings; update `CLAUDE.md` with the deploy note (back up, stop API and worker, `pnpm db:migrate`, start). Push, CI, `main`.

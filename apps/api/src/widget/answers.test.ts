@@ -122,6 +122,14 @@ describe('readAnswers', () => {
     expect([fits('textarea', 2000), fits('textarea', 2001)]).toEqual([true, false]);
   });
 
+  it('drops characters the database cannot store', () => {
+    const fields = [...DEFAULT_FORM_FIELDS, question('f_comment1', 'textarea')];
+    expect(readAnswers(fields, { f_comment1: 'Zeile 1\nZeile\0 2 \ud83c' })).toMatchObject({
+      answers: [{ value: 'Zeile 1\nZeile 2' }],
+    });
+    expect(readAnswers(fields, { f_comment1: '\0' })).toEqual({ ok: true, answers: [] });
+  });
+
   it('takes hidden values, else the default, and never refuses them', () => {
     const fields = [
       question('f_hidden001', 'hidden', { param: 'campaign_id', defaultValue: 'web' }),

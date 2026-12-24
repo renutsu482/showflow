@@ -1,7 +1,9 @@
 import { randomUUID } from 'node:crypto';
 
-import { pino, type Logger } from 'pino';
+import { pino, type DestinationStream, type Logger } from 'pino';
 import { pinoHttp, type HttpLogger } from 'pino-http';
+
+import { withoutValues } from './safe-error.js';
 
 const SENSITIVE_KEYS = [
   'password',
@@ -21,10 +23,25 @@ export const REDACT_PATHS = [
   ...SENSITIVE_KEYS.flatMap((key) => [key, `*.${key}`, `*.*.${key}`, `*.*.*.${key}`]),
 ];
 
-export function createLogger(options: { level: string; pretty?: boolean }): Logger {
-  return pino({
+/** Redaction works on keys only, so values inside error messages are removed here. */
+const serializeError = (err: unknown) => {
+  // pino-http hands over an error that is serialized already, with the original in `raw`.
+  const original = (err as { raw?: unknown } | null | undefined)?.raw ?? err;
+  return pino.stdSerializers.err(withoutValues(original) as Error);
+};
+
+export function createLogger(
+  options: { level: string; pretty?: boolean },
+  stream?: DestinationStream,
+): Logger {
+  const config = {
     level: options.level,
     redact: { paths: REDACT_PATHS, censor: '[redacted]' },
+    serializers: { err: serializeError },
+  };
+  if (stream) return pino(config, stream);
+  return pino({
+    ...config,
     ...(options.pretty
       ? { transport: { target: 'pino-pretty', options: { translateTime: 'SYS:standard' } } }
       : {}),
@@ -56,6 +73,7 @@ export function createHttpLogger(logger: Logger): HttpLogger {
       return 'info';
     },
     serializers: {
+      err: serializeError,
       // Only method and path; query strings may carry tokens.
       req: (req: { id: unknown; method: string; url: string }) => ({
         id: req.id,
