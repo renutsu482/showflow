@@ -61,6 +61,7 @@ There is no "first to respond wins" mechanism.
 - Phase 5 – Leads workspace: table view with filters and sort, kanban by status, record drawer with timeline, status changes, appointment calendar per branch.
 - Phase 6 – Overview dashboard: KPI row, funnel (requests → appointments → visited → sales, split by paid/organic/direct), channels table, branches table with response time, recent leads; filters for date range, branch, channel and type.
 - Phase 9 – Sales import: sales from CSV or webhook, matched to requests, revenue in the overview.
+- Phase 10 – Going live (approved 2026-12-25): production images, real SMS, backups, monitoring, setup guide.
 - Later (do NOT start): follow-up alerts, reminders, reports, simple form builder, Google Ads offline conversions, Meta Conversions API, OAuth ad-account linking, billing.
 
 ## Change log
@@ -151,3 +152,9 @@ Approved by the user on 2026-12-25 with the recommended answers: customer data f
 - Webhook settings, review, revenue and the sales in the request drawer were looked at in a browser with the real API and database on 2026-12-25 (desktop and 375 px). Not tested yet: a CSV upload against the real API, a real phone, Safari, Firefox.
 - Deploy note: run `pnpm db:migrate` (`0016` and `0017` only add tables, columns and a function).
 - **Open for the user:** a lawyer should check the DSGVO basis for comparing buyers' contact data with requests.
+
+### Phase 10: going live (in progress)
+Approved by the user on 2026-12-25: one server in Germany with Docker Compose (Hetzner VM), Brevo for mail, seven.io for SMS. Branch `phase-10-deploy`.
+
+- **Done:** `Dockerfile`, `deploy/` (compose, Caddy, backup, restore, check and update scripts, guide in `deploy/README.md`), seven.io provider (`SMS_PROVIDER=seven`), a CI job that starts the production images and restores a backup.
+- **Left for the user:** server, domain and provider accounts; Impressum, privacy policy, processing agreements; the acceptance test on the server.

@@ -1,0 +1,22 @@
+# One domain for everything: the web app, and the API with the widget under /api.
+{$DOMAIN} {
+	encode zstd gzip
+
+	handle_path /api/* {
+		# The API sets its own security headers; the widget form must stay frameable.
+		reverse_proxy api:3001
+	}
+
+	handle {
+		header {
+			Strict-Transport-Security "max-age=31536000; includeSubDomains"
+			X-Content-Type-Options nosniff
+			X-Frame-Options DENY
+			# Invitation, reset and acknowledge links carry a token in the address.
+			Referrer-Policy no-referrer
+		}
+		root * /srv
+		try_files {path} /index.html
+		file_server
+	}
+}

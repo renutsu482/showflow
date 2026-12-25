@@ -1,0 +1,117 @@
+# Production services on one server. Run from the repository root:
+#   docker compose -f deploy/compose.yml --env-file deploy/.env up -d --build
+name: showflow
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: 10m
+    max-file: '10'
+
+x-app: &app
+  image: showflow-app
+  build:
+    context: ..
+    target: app
+  logging: *logging
+
+x-app-env: &app-env
+  DATABASE_URL: postgres://showflow_app:${APP_DB_PASSWORD:?}@postgres:5432/showflow
+  APP_BASE_URL: https://${DOMAIN:?}
+  PUBLIC_API_URL: https://${DOMAIN:?}/api
+  TRUST_PROXY: '1'
+  FORM_TOKEN_SECRET: ${FORM_TOKEN_SECRET:?}
+  WEBHOOK_SIGNING_KEY: ${WEBHOOK_SIGNING_KEY:?}
+  MAIL_TRANSPORT: ${MAIL_TRANSPORT:-smtp}
+  MAIL_FROM: ${MAIL_FROM:?}
+  SMTP_HOST: ${SMTP_HOST:-}
+  SMTP_PORT: ${SMTP_PORT:-587}
+  SMTP_SECURE: ${SMTP_SECURE:-false}
+  SMTP_USER: ${SMTP_USER:-}
+  SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+  SMS_PROVIDER: ${SMS_PROVIDER:-console}
+  SEVEN_API_KEY: ${SEVEN_API_KEY:-}
+  SMS_SENDER: ${SMS_SENDER:-Showflow}
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: showflow
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+      POSTGRES_DB: showflow
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:?}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ../docker/postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      # Over TCP: the temporary server of the first start does not listen there.
+      test: ['CMD-SHELL', 'pg_isready -h 127.0.0.1 -U showflow -d showflow']
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    logging: *logging
+
+  # Applies the migrations on every start. The only service with the owner's connection:
+  # also used for the admin commands (tenant:create, audit:purge).
+  migrate:
+    <<: *app
+    command: ['node', 'dist/cli/migrate.js']
+    environment:
+      <<: *app-env
+      DATABASE_MIGRATION_URL: postgres://showflow:${POSTGRES_PASSWORD:?}@postgres:5432/showflow
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  api:
+    <<: *app
+    restart: unless-stopped
+    environment: *app-env
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - fetch('http://127.0.0.1:3001/ready').then((r) => process.exit(r.ok ? 0: 1), () => process.exit(1))
+      interval: 10s
+      timeout: 5s
+      retries: 6
+
+  worker:
+    <<: *app
+    restart: unless-stopped
+    command: ['node', 'dist/worker.js']
+    environment: *app-env
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  web:
+    image: showflow-web
+    build:
+      context: ..
+      target: web
+    restart: unless-stopped
+    environment:
+      DOMAIN: ${DOMAIN:?}
+    ports:
+      - '80:80'
+      - '443:443'
+      - '443:443/udp'
+    volumes:
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      api:
+        condition: service_healthy
+    logging: *logging
+
+volumes:
+  postgres-data:
+  caddy-data:
+  caddy-config:

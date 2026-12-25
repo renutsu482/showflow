@@ -398,6 +398,11 @@ All configuration comes from environment variables (12-factor). `.env.example` l
 variable; copy it to `.env` (gitignored). The API validates its environment with zod on startup
 and refuses to start on invalid values.
 
+## Production
+
+Docker Compose on one server, with HTTPS, encrypted backups and monitoring: see
+[deploy/README.md](deploy/README.md).
+
 ## Notes
 
 - TypeScript is pinned to 6.0.x because `typescript-eslint` does not support TypeScript 7 yet.

@@ -79,8 +79,9 @@ const envSchema = z
     /** A request with the same email or phone within this window is a duplicate. */
     DUPLICATE_WINDOW_DAYS: z.coerce.number().int().min(1).max(3650).default(90),
 
-    /** SMS delivery. Only the console provider exists so far; a real one follows with hosting. */
-    SMS_PROVIDER: z.enum(['console']).default('console'),
+    /** SMS delivery; "console" only writes to the log. */
+    SMS_PROVIDER: z.enum(['console', 'seven']).default('console'),
+    SEVEN_API_KEY: z.string().optional(),
     /** Sender name or number shown on the recipient's phone. */
     SMS_SENDER: z.string().min(1).max(11).default('Showflow'),
     /**
@@ -100,6 +101,13 @@ const envSchema = z
         code: 'custom',
         path: ['NOTIFY_ACTIVE_TO_HOUR'],
         message: 'Must be later than NOTIFY_ACTIVE_FROM_HOUR',
+      });
+    }
+    if (env.SMS_PROVIDER === 'seven' && !env.SEVEN_API_KEY) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['SEVEN_API_KEY'],
+        message: 'Required with SMS_PROVIDER=seven',
       });
     }
     for (const key of ['FORM_TOKEN_SECRET', 'WEBHOOK_SIGNING_KEY'] as const) {

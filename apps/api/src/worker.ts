@@ -21,7 +21,7 @@ import {
 import { createLogger } from './lib/logger.js';
 import { withoutValues } from './lib/safe-error.js';
 import { createMailer } from './mail/mailer.js';
-import { createConsoleSms } from './sms/provider.js';
+import { createConsoleSms, createSevenSms } from './sms/provider.js';
 import { deliverWebhook } from './webhooks/deliver.js';
 import { createWebhookPost } from './webhooks/post.js';
 
@@ -37,7 +37,10 @@ const deps: WorkerDeps = {
   env,
   db: dbHandle.db,
   mailer: createMailer(env, logger),
-  sms: createConsoleSms(logger, env.SMS_SENDER),
+  sms:
+    env.SMS_PROVIDER === 'seven'
+      ? createSevenSms(env.SEVEN_API_KEY!, env.SMS_SENDER)
+      : createConsoleSms(logger, env.SMS_SENDER),
   jobs: createPgBossQueue(boss),
   postWebhook: createWebhookPost(),
   logger,

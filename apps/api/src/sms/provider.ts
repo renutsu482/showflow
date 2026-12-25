@@ -6,7 +6,7 @@ export interface SmsMessage {
   text: string;
 }
 
-/** Sends text messages. A real provider (EU) is added together with the hosting decision. */
+/** Sends text messages. */
 export interface SmsProvider {
   /** Resolves with the provider's message id once the provider accepted the message. */
   send(message: SmsMessage): Promise<{ id: string }>;
@@ -20,6 +20,39 @@ export function createConsoleSms(logger: Logger, sender: string): SmsProvider {
       counter += 1;
       logger.info({ sender }, `[sms] ${message.text}`);
       return { id: `console-${counter}` };
+    },
+  };
+}
+
+/**
+ * seven.io (Germany). Errors carry only the provider's code: they are stored with the job
+ * and must not contain the number or the text.
+ */
+export function createSevenSms(
+  apiKey: string,
+  sender: string,
+  post: typeof fetch = fetch,
+): SmsProvider {
+  return {
+    async send({ to, text }) {
+      const res = await post('https://gateway.seven.io/api/sms', {
+        method: 'POST',
+        headers: { 'X-Api-Key': apiKey, Accept: 'application/json' },
+        body: new URLSearchParams({ to, from: sender, text }),
+        signal: AbortSignal.timeout(10_000),
+      });
+      if (!res.ok) throw new Error(`SMS provider answered ${res.status}`);
+      // A refused key is answered with a bare code instead of an object.
+      const body = (await res.json()) as {
+        success?: string;
+        messages?: Array<{ id?: string | null; success?: boolean; error?: string | null }>;
+      };
+      const [message] = body.messages ?? [];
+      if (body.success !== '100' || !message?.success || !message.id) {
+        const code = message?.error ?? body.success ?? String(body);
+        throw new Error(`SMS provider refused the message (${code})`);
+      }
+      return { id: String(message.id) };
     },
   };
 }
