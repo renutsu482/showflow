@@ -1,8 +1,9 @@
 import { and, asc, eq, sql } from 'drizzle-orm';
+import request from 'supertest';
 import { expect, it } from 'vitest';
 
 import { withContext } from '../src/db/client.js';
-import { leadEvents, leads, saleImports, sales } from '../src/db/schema.js';
+import { leadEvents, leads, saleImports, sales, salesKeys } from '../src/db/schema.js';
 import {
   api,
   createLocation,
@@ -251,6 +252,43 @@ describeDb('sales import', () => {
         .from(sales)
         .where(and(eq(sales.tenantId, s.weber.tenant.id), eq(sales.orderRef, 'X'))),
     ).toEqual([]);
+  });
+
+  it('accepts sales by webhook only with the current key', async () => {
+    const s = await setup();
+    const anna = await s.request(ANNA, '2026-06-01');
+    const hook = (key: string | null, rows: object[] = [row('W-1', { email: ANNA.email })]) => {
+      const req = request(ctx.app).post('/hooks/sales');
+      if (key) req.set('Authorization', `Bearer ${key}`);
+      return req.send({ rows });
+    };
+    const newKey = async () => {
+      const res = await s.manager.post('/sales/webhook/key');
+      expect(res.status).toBe(201);
+      return res.body.key as string;
+    };
+
+    expect((await hook(null)).status).toBe(401);
+    const first = await newKey();
+    const second = await newKey();
+    expect((await hook(first)).status).toBe(401);
+    expect((await hook('wrong')).status).toBe(401);
+    expect((await hook(second, [])).status).toBe(400);
+
+    const res = await hook(second);
+    expect(res.status).toBe(201);
+    expect(res.body.import).toMatchObject({ created: 1, matched: 1 });
+    expect(await s.statusOf(anna.id)).toBe('sale');
+    const list = await s.manager.get('/sales/imports');
+    expect(list.body.imports[0]).toMatchObject({ source: 'webhook', createdByName: null });
+    expect(JSON.stringify(await ctx.owner.db.select().from(salesKeys))).not.toContain(second);
+
+    await createTenant(ctx, 'Möbelhaus Brandt', 'brandt');
+    const stranger = api(ctx, await login(ctx, 'katrin@brandt.example'));
+    expect((await stranger.get('/sales/webhook')).body.keyCreatedAt).toBeNull();
+    await createMember(ctx, s.weber, 'mara@weber.example', 'marketing');
+    const marketing = api(ctx, await login(ctx, 'mara@weber.example'));
+    expect((await marketing.post('/sales/webhook/key')).status).toBe(403);
   });
 
   it('takes 5,000 rows at once', async () => {

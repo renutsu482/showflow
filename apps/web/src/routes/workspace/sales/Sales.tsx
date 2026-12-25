@@ -14,6 +14,7 @@ import { QueryState } from '../../../components/QueryState';
 import { formatCurrency, formatDate, formatDateTime, formatNumber } from '../../../i18n/format';
 import { LeadStatusChip } from '../leads/LeadBits';
 import { ImportFile } from './ImportFile';
+import { SalesWebhook } from './SalesWebhook';
 import styles from './sales.module.css';
 
 const MAX_FILE_BYTES = 5 * 1024 * 1024;
@@ -86,6 +87,9 @@ export function Sales() {
         </Section>
         <Reviews />
         <History />
+        <Section title={t('sales.webhook.title')}>
+          <SalesWebhook />
+        </Section>
       </div>
     </Page>
   );
@@ -180,7 +184,7 @@ function History() {
       id: 'by',
       header: t('sales.history.by'),
       muted: true,
-      cell: (row) => row.createdByName ?? '–',
+      cell: (row) => (row.source === 'webhook' ? 'Webhook' : (row.createdByName ?? '–')),
     },
     count('created'),
     count('updated'),

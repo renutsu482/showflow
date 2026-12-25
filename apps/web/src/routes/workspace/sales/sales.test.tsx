@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { makeMe, mockApi, ok, renderApp } from '../../../test/utils';
 
 const COUNTS = {
+  source: 'csv',
   total: 2,
   created: 2,
   updated: 0,
@@ -51,6 +52,7 @@ function setup(more: Parameters<typeof mockApi>[0] = {}) {
     'GET /auth/me': ok(makeMe('manager')),
     'GET /sales/imports': ok({ imports: [IMPORT] }),
     'GET /sales/review': ok({ total: 0, sales: [] }),
+    'GET /sales/webhook': ok({ url: 'https://api.example/hooks/sales', keyCreatedAt: null }),
     ...more,
   });
   renderApp('/sales');
@@ -129,5 +131,23 @@ describe('sales', () => {
     renderApp('/sales');
     expect(await screen.findByRole('heading', { name: 'Kein Zugriff' })).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Verkäufe' })).not.toBeInTheDocument();
+  });
+
+  it('shows a new webhook key once and asks before replacing one', async () => {
+    const user = userEvent.setup();
+    const { calls } = setup({
+      'GET /sales/webhook': ok({
+        url: 'https://api.example/hooks/sales',
+        keyCreatedAt: '2026-12-20T10:00:00Z',
+      }),
+      'POST /sales/webhook/key': { status: 201, body: { key: 'secret-key-1' } },
+    });
+    expect(await screen.findByText('POST https://api.example/hooks/sales')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Neuen Schlüssel erstellen' }));
+    expect(calls.some((c) => c.method === 'POST')).toBe(false);
+
+    const dialog = await screen.findByRole('alertdialog');
+    await user.click(within(dialog).getByRole('button', { name: 'Neuen Schlüssel erstellen' }));
+    expect(await screen.findByText('secret-key-1')).toBeInTheDocument();
   });
 });

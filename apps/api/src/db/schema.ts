@@ -643,6 +643,8 @@ export const saleImports = pgTable(
       .references(() => tenants.id, { onDelete: 'cascade' }),
     createdByUserId: uuid().references(() => users.id, { onDelete: 'set null' }),
     fileName: text(),
+    /** Uploaded by a user, or sent to the incoming webhook. */
+    source: text().$type<'csv' | 'webhook'>().notNull().default('csv'),
     counts: jsonb().$type<SaleImportCounts>().notNull(),
     changes: jsonb().$type<SaleChange[]>().notNull().default([]),
     undoneAt: timestamp({ withTimezone: true }),
@@ -700,4 +702,7 @@ export const salesKeys = pgTable('sales_keys', {
     .references(() => tenants.id, { onDelete: 'cascade' }),
   /** Random; makes the hashes of erased order numbers useless without the database. */
   salt: text().notNull(),
+  /** Hash of the incoming webhook's key; null until one is created. */
+  keyHash: text().unique(),
+  keyCreatedAt: timestamp({ withTimezone: true }),
 });

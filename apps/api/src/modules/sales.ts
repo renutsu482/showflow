@@ -4,12 +4,14 @@ import express, { Router, type RequestHandler } from 'express';
 
 import { writeAudit } from '../audit/audit.js';
 import { withContext } from '../db/client.js';
-import { leads, locations, saleImports, sales, users } from '../db/schema.js';
+import { leads, locations, saleImports, sales, salesKeys, users } from '../db/schema.js';
 import { forbidden } from '../lib/errors.js';
 import { parseId } from '../lib/http.js';
+import { generateToken, hashToken } from '../lib/tokens.js';
 import { dbContext, requireAuth, tenantContext } from '../middleware/auth.js';
-import { importSales, reviewSale, undoImport } from '../sales/import.js';
+import { importSales, lockSales, reviewSale, undoImport } from '../sales/import.js';
 import type { AppDeps } from '../types.js';
+import { SALES_HOOK_PATH } from './sales-webhook.js';
 
 /** Its body is larger than the app's limit, see app.ts. */
 export const SALES_IMPORT_PATH = '/sales/imports';
@@ -56,6 +58,7 @@ export function salesRouter(deps: AppDeps): Router {
         .select({
           id: saleImports.id,
           fileName: saleImports.fileName,
+          source: saleImports.source,
           counts: saleImports.counts,
           createdByName: users.name,
           createdAt: saleImports.createdAt,
@@ -75,6 +78,39 @@ export function salesRouter(deps: AppDeps): Router {
         canUndo: row.id === latest,
       })),
     });
+  });
+
+  router.get('/sales/webhook', auth, manage, async (req, res) => {
+    const ctx = tenantContext(req);
+    const [key] = await withContext(db, dbContext(ctx), (tx) =>
+      tx
+        .select({ createdAt: salesKeys.keyCreatedAt })
+        .from(salesKeys)
+        .where(eq(salesKeys.tenantId, ctx.tenantId)),
+    );
+    res.json({
+      url: `${deps.env.PUBLIC_API_URL}${SALES_HOOK_PATH}`,
+      keyCreatedAt: key?.createdAt ?? null,
+    });
+  });
+
+  /** Creates the webhook's key; the one before stops working. It is shown this once. */
+  router.post('/sales/webhook/key', auth, manage, async (req, res) => {
+    const ctx = tenantContext(req);
+    const key = generateToken();
+    await withContext(db, dbContext(ctx), async (tx) => {
+      await lockSales(tx, ctx.tenantId);
+      await tx
+        .update(salesKeys)
+        .set({ keyHash: hashToken(key), keyCreatedAt: new Date() })
+        .where(eq(salesKeys.tenantId, ctx.tenantId));
+      await writeAudit(tx, req.auditContext, {
+        tenantId: ctx.tenantId,
+        actorUserId: ctx.userId,
+        action: 'sales.webhook_key_created',
+      });
+    });
+    res.status(201).json({ key });
   });
 
   router.post('/sales/imports/:id/undo', auth, manage, async (req, res) => {

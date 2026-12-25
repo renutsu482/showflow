@@ -322,6 +322,7 @@ export interface SaleImportResult {
 }
 
 export interface SaleImport extends SaleImportResult {
+  source: 'csv' | 'webhook';
   fileName: string | null;
   createdByName: string | null;
   createdAt: string;

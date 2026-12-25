@@ -23,6 +23,7 @@ import { rolesRouter } from './modules/roles.js';
 import { formNotificationsRouter } from './modules/form-notifications.js';
 import { formsRouter } from './modules/forms.js';
 import { SALES_IMPORT_PATH, salesRouter } from './modules/sales.js';
+import { SALES_HOOK_PATH, salesWebhookRouter } from './modules/sales-webhook.js';
 import { webhooksRouter } from './modules/webhooks.js';
 import { widgetRouter } from './modules/widget.js';
 import { healthRouter, readyRouter } from './routes/health.js';
@@ -39,7 +40,8 @@ export function createApp(deps: AppDeps): Express {
   app.use(helmet());
   const json = express.json({ limit: '100kb' });
   // Sales imports are larger; their route reads the body after checking permissions.
-  app.use((req, res, next) => (req.path === SALES_IMPORT_PATH ? next() : json(req, res, next)));
+  const large = new Set([SALES_IMPORT_PATH, SALES_HOOK_PATH]);
+  app.use((req, res, next) => (large.has(req.path) ? next() : json(req, res, next)));
   app.use(cookieParser());
   app.use(auditContextMiddleware);
 
@@ -47,6 +49,8 @@ export function createApp(deps: AppDeps): Express {
   app.use(readyRouter(deps.db));
   // Public widget endpoints: called from customer websites, without a session.
   app.use(widgetRouter(deps));
+  // Called by the store's ERP system with a key instead of a session.
+  app.use(salesWebhookRouter(deps));
 
   app.use(originCheck(env.ALLOWED_ORIGINS));
   app.use(sessionMiddleware(deps));

@@ -331,7 +331,8 @@
       "webhook.deleted": "Webhook deleted",
       "sales.imported": "Sales imported",
       "sales.import_undone": "Sales import undone",
-      "sale.reviewed": "Sale reviewed"
+      "sale.reviewed": "Sale reviewed",
+      "sales.webhook_key_created": "Sales webhook key created"
     },
     "entities": {
       "invitation": "Invitation",
@@ -1043,6 +1044,19 @@
       "title": "Undo this import?",
       "description": "New sales of this import are removed, changed ones get their old values. Requests that became \"sale\" through it get their previous status.",
       "notLatest": "Only the newest import can be undone. Please reload the page."
+    },
+    "webhook": {
+      "title": "Automatically by webhook",
+      "hint": "Your ERP system or an automation can send sales itself. The same rules apply as for the file import.",
+      "noKey": "No key yet. Without a key nothing is accepted.",
+      "keyFrom": "Key created on {{date}}.",
+      "create": "Create key",
+      "replace": "Create new key",
+      "replaceTitle": "Replace the key?",
+      "replaceDescription": "The current key stops working at once. No sales arrive until you enter the new one.",
+      "once": "Copy it now: the key is shown this one time only.",
+      "copy": "Copy key",
+      "copyFailed": "Copying is not possible. Please select it and copy it by hand."
     }
   }
 }

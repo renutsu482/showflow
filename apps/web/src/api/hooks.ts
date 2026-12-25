@@ -662,6 +662,21 @@ export function useSaleReviews() {
   });
 }
 
+export function useSalesWebhook() {
+  return useQuery({
+    queryKey: [...keys.sales, 'webhook'],
+    queryFn: () => api<{ url: string; keyCreatedAt: string | null }>('/sales/webhook'),
+  });
+}
+
+export function useCreateSalesKey() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: () => api<{ key: string }>('/sales/webhook/key', { method: 'POST' }),
+    onSuccess: () => client.invalidateQueries({ queryKey: [...keys.sales, 'webhook'] }),
+  });
+}
+
 /** Imported sales change the status of requests, so every view of them is loaded again. */
 function useSalesMutation<TInput, TResult>(mutationFn: (input: TInput) => Promise<TResult>) {
   const client = useQueryClient();

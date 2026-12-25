@@ -135,6 +135,10 @@ invitation link. Everyone else joins through invitations sent from within the te
 | `GET /leads/:id/export`, `DELETE /leads/:id`        | owner only                  |
 | `GET /appointments`                                 | appointments or leads: view |
 | `POST /appointments`, `PATCH /appointments/:id`     | appointments: edit          |
+| `GET, POST /sales/imports`, `POST …/:id/undo`       | sales (see below)           |
+| `GET /sales/review`, `POST /sales/:id/match`        | sales                       |
+| `GET /sales/webhook`, `POST …/key`                  | sales                       |
+| `POST /hooks/sales`                                 | public (webhook key)        |
 | `GET /overview`                                     | overview: view              |
 
 Errors have the shape `{ "error": { "code", "message", "details"? } }`.
@@ -261,6 +265,27 @@ function isValid(header, rawBody, secret) {
 
 All secrets derive from `WEBHOOK_SIGNING_KEY`: set the same value for API and worker, and keep it.
 Changing it changes every webhook's secret.
+
+## Sales import
+
+The page **Verkäufe** imports the store's sales from a CSV file and matches them to requests.
+Importing, undoing and reviewing need leads: edit, access to personal data and no branch
+restriction (owner, manager).
+
+An ERP system or an automation can send sales instead. Create the key on the same page; it is
+shown once, and a new one ends the old one.
+
+```bash
+curl -X POST "$API_URL/hooks/sales" \
+  -H "Authorization: Bearer $SALES_KEY" -H "Content-Type: application/json" \
+  -d '{"rows":[{"orderNo":"A-1001","amountCents":849900,"soldOn":"2026-12-21",
+       "email":"anna.schmidt@example.com","phone":null,"cancelled":false}]}'
+```
+
+`amountCents` is the net amount in euro cents. `email`, `phone` and `cancelled` are optional.
+Email and phone are only compared with the requests and not stored. A known `orderNo` updates the
+sale. At most 5,000 rows and 3 MB per call, 300 calls per 15 minutes. The answer is `201` with the
+counts, `401` without a valid key, `400` when a row is wrong (then nothing is imported).
 
 ## Notifications and escalation
 

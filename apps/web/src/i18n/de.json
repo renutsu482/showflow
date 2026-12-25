@@ -331,7 +331,8 @@
       "webhook.deleted": "Webhook gelöscht",
       "sales.imported": "Verkäufe importiert",
       "sales.import_undone": "Verkaufsimport rückgängig gemacht",
-      "sale.reviewed": "Verkauf geprüft"
+      "sale.reviewed": "Verkauf geprüft",
+      "sales.webhook_key_created": "Webhook-Schlüssel für Verkäufe erstellt"
     },
     "entities": {
       "invitation": "Einladung",
@@ -1043,6 +1044,19 @@
       "title": "Import rückgängig machen?",
       "description": "Neue Verkäufe dieses Imports werden entfernt, geänderte erhalten ihre alten Werte. Anfragen, die dadurch auf „Verkauf“ standen, bekommen ihren vorherigen Status.",
       "notLatest": "Es kann nur der neueste Import rückgängig gemacht werden. Bitte laden Sie die Seite neu."
+    },
+    "webhook": {
+      "title": "Automatisch per Webhook",
+      "hint": "Ihr ERP-System oder eine Automation kann Verkäufe selbst senden. Es gelten dieselben Regeln wie beim Datei-Import.",
+      "noKey": "Noch kein Schlüssel. Ohne Schlüssel wird nichts angenommen.",
+      "keyFrom": "Schlüssel erstellt am {{date}}.",
+      "create": "Schlüssel erstellen",
+      "replace": "Neuen Schlüssel erstellen",
+      "replaceTitle": "Schlüssel ersetzen?",
+      "replaceDescription": "Der bisherige Schlüssel gilt sofort nicht mehr. Bis Sie den neuen eintragen, kommen keine Verkäufe an.",
+      "once": "Jetzt kopieren: Der Schlüssel wird nur dieses eine Mal angezeigt.",
+      "copy": "Schlüssel kopieren",
+      "copyFailed": "Kopieren nicht möglich. Bitte markieren und von Hand kopieren."
     }
   }
 }

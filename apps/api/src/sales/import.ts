@@ -54,7 +54,7 @@ const erasedRef = (salt: string, orderNo: string) =>
   `sha256:${createHash('sha256').update(`${salt}\n${orderNo}`).digest('hex')}`;
 
 /** Locks the tenant's sales until the transaction ends and returns its salt. */
-async function lockSales(tx: Transaction, tenantId: string): Promise<string> {
+export async function lockSales(tx: Transaction, tenantId: string): Promise<string> {
   await tx
     .insert(salesKeys)
     .values({ tenantId, salt: randomBytes(32).toString('hex') })
@@ -199,6 +199,7 @@ export async function importSales(
   actor: SalesActor,
   rows: SaleRow[],
   fileName: string | null,
+  source: 'csv' | 'webhook' = 'csv',
 ): Promise<{ id: string; counts: SaleImportCounts }> {
   const { tenantId } = actor;
   const salt = await lockSales(tx, tenantId);
@@ -261,7 +262,7 @@ export async function importSales(
 
   const [created] = await tx
     .insert(saleImports)
-    .values({ tenantId, createdByUserId: actor.userId, fileName, counts })
+    .values({ tenantId, createdByUserId: actor.userId, fileName, source, counts })
     .returning({ id: saleImports.id });
   if (!created) throw new Error('Failed to create the import');
 

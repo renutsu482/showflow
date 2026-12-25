@@ -92,3 +92,10 @@
   min-width: 0;
   overflow-wrap: anywhere;
 }
+
+.code {
+  display: block;
+  margin-bottom: 8px;
+  overflow-wrap: anywhere;
+  font-size: 12px;
+}
