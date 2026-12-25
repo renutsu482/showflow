@@ -25,6 +25,8 @@ const HEADINGS: Record<ColumnField, RegExp> = {
 };
 
 const CANCELLED = /^(storno|storniert|cancell?ed)$/i;
+/** In a column that only says whether an order was cancelled, a plain yes means it was. */
+const YES = /^(ja|j|yes|y|x|1|true|wahr)$/i;
 
 export function guessColumns(headings: string[], last: Partial<Columns> | null): Columns {
   return Object.fromEntries(
@@ -49,6 +51,7 @@ export function readRows(table: string[][], columns: Columns) {
   const rows: SaleRow[] = [];
   const problems: RowProblem[] = [];
   const seen = new Map<string, number>();
+  const yesNo = /storno|cancel/i.test(columns.status ?? '');
   lines.forEach((line, i) => {
     const cell = (field: ColumnField) => line[index[field]] ?? '';
     const orderNo = cell('orderNo');
@@ -66,7 +69,10 @@ export function readRows(table: string[][], columns: Columns) {
       orderNo,
       amountCents,
       soldOn,
-      cancelled: CANCELLED.test(cell('status')),
+      // Without a status column the file says nothing: a cancelled sale stays cancelled.
+      cancelled: columns.status
+        ? CANCELLED.test(cell('status').trim()) || (yesNo && YES.test(cell('status').trim()))
+        : undefined,
       email: contact(cell('email'), 254),
       phone: contact(cell('phone'), 50),
     });

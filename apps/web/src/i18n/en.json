@@ -990,7 +990,9 @@
       "tooMany": "At most {{max}} sales per file. Please split the file.",
       "preview": "Preview",
       "import_one": "Import {{count}} sale",
-      "import_other": "Import {{count}} sales"
+      "import_other": "Import {{count}} sales",
+      "cancelled_one": "{{count}} sale is marked as cancelled.",
+      "cancelled_other": "{{count}} sales are marked as cancelled."
     },
     "columns": {
       "orderNo": "Order number",

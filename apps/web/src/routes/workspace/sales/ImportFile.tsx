@@ -144,6 +144,11 @@ export function ImportFile({
             t('sales.problems.more', { count: problems.length - PROBLEMS_SHOWN })}
         </Alert>
       )}
+      {rows.some((row) => row.cancelled) && (
+        <p className={styles.muted}>
+          {t('sales.file.cancelled', { count: rows.filter((row) => row.cancelled).length })}
+        </p>
+      )}
       {rows.length > 0 && (
         <DataTable
           label={t('sales.file.preview')}

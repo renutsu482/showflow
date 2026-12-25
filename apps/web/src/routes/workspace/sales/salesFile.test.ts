@@ -80,3 +80,21 @@ describe('reading the rows', () => {
     expect(read(row('A-1'), row('A-1'), row('A-1'), row('A-2')).repeated).toBe(1);
   });
 });
+
+describe('cancelled orders', () => {
+  const read = (heading: string | null, value: string) => {
+    const headings = ['Order', 'Datum', 'Netto', ...(heading ? [heading] : [])];
+    const table = [headings, ['A-1', '21.12.2026', '5', value]];
+    return readRows(table, guessColumns(headings, null)).rows[0]!.cancelled;
+  };
+
+  it('takes yes for cancelled in a column headed "Storno" only', () => {
+    for (const yes of ['Ja', 'x', '1', 'true', 'storniert']) expect(read('Storno', yes)).toBe(true);
+    expect(read('Storno', 'Nein')).toBe(false);
+    expect(read('Status', '1')).toBe(false);
+  });
+
+  it('says nothing about it without a status column', () => {
+    expect(read(null, '')).toBeUndefined();
+  });
+});

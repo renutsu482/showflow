@@ -990,7 +990,9 @@
       "tooMany": "Höchstens {{max}} Verkäufe pro Datei. Bitte teilen Sie die Datei auf.",
       "preview": "Vorschau",
       "import_one": "{{count}} Verkauf importieren",
-      "import_other": "{{count}} Verkäufe importieren"
+      "import_other": "{{count}} Verkäufe importieren",
+      "cancelled_one": "{{count}} Verkauf ist als storniert markiert.",
+      "cancelled_other": "{{count}} Verkäufe sind als storniert markiert."
     },
     "columns": {
       "orderNo": "Bestellnummer",

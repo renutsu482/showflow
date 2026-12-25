@@ -49,7 +49,7 @@ import { forbidden } from '../lib/errors.js';
 import { parseId } from '../lib/http.js';
 import { dbContext, requireAuth, requirePermission, tenantContext } from '../middleware/auth.js';
 import { zonedTime } from '../notify/time.js';
-import { eraseSales } from '../sales/import.js';
+import { eraseSales, lockSales } from '../sales/import.js';
 import type { AppDeps, TenantContext } from '../types.js';
 
 /** Day boundaries for date filters; the dashboard and lists use German time. */
@@ -418,6 +418,8 @@ export function leadsRouter(deps: AppDeps): Router {
     ownerOnly(ctx);
     const id = parseId(req.params.id);
     await withContext(db, dbContext(ctx), async (tx) => {
+      // Before the request: an import takes the locks in this order too.
+      await lockSales(tx, ctx.tenantId);
       await findLead(tx, ctx, id, { lock: true });
       await tx
         .update(leads)

@@ -200,7 +200,7 @@ export async function importSales(
   rows: SaleRow[],
   fileName: string | null,
   source: 'csv' | 'webhook' = 'csv',
-): Promise<{ id: string; counts: SaleImportCounts }> {
+): Promise<{ id: string | null; counts: SaleImportCounts }> {
   const { tenantId } = actor;
   const salt = await lockSales(tx, tenantId);
   // The last row of an order wins.
@@ -234,13 +234,16 @@ export async function importSales(
     const next: SaleValues = {
       amountCents: row.amountCents,
       soldOn: row.soldOn,
-      cancelled: row.cancelled,
+      cancelled: row.cancelled ?? sale?.cancelled ?? false,
       leadId: sale?.leadId ?? null,
       matchStatus: sale?.matchStatus ?? 'unmatched',
       matchedBy: sale?.matchedBy ?? null,
       candidateLeadIds: sale?.candidateLeadIds ?? [],
     };
-    const settled = sale && (sale.erased || sale.leadId || sale.matchedBy === 'user');
+    // A row without contact data cannot say more about the buyer than what is known.
+    const settled =
+      sale &&
+      (sale.erased || sale.leadId || sale.matchedBy === 'user' || (!row.email && !row.phone));
     if (!settled) {
       const match = findMatch(row);
       next.matchStatus = match.status;
@@ -259,6 +262,9 @@ export async function importSales(
       ...next,
     });
   }
+
+  // An automation may send the same sales again and again; that is no history entry.
+  if (source === 'webhook' && writes.length === 0) return { id: null, counts };
 
   const [created] = await tx
     .insert(saleImports)
@@ -336,15 +342,26 @@ export async function undoImport(tx: Transaction, actor: SalesActor, id: string)
   for (const change of target.changes) {
     const sale = current.get(change.saleId);
     if (!sale) continue;
-    moved.push({ before: soldLead(sale), after: soldLead(change.before) });
-    if (change.before) {
-      await tx
-        .update(sales)
-        .set({ ...change.before, importId: change.importId })
-        .where(eq(sales.id, sale.id));
-    } else {
+    if (!change.before) {
+      moved.push({ before: soldLead(sale), after: null });
       added.push(sale.id);
+      continue;
     }
+    // What a user decided after this import stays.
+    const decided = sale.matchedBy === 'user' && change.before.matchedBy !== 'user';
+    const restored: SaleValues = decided
+      ? {
+          ...values(sale),
+          amountCents: change.before.amountCents,
+          soldOn: change.before.soldOn,
+          cancelled: change.before.cancelled,
+        }
+      : change.before;
+    moved.push({ before: soldLead(sale), after: soldLead(restored) });
+    await tx
+      .update(sales)
+      .set({ ...restored, importId: change.importId })
+      .where(eq(sales.id, sale.id));
   }
   for (const part of chunks(added)) await tx.delete(sales).where(inArray(sales.id, part));
   await tx
@@ -369,7 +386,22 @@ export async function reviewSale(
     .where(and(eq(sales.tenantId, actor.tenantId), eq(sales.id, id)));
   if (!sale) throw notFound();
   if (sale.matchStatus !== 'review') throw conflict('already_reviewed', 'Already reviewed');
-  if (leadId && !sale.candidateLeadIds.includes(leadId)) throw notFound('Request not found');
+  if (leadId) {
+    // An undo can bring back a candidate that was erased meanwhile.
+    const [lead] = sale.candidateLeadIds.includes(leadId)
+      ? await tx
+          .select({ id: leads.id })
+          .from(leads)
+          .where(
+            and(
+              eq(leads.tenantId, actor.tenantId),
+              eq(leads.id, leadId),
+              isNull(leads.anonymizedAt),
+            ),
+          )
+      : [];
+    if (!lead) throw notFound('Request not found');
+  }
   await tx
     .update(sales)
     .set({

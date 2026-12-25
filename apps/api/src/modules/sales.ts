@@ -39,7 +39,8 @@ export function salesRouter(deps: AppDeps): Router {
         actorUserId: ctx.userId,
         action: 'sales.imported',
         entityType: 'sale_import',
-        entityId: created.id,
+        // Only a webhook call can leave no import behind.
+        entityId: created.id!,
         metadata: {
           name: body.fileName,
           created: created.counts.created,

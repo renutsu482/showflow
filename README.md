@@ -284,7 +284,8 @@ curl -X POST "$API_URL/hooks/sales" \
 
 `amountCents` is the net amount in euro cents. `email`, `phone` and `cancelled` are optional.
 Email and phone are only compared with the requests and not stored. A known `orderNo` updates the
-sale. At most 5,000 rows and 3 MB per call, 300 calls per 15 minutes. The answer is `201` with the
+sale; what a row leaves out (`cancelled`, contact data) stays as it was. A call that changes
+nothing answers with `"id": null`. At most 5,000 rows and 3 MB per call, 300 calls per 15 minutes. The answer is `201` with the
 counts, `401` without a valid key, `400` when a row is wrong (then nothing is imported).
 
 ## Notifications and escalation

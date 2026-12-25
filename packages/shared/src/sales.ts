@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { storable } from './intake.js';
 import { hasAccess, type Permissions } from './permissions.js';
 import { uuidSchema } from './schemas.js';
 
@@ -19,19 +20,19 @@ export const SALE_MATCH_MONTHS = 12;
 const contact = (max: number) =>
   z
     .string()
-    .trim()
-    .max(max)
+    .transform(storable)
+    .pipe(z.string().trim().max(max))
     .nullish()
     .transform((value) => value || null);
 
 export const saleRowSchema = z.object({
-  orderNo: z.string().trim().min(1).max(100),
+  orderNo: z.string().transform(storable).pipe(z.string().trim().min(1).max(100)),
   /** Net amount in euro cents. */
   amountCents: z.number().int().min(0).max(1_000_000_000),
   /** Day of the sale (Europe/Berlin). */
   soldOn: z.iso.date(),
-  /** The order was cancelled (Storno). */
-  cancelled: z.boolean().default(false),
+  /** The order was cancelled (Storno). Left out: as known before, new sales are not. */
+  cancelled: z.boolean().optional(),
   /** Email and phone are used for matching and then forgotten. */
   email: contact(254).transform((value) => value?.toLowerCase() ?? null),
   phone: contact(50),
@@ -53,8 +54,8 @@ export function canImportSales(role: {
 export const saleImportBodySchema = z.object({
   fileName: z
     .string()
-    .trim()
-    .max(200)
+    .transform(storable)
+    .pipe(z.string().trim().max(200))
     .nullish()
     .transform((value) => value || null),
   rows: z.array(saleRowSchema).min(1).max(MAX_IMPORT_ROWS),

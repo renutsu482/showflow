@@ -85,7 +85,6 @@ describe('sales', () => {
           orderNo: 'A-1',
           amountCents: 849900,
           soldOn: '2026-12-21',
-          cancelled: false,
           email: 'anna@kunde.example',
           phone: null,
         },

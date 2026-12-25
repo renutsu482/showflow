@@ -46,6 +46,7 @@ export function salesWebhookRouter(deps: AppDeps): Router {
       const result = await withContext(db, { tenantId }, async (tx) => {
         const actor = { tenantId, userId: null };
         const created = await importSales(tx, actor, body.rows, body.fileName, 'webhook');
+        if (!created.id) return created;
         await writeAudit(tx, req.auditContext, {
           tenantId,
           actorUserId: null,

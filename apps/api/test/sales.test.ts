@@ -322,6 +322,47 @@ describeDb('sales import', () => {
     ]);
   });
 
+  it('keeps what a later import or an undo knows nothing about', async () => {
+    const s = await setup();
+    const anna = await s.request(ANNA, '2026-06-01');
+    await s.request(BEN, '2026-06-01');
+    const both = { email: ANNA.email, phone: BEN.phone };
+
+    await s.send(row('A-1', both), row('C-1', { ...ANNA, cancelled: true }));
+    // No contact data: the open review stays. No "cancelled": the Storno stays.
+    const second = await s.send(row('A-1', { amountCents: 5 }), row('C-1'));
+    let stored = await s.all();
+    expect(stored.map((x) => [x.matchStatus, x.cancelled])).toEqual([
+      ['review', false],
+      ['matched', true],
+    ]);
+
+    const decide = () => s.manager.post(`/sales/${stored[0]!.id}/match`).send({ leadId: anna.id });
+    await ctx.owner.db.update(leads).set({ anonymizedAt: new Date() }).where(eq(leads.id, anna.id));
+    expect((await decide()).status).toBe(404);
+    await ctx.owner.db.update(leads).set({ anonymizedAt: null }).where(eq(leads.id, anna.id));
+    expect((await decide()).status).toBe(204);
+
+    expect((await s.manager.post(`/sales/imports/${second.id}/undo`)).status).toBe(204);
+    stored = await s.all();
+    expect(stored[0]).toMatchObject({ leadId: anna.id, matchedBy: 'user', amountCents: 100_000 });
+  });
+
+  it('keeps no history row for a webhook call that changes nothing', async () => {
+    const s = await setup();
+    const key = (await s.manager.post('/sales/webhook/key')).body.key as string;
+    const hook = () =>
+      request(ctx.app)
+        .post('/hooks/sales')
+        .set('Authorization', `Bearer ${key}`)
+        .send({ rows: [row('W\u0000-1')] });
+    expect((await hook()).body.import).toMatchObject({ created: 1 });
+    const again = await hook();
+    expect(again.body.import).toMatchObject({ id: null, created: 0, updated: 0 });
+    expect((await s.all()).map((x) => x.orderRef)).toEqual(['W-1']);
+    expect((await s.manager.get('/sales/imports')).body.imports).toHaveLength(1);
+  });
+
   it('takes 5,000 rows at once', async () => {
     const s = await setup();
     const rows = Array.from({ length: 5000 }, (_, i) =>
