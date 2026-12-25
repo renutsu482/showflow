@@ -348,22 +348,23 @@ describe('interest in the request drawer', () => {
 });
 
 describe('appointments calendar', () => {
+  const appointment: CalendarAppointment = {
+    id: 'a1',
+    leadId: 'lead-anna',
+    locationId: LOCATION_IDS.berlin,
+    locationName: 'Berlin',
+    startsAt: '2027-01-15T13:00:00Z',
+    endsAt: '2027-01-15T14:00:00Z',
+    status: 'scheduled',
+    note: null,
+    leadStatus: 'appointment',
+    interest: null,
+    name: 'Anna Schmidt',
+    email: 'anna@example.com',
+    phone: '+491701234567',
+  };
+
   it('shows the week of a branch', async () => {
-    const appointment: CalendarAppointment = {
-      id: 'a1',
-      leadId: 'lead-anna',
-      locationId: LOCATION_IDS.berlin,
-      locationName: 'Berlin',
-      startsAt: '2027-01-15T13:00:00Z',
-      endsAt: '2027-01-15T14:00:00Z',
-      status: 'scheduled',
-      note: null,
-      leadStatus: 'appointment',
-      interest: null,
-      name: 'Anna Schmidt',
-      email: 'anna@example.com',
-      phone: '+491701234567',
-    };
     const { calls } = mockApi({
       'GET /auth/me': ok(makeMe('owner')),
       'GET /locations': ok({ locations: LOCATIONS }),
@@ -377,5 +378,51 @@ describe('appointments calendar', () => {
     const request = calls.find((c) => c.path.startsWith('/appointments'))!;
     expect(request.path).toContain('from=2027-01-10T23%3A00%3A00.000Z');
     expect(request.path).toContain(`locationId=${LOCATION_IDS.berlin}`);
+  });
+
+  it('asks before changes to an appointment are dropped', async () => {
+    mockApi({
+      'GET /auth/me': ok(makeMe('owner')),
+      'GET /locations': ok({ locations: LOCATIONS }),
+      'GET /appointments': ok({ appointments: [appointment] }),
+      'GET /leads': ok(page([ANNA])),
+      'GET /leads/lead-anna': ok(DETAIL),
+    });
+    const user = userEvent.setup();
+    renderApp('/appointments?week=2027-01-11');
+    const open = async () => {
+      await user.click(await screen.findByRole('button', { name: /14:00–15:00, Anna Schmidt/ }));
+      return screen.findByRole('dialog', { name: 'Termin ändern' });
+    };
+
+    // Nothing changed: closes at once.
+    await open();
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog')).toBeNull();
+
+    const dialog = await open();
+    const note = within(dialog).getByLabelText(/Notiz/);
+    await user.type(note, 'Bringt Grundriss mit');
+    const ways = [
+      () => user.click(dialog.previousElementSibling!),
+      () => user.keyboard('{Escape}'),
+      () => user.click(within(dialog).getByRole('button', { name: 'Abbrechen' })),
+      () => user.click(within(dialog).getByRole('button', { name: 'Anfrage öffnen' })),
+    ];
+    for (const leave of ways) {
+      await user.click(note);
+      await leave();
+      const question = screen.getByRole('alertdialog', { name: 'Änderungen verwerfen?' });
+      await user.click(within(question).getByRole('button', { name: 'Abbrechen' }));
+      expect(note).toHaveValue('Bringt Grundriss mit');
+    }
+
+    // Agreeing goes where the user wanted to go.
+    await user.click(within(dialog).getByRole('button', { name: 'Anfrage öffnen' }));
+    await user.click(
+      within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Verwerfen' }),
+    );
+    expect(await screen.findByRole('dialog', { name: /Anna Schmidt/ })).toBeInTheDocument();
+    expect(screen.queryByRole('dialog', { name: 'Termin ändern' })).toBeNull();
   });
 });

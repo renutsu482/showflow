@@ -16,6 +16,7 @@ import {
 
 import { useCreateAppointment, useUpdateAppointment } from '../../../api/hooks';
 import type { LeadAppointment, Location } from '../../../api/types';
+import { ConfirmDialog } from '../../../components/ConfirmDialog';
 import { errorMessage } from '../../../components/errors';
 import { TIME_ZONE } from '../../../i18n/format';
 import { addDays, fromLocal, isoDay, isoTime } from '../../../lib/zoned';
@@ -83,14 +84,22 @@ export function AppointmentDialog({ lead, appointment, locations, onClose, onOpe
   const update = useUpdateAppointment();
   const mutation = appointment ? update : create;
   const zoneOf = (id: string) => locations.find((l) => l.id === id)?.timezone ?? TIME_ZONE;
-  const [form, setForm] = useState(() =>
+  const [initial] = useState(() =>
     initialAppointmentForm(
       lead,
       appointment,
       zoneOf(appointment?.locationId ?? lead.locationId ?? ''),
     ),
   );
+  const [form, setForm] = useState(initial);
   const [notify, setNotify] = useState(Boolean(lead.email));
+  /** What to do once the user agrees to drop the changes. */
+  const [leaving, setLeaving] = useState<(() => void) | null>(null);
+  const dirty =
+    notify !== Boolean(lead.email) ||
+    (Object.keys(initial) as (keyof typeof initial)[]).some((k) => form[k] !== initial[k]);
+  const leave = (go: () => void) => (dirty ? setLeaving(() => go) : go());
+  const requestClose = () => leave(onClose);
   const [submitted, setSubmitted] = useState(false);
   const formId = 'appointment-form';
 
@@ -133,92 +142,104 @@ export function AppointmentDialog({ lead, appointment, locations, onClose, onOpe
   };
 
   return (
-    <Dialog
-      open
-      onClose={onClose}
-      title={appointment ? t('appointments.editTitle') : t('appointments.newTitle')}
-      description={lead.name || undefined}
-      footer={
-        <>
-          {onOpenLead && <Button onClick={onOpenLead}>{t('appointments.openLead')}</Button>}
-          <Button onClick={onClose}>{t('common.cancel')}</Button>
-          <Button type="submit" form={formId} variant="primary" loading={mutation.isPending}>
-            {appointment ? t('common.save') : t('appointments.book')}
-          </Button>
-        </>
-      }
-    >
-      <form id={formId} onSubmit={onSubmit} noValidate>
-        <FormStack>
-          {mutation.isError && (
-            <Alert tone="error">
-              {errorMessage(t, mutation.error, {
-                validation_error: t('appointments.invalid'),
-              })}
-            </Alert>
-          )}
-          <Field
-            label={t('appointments.location')}
-            required
-            error={submitted && !form.locationId ? t('validation.required') : undefined}
-          >
-            <Select
-              value={form.locationId}
-              placeholder={t('appointments.chooseLocation')}
-              options={locations.map((l) => ({ value: l.id, label: l.name }))}
-              onChange={(e) => setForm({ ...form, locationId: e.target.value })}
-            />
-          </Field>
-          <FormRow>
+    <>
+      <Dialog
+        open
+        onClose={requestClose}
+        title={appointment ? t('appointments.editTitle') : t('appointments.newTitle')}
+        description={lead.name || undefined}
+        footer={
+          <>
+            {onOpenLead && (
+              <Button onClick={() => leave(onOpenLead)}>{t('appointments.openLead')}</Button>
+            )}
+            <Button onClick={requestClose}>{t('common.cancel')}</Button>
+            <Button type="submit" form={formId} variant="primary" loading={mutation.isPending}>
+              {appointment ? t('common.save') : t('appointments.book')}
+            </Button>
+          </>
+        }
+      >
+        <form id={formId} onSubmit={onSubmit} noValidate>
+          <FormStack>
+            {mutation.isError && (
+              <Alert tone="error">
+                {errorMessage(t, mutation.error, {
+                  validation_error: t('appointments.invalid'),
+                })}
+              </Alert>
+            )}
             <Field
-              label={t('appointments.date')}
+              label={t('appointments.location')}
               required
-              error={submitted && !form.day ? t('validation.required') : undefined}
+              error={submitted && !form.locationId ? t('validation.required') : undefined}
             >
-              <Input
-                type="date"
-                value={form.day}
-                onChange={(e) => setForm({ ...form, day: e.target.value })}
-              />
-            </Field>
-            <Field
-              label={t('appointments.start')}
-              required
-              error={submitted && !form.time ? t('validation.required') : undefined}
-            >
-              <Input
-                type="time"
-                step={300}
-                value={form.time}
-                onChange={(e) => setForm({ ...form, time: e.target.value })}
-              />
-            </Field>
-            <Field label={t('appointments.duration')}>
               <Select
-                value={String(form.duration)}
-                options={durations.map((d) => ({
-                  value: String(d),
-                  label: t('appointments.minutes', { count: d }),
-                }))}
-                onChange={(e) => setForm({ ...form, duration: Number(e.target.value) })}
+                value={form.locationId}
+                placeholder={t('appointments.chooseLocation')}
+                options={locations.map((l) => ({ value: l.id, label: l.name }))}
+                onChange={(e) => setForm({ ...form, locationId: e.target.value })}
               />
             </Field>
-          </FormRow>
-          <Field label={t('appointments.note')} hint={t('appointments.noteHint')}>
-            <Textarea
-              rows={3}
-              value={form.note}
-              onChange={(e) => setForm({ ...form, note: e.target.value })}
+            <FormRow>
+              <Field
+                label={t('appointments.date')}
+                required
+                error={submitted && !form.day ? t('validation.required') : undefined}
+              >
+                <Input
+                  type="date"
+                  value={form.day}
+                  onChange={(e) => setForm({ ...form, day: e.target.value })}
+                />
+              </Field>
+              <Field
+                label={t('appointments.start')}
+                required
+                error={submitted && !form.time ? t('validation.required') : undefined}
+              >
+                <Input
+                  type="time"
+                  step={300}
+                  value={form.time}
+                  onChange={(e) => setForm({ ...form, time: e.target.value })}
+                />
+              </Field>
+              <Field label={t('appointments.duration')}>
+                <Select
+                  value={String(form.duration)}
+                  options={durations.map((d) => ({
+                    value: String(d),
+                    label: t('appointments.minutes', { count: d }),
+                  }))}
+                  onChange={(e) => setForm({ ...form, duration: Number(e.target.value) })}
+                />
+              </Field>
+            </FormRow>
+            <Field label={t('appointments.note')} hint={t('appointments.noteHint')}>
+              <Textarea
+                rows={3}
+                value={form.note}
+                onChange={(e) => setForm({ ...form, note: e.target.value })}
+              />
+            </Field>
+            <Checkbox
+              label={t('appointments.notify')}
+              checked={notify}
+              disabled={!lead.email}
+              onChange={(e) => setNotify(e.target.checked)}
             />
-          </Field>
-          <Checkbox
-            label={t('appointments.notify')}
-            checked={notify}
-            disabled={!lead.email}
-            onChange={(e) => setNotify(e.target.checked)}
-          />
-        </FormStack>
-      </form>
-    </Dialog>
+          </FormStack>
+        </form>
+      </Dialog>
+      <ConfirmDialog
+        open={leaving !== null}
+        title={t('common.discardTitle')}
+        description={t('common.discardDescription')}
+        confirmLabel={t('common.discard')}
+        onCancel={() => setLeaving(null)}
+        onConfirm={() => leaving?.()}
+      />
+    </>
   );
 }
