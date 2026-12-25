@@ -255,6 +255,48 @@ describe('new request by staff', () => {
     await waitFor(() => expect(posts(calls)).toHaveLength(2));
   });
 
+  it('asks before typed input is dropped, whichever way it is closed', async () => {
+    mockApi(handlers());
+    const user = userEvent.setup();
+    renderApp('/leads');
+
+    const dialog = await openDialog(user);
+    const note = within(dialog).getByLabelText(/Notiz/);
+    await user.type(note, 'Ruft Montag an');
+    const ways = [
+      () => user.click(dialog.previousElementSibling!),
+      () => user.keyboard('{Escape}'),
+      () => user.click(within(dialog).getByRole('button', { name: 'Abbrechen' })),
+    ];
+    for (const close of ways) {
+      await user.click(note);
+      await close();
+      const question = screen.getByRole('alertdialog', { name: 'Änderungen verwerfen?' });
+      await user.click(within(question).getByRole('button', { name: 'Abbrechen' }));
+      expect(screen.queryByRole('alertdialog')).toBeNull();
+      expect(note).toHaveValue('Ruft Montag an');
+      // Focus is back inside, so typing, Tab and Escape go on working.
+      expect(dialog).toContainElement(document.activeElement as HTMLElement);
+    }
+
+    await user.keyboard('{Escape}');
+    await user.click(
+      within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Verwerfen' }),
+    );
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('closes an untouched form without asking', async () => {
+    mockApi(handlers());
+    const user = userEvent.setup();
+    renderApp('/leads');
+
+    const dialog = await openDialog(user);
+    await user.click(dialog.previousElementSibling!);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+  });
+
   it('shows other failures above the form', async () => {
     mockApi({ ...handlers(), 'POST /leads': fail(500, 'internal_error') });
     const user = userEvent.setup();

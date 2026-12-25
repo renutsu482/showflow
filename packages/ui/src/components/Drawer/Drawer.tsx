@@ -36,7 +36,13 @@ export function Drawer({
   if (!open) return null;
   return createPortal(
     <div className={styles.root}>
-      <div className={styles.overlay} onClick={onClose} aria-hidden />
+      {/* No focus change on press: when closing is refused, the field keeps the focus. */}
+      <div
+        className={styles.overlay}
+        onMouseDown={(e) => e.preventDefault()}
+        onClick={onClose}
+        aria-hidden
+      />
       <div
         ref={panelRef}
         className={styles.panel}
