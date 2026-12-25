@@ -28,6 +28,7 @@ import {
   users,
 } from '../db/schema.js';
 import type { Env } from '../env.js';
+import { branchAddress } from '../leads/service.js';
 import { generateToken, hashToken } from '../lib/tokens.js';
 import type { Mailer } from '../mail/mailer.js';
 import { buildIcs } from '../notify/ics.js';
@@ -35,6 +36,7 @@ import {
   appointmentEmail,
   copyEmail,
   customerEmail,
+  customerReplyEmail,
   type AppointmentMessageKind,
   staffEmail,
   staffSms,
@@ -243,14 +245,6 @@ export async function escalateLead(deps: WorkerDeps, job: LeadJob): Promise<void
   if (created) await queueSends(deps, job.tenantId, created);
 }
 
-function leadAddress(location: { street: string; postalCode: string; city: string } | null) {
-  if (!location) return null;
-  const line = [location.street, [location.postalCode, location.city].filter(Boolean).join(' ')]
-    .filter(Boolean)
-    .join(', ');
-  return line || null;
-}
-
 /** Start and end of the requested time window, for the calendar attachment. */
 function requestedSlot(lead: typeof leads.$inferSelect, timeZone: string) {
   if (!lead.preferredDate) return null;
@@ -291,9 +285,10 @@ export async function sendNotification(deps: WorkerDeps, job: NotificationJob): 
       // SMS held back for the night). A copy asks for nothing, so it is sent anyway.
       const toCustomer = CUSTOMER_NOTIFICATION_KINDS.includes(n.kind);
       const isCopy = n.kind === 'new_lead_copy';
+      const asksToAcknowledge = n.kind === 'new_lead' || n.kind === 'escalation';
       if (
         lead.anonymizedAt ||
-        (!toCustomer && !isCopy && lead.acknowledgedAt) ||
+        (asksToAcknowledge && lead.acknowledgedAt) ||
         (isCopy && !(await mayGetCopy(tx, n.tenantId, n.recipientUserId, lead.locationId)))
       ) {
         await tx
@@ -311,11 +306,16 @@ export async function sendNotification(deps: WorkerDeps, job: NotificationJob): 
       const [appointment] = n.appointmentId
         ? await tx.select().from(appointments).where(eq(appointments.id, n.appointmentId)).limit(1)
         : [];
-      // A confirmation or change that is outdated because the appointment was cancelled
-      // meanwhile; the cancellation follows as its own message.
+      // Outdated: the appointment was cancelled meanwhile (that follows as its own message),
+      // the reminder comes too late, or the branch already dealt with the customer's wish.
+      const cancelledKind = n.kind === 'appointment_cancelled' || n.kind === 'customer_cancelled';
       if (
         n.appointmentId &&
-        (!appointment || (n.kind !== 'appointment_cancelled' && appointment.status === 'cancelled'))
+        (!appointment ||
+          (!cancelledKind && appointment.status === 'cancelled') ||
+          (n.kind === 'appointment_reminder' &&
+            (appointment.status !== 'scheduled' || appointment.startsAt <= at)) ||
+          (n.kind === 'customer_reschedule' && !appointment.rescheduleRequestedAt))
       ) {
         await tx
           .update(notifications)
@@ -328,7 +328,7 @@ export async function sendNotification(deps: WorkerDeps, job: NotificationJob): 
       const branch: BranchInfo = {
         tenantName: tenant?.name ?? '',
         locationName: location?.name ?? null,
-        address: leadAddress(location),
+        address: branchAddress(location),
         timeZone,
       };
       let duplicateOf: Date | null = null;
@@ -371,14 +371,19 @@ export async function sendNotification(deps: WorkerDeps, job: NotificationJob): 
             : {}),
           status: cancelled ? 'CANCELLED' : 'CONFIRMED',
         });
+        const token = generateToken();
         await tx
           .update(notifications)
-          .set({ attempts: sql`${notifications.attempts} + 1` })
+          .set({
+            attempts: sql`${notifications.attempts} + 1`,
+            ackTokenHash: cancelled ? null : hashToken(token),
+          })
           .where(eq(notifications.id, n.id));
         return {
           done: false,
           notification: n,
           email: appointmentEmail({
+            url: cancelled ? null : new URL(`/termin?token=${token}`, deps.env.APP_BASE_URL).href,
             kind: n.kind as AppointmentMessageKind,
             locale: lead.locale,
             to: n.recipientAddress,
@@ -452,6 +457,26 @@ export async function sendNotification(deps: WorkerDeps, job: NotificationJob): 
           done: false,
           notification: n,
           email: copyEmail({ to: n.recipientAddress, locale, lead: info, branch }),
+        };
+      }
+
+      if (appointment && (n.kind === 'customer_cancelled' || n.kind === 'customer_reschedule')) {
+        await tx
+          .update(notifications)
+          .set({ attempts: sql`${notifications.attempts} + 1` })
+          .where(eq(notifications.id, n.id));
+        return {
+          done: false,
+          notification: n,
+          email: customerReplyEmail({
+            to: n.recipientAddress,
+            locale,
+            kind: n.kind,
+            lead: info,
+            appointment,
+            branch,
+            url: new URL(`/leads?lead=${lead.id}`, deps.env.APP_BASE_URL).href,
+          }),
         };
       }
 
@@ -546,6 +571,20 @@ export async function sendNotification(deps: WorkerDeps, job: NotificationJob): 
       },
     });
   });
+}
+
+/** Creates and queues the appointment reminders that are due now; runs with the sweep. */
+export async function queueReminders(deps: WorkerDeps): Promise<void> {
+  const result = await deps.db.execute<{ tenant_id: string; id: string }>(
+    sql`select tenant_id, id from queue_appointment_reminders(${now(deps).toISOString()}::timestamptz, 200)`,
+  );
+  for (const row of result.rows) {
+    await deps.jobs.send(
+      QUEUES.send,
+      { tenantId: row.tenant_id, notificationId: row.id },
+      { singletonKey: row.id },
+    );
+  }
 }
 
 /** Queues jobs that are overdue but were never queued, or got lost. */

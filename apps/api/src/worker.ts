@@ -8,6 +8,7 @@ import { queueFollowUpDigests, sendFollowUpDigest } from './jobs/follow-up-diges
 import {
   dispatchLead,
   escalateLead,
+  queueReminders,
   sendNotification,
   sweep,
   type WorkerDeps,
@@ -75,6 +76,7 @@ await work(QUEUES.followUpDigest, (data) => sendFollowUpDigest(deps, data));
 await work(QUEUES.sweep, async () => {
   const queued = await sweep(deps);
   if (queued > 0) logger.warn({ queued }, 'sweep queued overdue jobs');
+  await queueReminders(deps);
   await queueFollowUpDigests(deps);
 });
 await boss.schedule(QUEUES.sweep, '* * * * *');

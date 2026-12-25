@@ -48,6 +48,68 @@ describe('acknowledge page', () => {
   });
 });
 
+describe('customer appointment page', () => {
+  const LINK = {
+    tenantName: 'Küchenstudio Weber',
+    locationName: 'Hamburg',
+    address: 'Musterstraße 1, 20095 Hamburg',
+    timezone: 'Europe/Berlin',
+    startsAt: '2099-01-15T13:00:00Z',
+    endsAt: '2099-01-15T14:00:00Z',
+    cancelled: false,
+    wish: null,
+    locale: 'de',
+  };
+
+  it('cancels only after a second click', async () => {
+    const { calls } = mockApi({
+      'POST /appointment-link/lookup': ok(LINK),
+      'POST /appointment-link/cancel': ok({ ...LINK, cancelled: true }),
+    });
+    const user = userEvent.setup();
+    renderApp(`/termin?token=${TOKEN}`);
+
+    expect(await screen.findByText(/15\.01\.2099, 14:00–15:00/)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Termin absagen' }));
+    expect(calls.some((c) => c.path === '/appointment-link/cancel')).toBe(false);
+    await user.click(screen.getByRole('button', { name: 'Ja, Termin absagen' }));
+    expect(await screen.findByText('Der Termin ist abgesagt.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Termin/ })).not.toBeInTheDocument();
+  });
+
+  it('asks for another time', async () => {
+    const { calls } = mockApi({
+      'POST /appointment-link/lookup': ok(LINK),
+      'POST /appointment-link/reschedule': ok({
+        ...LINK,
+        wish: { day: '2099-02-01', timeWindow: 'morning' },
+      }),
+    });
+    const user = userEvent.setup();
+    renderApp(`/termin?token=${TOKEN}`);
+    await user.click(await screen.findByRole('button', { name: 'Anderen Termin anfragen' }));
+    await user.click(screen.getByRole('button', { name: 'Anfrage senden' }));
+    expect(screen.getByLabelText(/^Wunschtag/)).toHaveAccessibleDescription('Pflichtfeld.');
+
+    await user.type(screen.getByLabelText(/^Wunschtag/), '2099-02-01');
+    await user.selectOptions(screen.getByLabelText('Tageszeit'), 'morning');
+    await user.click(screen.getByRole('button', { name: 'Anfrage senden' }));
+    expect(await screen.findByText(/01\.02\.2099, Vormittag/)).toBeInTheDocument();
+    expect(calls.at(-1)?.body).toEqual({
+      token: TOKEN,
+      day: '2099-02-01',
+      timeWindow: 'morning',
+      message: null,
+    });
+  });
+
+  it('explains links of past appointments', async () => {
+    mockApi({ 'POST /appointment-link/lookup': fail(410, 'expired') });
+    renderApp(`/termin?token=${TOKEN}`);
+    expect(await screen.findByText(/Dieser Termin ist vorbei/)).toBeInTheDocument();
+  });
+});
+
 describe('profile', () => {
   it('saves the mobile number and shows server validation errors', async () => {
     let attempt = 0;

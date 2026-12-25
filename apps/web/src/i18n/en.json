@@ -236,7 +236,20 @@
     "nameTaken": "A location with this name already exists.",
     "invalidContact": "The selected person is not a member of this workspace.",
     "noPhone": "This person has no mobile number. They only get emails.",
-    "inUse": "The branch still has appointments and cannot be deleted."
+    "inUse": "The branch still has appointments and cannot be deleted.",
+    "reminders": "Appointment reminder by email",
+    "reminderValue": "Reminder {{number}}: number",
+    "reminderUnit": "Reminder {{number}}: unit",
+    "reminderUnits": {
+      "hours": "hours before",
+      "days": "days before"
+    },
+    "reminderRemove": "Remove reminder {{number}}",
+    "reminderAdd": "Add reminder",
+    "reminderHint": "Also applies to appointments that are already booked. The link in the email lets the customer cancel or ask for another time.",
+    "reminderOff": "Without a reminder no email is sent before the appointment.",
+    "reminderRange": "Use whole numbers from 1 hour to 14 days.",
+    "reminderTwice": "Two reminders have the same time."
   },
   "users": {
     "title": "Users",
@@ -396,7 +409,8 @@
       "thanks": "Thank-you page",
       "mail": "Email to customers",
       "recipientMembershipIds": "Extra recipients",
-      "copiedFrom": "Copy of"
+      "copiedFrom": "Copy of",
+      "reminderHours": "Appointment reminders (hours before)"
     }
   },
   "forms": {
@@ -751,7 +765,10 @@
     "customer_confirmation": "Receipt confirmation",
     "appointment_scheduled": "Appointment confirmation",
     "appointment_updated": "Appointment change",
-    "appointment_cancelled": "Appointment cancellation"
+    "appointment_cancelled": "Appointment cancellation",
+    "appointment_reminder": "Appointment reminder",
+    "customer_cancelled": "Cancelled by the customer",
+    "customer_reschedule": "Request for another time"
   },
   "notificationStatus": {
     "queued": "Scheduled",
@@ -789,7 +806,9 @@
     "createdStaff": "Entered by {{who}}",
     "follow_up_created": "Follow-up planned for {{day}}",
     "follow_up_updated": "Follow-up changed: {{day}}",
-    "follow_up_done": "Follow-up done (due on {{day}})"
+    "follow_up_done": "Follow-up done (due on {{day}})",
+    "customer_cancelled": "Appointment cancelled with the link: {{time}}",
+    "customer_reschedule": "Another time requested: {{time}}"
   },
   "leads": {
     "table": "Requests",
@@ -936,7 +955,17 @@
     "emptyWeek": "No appointments this week.",
     "openLead": "Open request",
     "noLocationTitle": "No branch",
-    "noLocationDescription": "You have not been assigned a branch yet."
+    "noLocationDescription": "You have not been assigned a branch yet.",
+    "hours_one": "{{count}} hour",
+    "hours_other": "{{count}} hours",
+    "days_one": "{{count}} day",
+    "days_other": "{{count}} days",
+    "reminders": "Reminder before the appointment: {{times}}. Only if the customer was notified.",
+    "remindersOff": "Reminders are switched off for this branch.",
+    "noEmail": "Without an email address there is no notification and no reminder.",
+    "wish": "Another time requested: {{time}}.",
+    "wishShort": "Another time requested",
+    "wishDone": "Request for another time handled"
   },
   "overview": {
     "minutes_one": "{{count}} min",
@@ -1129,5 +1158,25 @@
     "invalidAssignee": "This person has no access to the request.",
     "dueCount_one": "{{count}} due",
     "dueCount_other": "{{count}} due"
+  },
+  "customerAppointment": {
+    "title": "Your appointment",
+    "time": "Appointment",
+    "reschedule": "Ask for another time",
+    "cancel": "Cancel appointment",
+    "cancelExplain": "Do you really want to cancel this appointment? The branch will be informed.",
+    "cancelConfirm": "Yes, cancel appointment",
+    "rescheduleExplain": "Tell us what suits you. Your current appointment stands until the branch confirms a new time.",
+    "day": "Preferred day",
+    "dayInPast": "This day is in the past.",
+    "timeWindow": "Time of day",
+    "anyTime": "Any time",
+    "message": "Message (optional)",
+    "send": "Send request",
+    "back": "Back",
+    "cancelled": "The appointment is cancelled.",
+    "requested": "The branch has your request: {{time}}. Your current appointment stands until it is confirmed.",
+    "over": "This appointment is over. Please contact the branch.",
+    "invalid": "This link is not valid. Use the link in the latest email about your appointment."
   }
 }

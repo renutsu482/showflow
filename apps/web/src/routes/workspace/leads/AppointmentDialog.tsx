@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
+import type { TFunction } from 'i18next';
 import { TIME_WINDOW_HOURS, type TimeWindow } from '@showflow/shared';
 import {
   Alert,
@@ -18,7 +19,7 @@ import { useCreateAppointment, useUpdateAppointment } from '../../../api/hooks';
 import type { LeadAppointment, Location } from '../../../api/types';
 import { ConfirmDialog } from '../../../components/ConfirmDialog';
 import { errorMessage } from '../../../components/errors';
-import { TIME_ZONE } from '../../../i18n/format';
+import { formatDate, TIME_ZONE } from '../../../i18n/format';
 import { addDays, fromLocal, isoDay, isoTime } from '../../../lib/zoned';
 
 const DURATIONS = [30, 45, 60, 90, 120, 180];
@@ -77,6 +78,15 @@ export function initialAppointmentForm(
   };
 }
 
+/** The day and time of day the customer would like instead. */
+export const wishText = (t: TFunction, a: LeadAppointment): string =>
+  [
+    a.rescheduleDay && formatDate(a.rescheduleDay),
+    a.rescheduleWindow && t(`timeWindow.${a.rescheduleWindow}`),
+  ]
+    .filter(Boolean)
+    .join(', ');
+
 /** Books or moves an appointment, in the branch's time zone. */
 export function AppointmentDialog({ lead, appointment, locations, onClose, onOpenLead }: Props) {
   const { t } = useTranslation();
@@ -102,6 +112,12 @@ export function AppointmentDialog({ lead, appointment, locations, onClose, onOpe
   const requestClose = () => leave(onClose);
   const [submitted, setSubmitted] = useState(false);
   const formId = 'appointment-form';
+  const reminderHours = locations.find((l) => l.id === form.locationId)?.reminderHours ?? [];
+  const reminders = reminderHours.map((h) =>
+    h % 24 === 0
+      ? t('appointments.days', { count: h / 24 })
+      : t('appointments.hours', { count: h }),
+  );
 
   const durations = DURATIONS.includes(form.duration)
     ? DURATIONS
@@ -169,6 +185,16 @@ export function AppointmentDialog({ lead, appointment, locations, onClose, onOpe
                 })}
               </Alert>
             )}
+            {appointment?.rescheduleRequestedAt && (
+              <Alert tone="warning">
+                {t('appointments.wish', { time: wishText(t, appointment) })}
+                {appointment.rescheduleMessage && (
+                  <>
+                    <br />„{appointment.rescheduleMessage}“
+                  </>
+                )}
+              </Alert>
+            )}
             <Field
               label={t('appointments.location')}
               required
@@ -227,6 +253,13 @@ export function AppointmentDialog({ lead, appointment, locations, onClose, onOpe
               label={t('appointments.notify')}
               checked={notify}
               disabled={!lead.email}
+              description={
+                !lead.email
+                  ? t('appointments.noEmail')
+                  : reminders.length > 0
+                    ? t('appointments.reminders', { times: reminders.join(', ') })
+                    : t('appointments.remindersOff')
+              }
               onChange={(e) => setNotify(e.target.checked)}
             />
           </FormStack>

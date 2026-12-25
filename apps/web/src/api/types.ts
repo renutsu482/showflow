@@ -59,6 +59,8 @@ export interface Location {
   leadContactMembershipId: string | null;
   backupContactMembershipId: string | null;
   escalationMinutes: number;
+  /** Hours before an appointment at which the customer is reminded; empty: never. */
+  reminderHours: number[];
   createdAt: string;
   updatedAt: string;
 }
@@ -206,6 +208,19 @@ export interface AckSummary {
   acknowledged: { at: string; by: string | null } | null;
 }
 
+/** What the link in an appointment email shows; no customer data. */
+export interface AppointmentLink {
+  tenantName: string;
+  locationName: string;
+  address: string | null;
+  timezone: string;
+  startsAt: string;
+  endsAt: string;
+  cancelled: boolean;
+  wish: { day: string; timeWindow: TimeWindow | null } | null;
+  locale: string;
+}
+
 // --- Leads workspace -----------------------------------------------------------------
 
 export interface LeadListItem {
@@ -266,6 +281,13 @@ export interface LeadAppointment {
   endsAt: string;
   status: AppointmentStatus;
   note: string | null;
+  /** The customer asked for another time with the link in the email. */
+  rescheduleRequestedAt: string | null;
+  /** YYYY-MM-DD */
+  rescheduleDay: string | null;
+  rescheduleWindow: TimeWindow | null;
+  /** Null without access to personal data. */
+  rescheduleMessage: string | null;
 }
 
 export interface LeadFollowUp {

@@ -316,7 +316,10 @@ export function customerEmail(params: {
 }
 
 export type AppointmentMessageKind =
-  'appointment_scheduled' | 'appointment_updated' | 'appointment_cancelled';
+  | 'appointment_scheduled'
+  | 'appointment_updated'
+  | 'appointment_cancelled'
+  | 'appointment_reminder';
 
 const timeFormat = (timeZone: string) =>
   new Intl.DateTimeFormat('de-DE', { timeZone, hour: '2-digit', minute: '2-digit', hour12: false });
@@ -333,7 +336,7 @@ export function appointmentTime(start: Date, end: Date, timeZone: string, locale
   return locale === 'de' ? `${day}, ${range} Uhr` : `${day}, ${range}`;
 }
 
-/** Appointment booked, moved or cancelled by the branch. */
+/** Appointment booked, moved, cancelled or coming up. */
 export function appointmentEmail(params: {
   kind: AppointmentMessageKind;
   locale: Locale;
@@ -343,6 +346,8 @@ export function appointmentEmail(params: {
   end: Date;
   branch: BranchInfo;
   ics: string;
+  /** Page where the customer cancels or asks for another time. */
+  url: string | null;
 }): MailMessage {
   const { kind, locale, branch } = params;
   const where = branch.locationName ?? branch.tenantName;
@@ -361,6 +366,10 @@ export function appointmentEmail(params: {
       subject: `Ihr Termin bei ${branch.tenantName} wurde abgesagt`,
       lead: 'Ihr Beratungstermin wurde abgesagt. Bei Fragen melden Sie sich gern bei der Filiale.',
     },
+    appointment_reminder: {
+      subject: `Erinnerung: Ihr Termin bei ${branch.tenantName} am ${time}`,
+      lead: 'wir erinnern Sie an Ihren Beratungstermin und freuen uns auf Ihren Besuch.',
+    },
   }[kind];
   const en = {
     appointment_scheduled: {
@@ -375,6 +384,10 @@ export function appointmentEmail(params: {
       subject: `Your appointment at ${branch.tenantName} has been cancelled`,
       lead: 'your consultation appointment has been cancelled. If you have questions, please contact the branch.',
     },
+    appointment_reminder: {
+      subject: `Reminder: your appointment at ${branch.tenantName} on ${time}`,
+      lead: 'this is a reminder of your consultation appointment. We look forward to your visit.',
+    },
   }[kind];
   const copy = locale === 'de' ? de : en;
   const message = renderMail(params.to, copy.subject, {
@@ -388,6 +401,13 @@ export function appointmentEmail(params: {
               ? 'Im Anhang finden Sie den Termin für Ihren Kalender.'
               : 'The appointment for your calendar is attached.',
           ]),
+      ...(params.url
+        ? [
+            locale === 'de'
+              ? 'Sie können nicht kommen? Über den Link sagen Sie den Termin ab oder fragen eine andere Zeit an.'
+              : 'Can you not make it? Use the link to cancel or to ask for another time.',
+          ]
+        : []),
     ],
     details:
       locale === 'de'
@@ -399,6 +419,14 @@ export function appointmentEmail(params: {
             ['Appointment', time],
             ['Branch', place],
           ],
+    ...(params.url
+      ? {
+          action: {
+            label: locale === 'de' ? 'Termin absagen oder verschieben' : 'Cancel or reschedule',
+            url: params.url,
+          },
+        }
+      : {}),
     footer:
       locale === 'de'
         ? `Diese E-Mail wurde automatisch versendet, weil Sie bei ${branch.tenantName} einen Termin angefragt haben.`
@@ -414,4 +442,70 @@ export function appointmentEmail(params: {
       },
     ],
   };
+}
+
+/** To the branch: the customer cancelled or asks for another time. */
+export function customerReplyEmail(params: {
+  to: string;
+  locale: Locale;
+  kind: 'customer_cancelled' | 'customer_reschedule';
+  lead: LeadInfo;
+  appointment: {
+    startsAt: Date;
+    endsAt: Date;
+    rescheduleDay: string | null;
+    rescheduleWindow: TimeWindow | null;
+    rescheduleMessage: string | null;
+  };
+  branch: BranchInfo;
+  url: string;
+}): MailMessage {
+  const { locale, lead, appointment: a, branch } = params;
+  const de = locale === 'de';
+  const cancelled = params.kind === 'customer_cancelled';
+  const time = appointmentTime(a.startsAt, a.endsAt, branch.timeZone, locale);
+  const wish = preferredTime(
+    { preferredDate: a.rescheduleDay, timeWindow: a.rescheduleWindow },
+    locale,
+  );
+  const row = (label: string, value: string | null): Array<[string, string]> =>
+    value ? [[label, value]] : [];
+  return renderMail(
+    params.to,
+    cancelled
+      ? de
+        ? `Termin abgesagt: ${lead.name}, ${time}`
+        : `Appointment cancelled: ${lead.name}, ${time}`
+      : de
+        ? `Andere Zeit gewünscht: ${lead.name}`
+        : `Another time requested: ${lead.name}`,
+    {
+      paragraphs: [
+        cancelled
+          ? de
+            ? 'Der Termin wurde über den Link in der E-Mail abgesagt. Die Anfrage bleibt offen.'
+            : 'The appointment was cancelled with the link in the email. The request stays open.'
+          : de
+            ? 'Für diesen Termin wird eine andere Zeit gewünscht. Der bisherige Termin gilt, bis Sie ihn verschieben.'
+            : 'Another time is requested for this appointment. The current appointment stands until you move it.',
+      ],
+      details: [
+        ...row('Name', lead.name),
+        ...row(de ? 'Telefon' : 'Phone', lead.phone),
+        ...row(de ? 'E-Mail' : 'Email', lead.email),
+        ...row(de ? 'Termin' : 'Appointment', time),
+        ...row(de ? 'Filiale' : 'Branch', branch.locationName),
+        ...(cancelled
+          ? []
+          : [
+              ...row(de ? 'Wunschtermin' : 'Requested time', wish),
+              ...row(de ? 'Nachricht' : 'Message', a.rescheduleMessage),
+            ]),
+      ],
+      action: { label: de ? 'Anfrage öffnen' : 'Open request', url: params.url },
+      footer: de
+        ? `Sie erhalten diese Nachricht als Ansprechpartner von ${branch.tenantName}.`
+        : `You receive this message as a contact person of ${branch.tenantName}.`,
+    },
+  );
 }

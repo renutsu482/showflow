@@ -53,7 +53,7 @@ import { errorMessage } from '../../../components/errors';
 import { formatCurrency, formatDate, formatDateTime, formatNumber } from '../../../i18n/format';
 import { isoTime } from '../../../lib/zoned';
 import { FollowUpDialog } from '../followups/FollowUpDialog';
-import { AppointmentDialog } from './AppointmentDialog';
+import { AppointmentDialog, wishText } from './AppointmentDialog';
 import { AckBadge, ChannelLabel, LeadStatusChip, PreferredTime } from './LeadBits';
 import styles from './leads.module.css';
 
@@ -126,8 +126,17 @@ function eventText(t: TFunction, event: LeadEvent, locations: Location[]): strin
     case 'appointment_completed':
     case 'appointment_no_show':
     case 'appointment_cancelled':
-      return t(`timeline.${event.type}`, {
+      return t(d.byCustomer ? 'timeline.customer_cancelled' : `timeline.${event.type}`, {
         time: typeof d.startsAt === 'string' ? formatDateTime(d.startsAt) : '',
+      });
+    case 'appointment_reschedule_requested':
+      return t('timeline.customer_reschedule', {
+        time: [
+          typeof d.day === 'string' && formatDate(d.day),
+          typeof d.timeWindow === 'string' && t(`timeWindow.${d.timeWindow}`),
+        ]
+          .filter(Boolean)
+          .join(', '),
       });
     case 'follow_up_created':
     case 'follow_up_updated':
@@ -428,6 +437,12 @@ function LeadBody({
                     {a.locationName}
                     {a.note ? ` · ${a.note}` : ''}
                   </div>
+                  {a.rescheduleRequestedAt && (
+                    <div>
+                      {t('appointments.wish', { time: wishText(t, a) })}
+                      {a.rescheduleMessage ? ` „${a.rescheduleMessage}“` : ''}
+                    </div>
+                  )}
                 </div>
                 <span className={styles.listEnd}>
                   <Badge
@@ -459,6 +474,16 @@ function LeadBody({
                           label: t('appointments.edit'),
                           onSelect: () => setBooking(a),
                         },
+                        ...(a.rescheduleRequestedAt
+                          ? [
+                              {
+                                id: 'wish',
+                                label: t('appointments.wishDone'),
+                                onSelect: () =>
+                                  updateAppointment.mutate({ id: a.id, rescheduleHandled: true }),
+                              },
+                            ]
+                          : []),
                         {
                           id: 'completed',
                           label: t('appointments.markCompleted'),

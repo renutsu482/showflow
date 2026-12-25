@@ -545,12 +545,15 @@ export function leadsRouter(deps: AppDeps): Router {
         .set({ ip: null, userAgent: null })
         .where(eq(leadConsents.leadId, id));
       await eraseSales(tx, ctx.tenantId, id);
-      await tx.update(appointments).set({ note: null }).where(eq(appointments.leadId, id));
+      await tx
+        .update(appointments)
+        .set({ note: null, rescheduleMessage: null })
+        .where(eq(appointments.leadId, id));
       await closeFollowUps(tx, ctx.tenantId, [id]);
       await tx.update(followUps).set({ note: null }).where(eq(followUps.leadId, id));
       await tx
         .update(notifications)
-        .set({ recipientAddress: '', lastError: null })
+        .set({ recipientAddress: '', lastError: null, ackTokenHash: null })
         .where(
           and(
             eq(notifications.leadId, id),

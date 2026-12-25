@@ -141,6 +141,13 @@
       "when": 1798198654452,
       "tag": "0019_follow_ups",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1798202211509,
+      "tag": "0020_appointment_reminders",
+      "breakpoints": true
     }
   ]
 }

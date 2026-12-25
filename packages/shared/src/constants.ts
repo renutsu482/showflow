@@ -356,6 +356,10 @@ export const NOTIFICATION_KINDS = [
   'appointment_scheduled',
   'appointment_updated',
   'appointment_cancelled',
+  'appointment_reminder',
+  /** To the branch: what the customer did with the link in the email. */
+  'customer_cancelled',
+  'customer_reschedule',
 ] as const;
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];
 
@@ -365,7 +369,12 @@ export const CUSTOMER_NOTIFICATION_KINDS: readonly NotificationKind[] = [
   'appointment_scheduled',
   'appointment_updated',
   'appointment_cancelled',
+  'appointment_reminder',
 ];
+
+/** Reminder times of a branch, in hours before the appointment. */
+export const MAX_REMINDERS = 3;
+export const MAX_REMINDER_HOURS = 14 * 24;
 
 export const NOTIFICATION_CHANNELS = ['email', 'sms'] as const;
 export type NotificationChannel = (typeof NOTIFICATION_CHANNELS)[number];

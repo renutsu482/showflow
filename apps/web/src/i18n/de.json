@@ -236,7 +236,20 @@
     "nameTaken": "Ein Standort mit diesem Namen existiert bereits.",
     "invalidContact": "Die gewählte Person gehört nicht zu diesem Arbeitsbereich.",
     "noPhone": "Für diese Person ist keine Mobilnummer hinterlegt. Sie erhält nur E-Mails.",
-    "inUse": "Die Filiale hat noch Termine und kann nicht gelöscht werden."
+    "inUse": "Die Filiale hat noch Termine und kann nicht gelöscht werden.",
+    "reminders": "Terminerinnerung per E-Mail",
+    "reminderValue": "Erinnerung {{number}}: Anzahl",
+    "reminderUnit": "Erinnerung {{number}}: Einheit",
+    "reminderUnits": {
+      "hours": "Stunden vorher",
+      "days": "Tage vorher"
+    },
+    "reminderRemove": "Erinnerung {{number}} entfernen",
+    "reminderAdd": "Erinnerung hinzufügen",
+    "reminderHint": "Gilt auch für bereits geplante Termine. Über den Link in der E-Mail kann abgesagt oder eine andere Zeit angefragt werden.",
+    "reminderOff": "Ohne Erinnerung wird vor dem Termin keine E-Mail gesendet.",
+    "reminderRange": "Erlaubt sind ganze Zahlen von 1 Stunde bis 14 Tagen.",
+    "reminderTwice": "Zwei Erinnerungen haben denselben Zeitpunkt."
   },
   "users": {
     "title": "Benutzer",
@@ -396,7 +409,8 @@
       "thanks": "Danke-Seite",
       "mail": "E-Mail an Kunden",
       "recipientMembershipIds": "Weitere Empfänger",
-      "copiedFrom": "Kopie von"
+      "copiedFrom": "Kopie von",
+      "reminderHours": "Terminerinnerungen (Stunden vorher)"
     }
   },
   "forms": {
@@ -751,7 +765,10 @@
     "customer_confirmation": "Eingangsbestätigung",
     "appointment_scheduled": "Terminbestätigung",
     "appointment_updated": "Terminänderung",
-    "appointment_cancelled": "Terminabsage"
+    "appointment_cancelled": "Terminabsage",
+    "appointment_reminder": "Terminerinnerung",
+    "customer_cancelled": "Absage durch Kundin/Kunde",
+    "customer_reschedule": "Terminwunsch"
   },
   "notificationStatus": {
     "queued": "Geplant",
@@ -789,7 +806,9 @@
     "createdStaff": "Erfasst von {{who}}",
     "follow_up_created": "Wiedervorlage geplant für {{day}}",
     "follow_up_updated": "Wiedervorlage geändert: {{day}}",
-    "follow_up_done": "Wiedervorlage erledigt (fällig am {{day}})"
+    "follow_up_done": "Wiedervorlage erledigt (fällig am {{day}})",
+    "customer_cancelled": "Termin über den Link abgesagt: {{time}}",
+    "customer_reschedule": "Andere Zeit angefragt: {{time}}"
   },
   "leads": {
     "table": "Anfragen",
@@ -936,7 +955,17 @@
     "emptyWeek": "Keine Termine in dieser Woche.",
     "openLead": "Anfrage öffnen",
     "noLocationTitle": "Keine Filiale",
-    "noLocationDescription": "Ihnen ist noch keine Filiale zugeordnet."
+    "noLocationDescription": "Ihnen ist noch keine Filiale zugeordnet.",
+    "hours_one": "{{count}} Stunde",
+    "hours_other": "{{count}} Stunden",
+    "days_one": "{{count}} Tag",
+    "days_other": "{{count}} Tage",
+    "reminders": "Erinnerung vor dem Termin: {{times}}. Nur, wenn benachrichtigt wurde.",
+    "remindersOff": "Für diese Filiale sind Erinnerungen ausgeschaltet.",
+    "noEmail": "Ohne E-Mail-Adresse gibt es keine Benachrichtigung und keine Erinnerung.",
+    "wish": "Andere Zeit gewünscht: {{time}}.",
+    "wishShort": "Andere Zeit gewünscht",
+    "wishDone": "Terminwunsch erledigt"
   },
   "overview": {
     "minutes_one": "{{count}} Min.",
@@ -1129,5 +1158,25 @@
     "invalidAssignee": "Diese Person hat keinen Zugriff auf die Anfrage.",
     "dueCount_one": "{{count}} fällig",
     "dueCount_other": "{{count}} fällig"
+  },
+  "customerAppointment": {
+    "title": "Ihr Termin",
+    "time": "Termin",
+    "reschedule": "Anderen Termin anfragen",
+    "cancel": "Termin absagen",
+    "cancelExplain": "Möchten Sie diesen Termin wirklich absagen? Die Filiale wird informiert.",
+    "cancelConfirm": "Ja, Termin absagen",
+    "rescheduleExplain": "Nennen Sie uns Ihren Wunsch. Ihr bisheriger Termin gilt, bis die Filiale Ihnen eine neue Zeit bestätigt.",
+    "day": "Wunschtag",
+    "dayInPast": "Dieser Tag liegt in der Vergangenheit.",
+    "timeWindow": "Tageszeit",
+    "anyTime": "Egal",
+    "message": "Nachricht (optional)",
+    "send": "Anfrage senden",
+    "back": "Zurück",
+    "cancelled": "Der Termin ist abgesagt.",
+    "requested": "Ihr Wunsch ist bei der Filiale: {{time}}. Bis zur Bestätigung gilt der bisherige Termin.",
+    "over": "Dieser Termin ist vorbei. Bitte wenden Sie sich an die Filiale.",
+    "invalid": "Dieser Link ist ungültig. Nutzen Sie den Link aus der neuesten E-Mail zu Ihrem Termin."
   }
 }

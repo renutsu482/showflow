@@ -181,12 +181,18 @@ export const locations = pgTable(
     leadContactMembershipId: uuid().references(() => memberships.id, { onDelete: 'set null' }),
     backupContactMembershipId: uuid().references(() => memberships.id, { onDelete: 'set null' }),
     escalationMinutes: integer().notNull().default(15),
+    /** Hours before an appointment at which the customer is reminded; empty: never. */
+    reminderHours: integer()
+      .array()
+      .notNull()
+      .default(sql`'{24}'`),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
   (t) => [
     uniqueIndex().on(t.tenantId, t.name),
     check('locations_escalation_minutes_range', sql`${t.escalationMinutes} between 1 and 1440`),
+    check('locations_reminder_hours', sql`cardinality(${t.reminderHours}) <= 3`),
   ],
 );
 
@@ -556,7 +562,10 @@ export const notifications = pgTable(
     lastError: text(),
     providerMessageId: text(),
     sentAt: timestamp({ withTimezone: true }),
-    /** SHA-256 of the acknowledge token in the message; a new token per send attempt. */
+    /**
+     * SHA-256 of the token in the message: acknowledge link for staff, appointment link for
+     * the customer. A new token per send attempt.
+     */
     ackTokenHash: text().unique(),
     ackTokenExpiresAt: timestamp({ withTimezone: true }),
     createdAt: createdAt(),
@@ -567,7 +576,7 @@ export const notifications = pgTable(
     index().on(t.tenantId, t.createdAt),
     check(
       'notifications_kind',
-      sql`${t.kind} in ('new_lead', 'new_lead_copy', 'escalation', 'customer_confirmation', 'appointment_scheduled', 'appointment_updated', 'appointment_cancelled')`,
+      sql`${t.kind} in ('new_lead', 'new_lead_copy', 'escalation', 'customer_confirmation', 'appointment_scheduled', 'appointment_updated', 'appointment_cancelled', 'appointment_reminder', 'customer_cancelled', 'customer_reschedule')`,
     ),
     check('notifications_channel', sql`${t.channel} in ('email', 'sms')`),
     check('notifications_status', sql`${t.status} in ('queued', 'sent', 'failed', 'cancelled')`),
@@ -626,6 +635,13 @@ export const appointments = pgTable(
     endsAt: timestamp({ withTimezone: true }).notNull(),
     status: text().$type<AppointmentStatus>().notNull().default('scheduled'),
     note: text(),
+    /** Reminders that fall due after this moment are still to be sent. */
+    remindersFrom: timestamp({ withTimezone: true }).notNull().defaultNow(),
+    /** The customer asked for another time; the appointment stands until it is moved. */
+    rescheduleRequestedAt: timestamp({ withTimezone: true }),
+    rescheduleDay: date({ mode: 'string' }),
+    rescheduleWindow: text().$type<TimeWindow>(),
+    rescheduleMessage: text(),
     /** Incremented on every change the customer is told about (iCalendar SEQUENCE). */
     sequence: integer().notNull().default(0),
     createdByUserId: uuid().references(() => users.id, { onDelete: 'set null' }),

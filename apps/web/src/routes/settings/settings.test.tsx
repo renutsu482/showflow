@@ -69,6 +69,13 @@ describe('locations', () => {
     const minutes = within(drawer).getByLabelText(/Eskalation nach/);
     await user.clear(minutes);
     await user.type(minutes, '30');
+    // Reminders: one day before is the default; add three hours before.
+    await user.click(within(drawer).getByRole('button', { name: 'Erinnerung hinzufügen' }));
+    const second = within(drawer).getByLabelText('Erinnerung 2: Anzahl');
+    await user.clear(second);
+    await user.click(within(drawer).getByRole('button', { name: 'Speichern' }));
+    expect(within(drawer).getByText(/von 1 Stunde bis 14 Tagen/)).toBeInTheDocument();
+    await user.type(second, '3');
     await user.click(within(drawer).getByRole('button', { name: 'Speichern' }));
     await waitFor(() =>
       expect(within(drawer).getByLabelText(/^Name/)).toHaveAccessibleDescription(
@@ -90,6 +97,7 @@ describe('locations', () => {
       leadContactMembershipId: 'm-sabine',
       backupContactMembershipId: null,
       escalationMinutes: 30,
+      reminderHours: [24, 3],
     });
   });
 

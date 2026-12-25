@@ -188,12 +188,22 @@ describe('notification messages', () => {
       branch,
       ics: 'BEGIN:VCALENDAR',
     };
-    const booked = appointmentEmail({ ...base, kind: 'appointment_scheduled', locale: 'de' });
+    const booked = appointmentEmail({
+      ...base,
+      kind: 'appointment_scheduled',
+      url: 'https://app.example/termin?token=abc',
+      locale: 'de',
+    });
     expect(booked.subject).toBe('Ihr Termin bei Küchenstudio Weber am 15.01.2027, 14:00–15:00 Uhr');
     expect(booked.attachments?.[0]?.contentType).toBe(
       'text/calendar; charset=utf-8; method=PUBLISH',
     );
-    const cancelled = appointmentEmail({ ...base, kind: 'appointment_cancelled', locale: 'en' });
+    const cancelled = appointmentEmail({
+      ...base,
+      kind: 'appointment_cancelled',
+      url: null,
+      locale: 'en',
+    });
     expect(cancelled.subject).toBe('Your appointment at Küchenstudio Weber has been cancelled');
     expect(cancelled.attachments?.[0]?.contentType).toBe(
       'text/calendar; charset=utf-8; method=CANCEL',

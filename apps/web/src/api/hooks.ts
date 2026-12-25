@@ -22,12 +22,14 @@ import type {
   UpdateLeadBody,
   UpdateProfileBody,
   WebhookBody,
+  RescheduleBody,
 } from '@showflow/shared';
 
 import { api, isApiError } from './client';
 import { meKey } from './queryClient';
 import type {
   AckSummary,
+  AppointmentLink,
   CalendarAppointment,
   FollowUpList,
   LeadBoard,
@@ -457,6 +459,30 @@ export function useAcknowledge(token: string) {
   return useMutation({
     mutationFn: () => api<AckSummary>('/ack', { method: 'POST', body: { token } }),
     onSuccess: (summary) => client.setQueryData(['ack', token], summary),
+  });
+}
+
+/** Appointment behind the link in a customer email. */
+export function useAppointmentLink(token: string) {
+  return useQuery({
+    queryKey: ['appointment-link', token],
+    queryFn: () =>
+      api<AppointmentLink>('/appointment-link/lookup', { method: 'POST', body: { token } }),
+    enabled: token.length > 0,
+    retry: false,
+  });
+}
+
+/** Cancels the appointment, or asks for another time when there is a wish. */
+export function useAnswerAppointment(token: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (wish: Omit<RescheduleBody, 'token'> | null) =>
+      api<AppointmentLink>(`/appointment-link/${wish ? 'reschedule' : 'cancel'}`, {
+        method: 'POST',
+        body: { token, ...wish },
+      }),
+    onSuccess: (link) => client.setQueryData(['appointment-link', token], link),
   });
 }
 

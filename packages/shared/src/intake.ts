@@ -23,7 +23,7 @@ import {
   formTextsSchema,
   formThanksSchema,
 } from './form-fields.js';
-import { emailSchema, localeSchema, uuidSchema } from './schemas.js';
+import { ackBodySchema, emailSchema, localeSchema, uuidSchema } from './schemas.js';
 
 // --- Origins ------------------------------------------------------------------
 
@@ -231,3 +231,16 @@ export const staffLeadBodySchema = z
     message: 'A phone number or an email address is required',
   });
 export type StaffLeadBody = z.infer<typeof staffLeadBodySchema>;
+
+/** The customer asks for another time, with the token from the appointment email. */
+export const rescheduleBodySchema = ackBodySchema.extend({
+  day: z.iso.date(),
+  timeWindow: z.enum(TIME_WINDOWS).nullable().default(null),
+  message: z
+    .string()
+    .max(1000)
+    .transform((value) => storable(value).trim() || null)
+    .nullable()
+    .default(null),
+});
+export type RescheduleBody = z.input<typeof rescheduleBodySchema>;

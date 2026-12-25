@@ -7,6 +7,8 @@ import {
   LEAD_SORT_FIELDS,
   LEAD_STATUSES,
   LEADS_PAGE_SIZE,
+  MAX_REMINDER_HOURS,
+  MAX_REMINDERS,
 } from './constants.js';
 import { permissionsSchema } from './permissions.js';
 
@@ -101,6 +103,12 @@ function isValidTimeZone(value: string): boolean {
   }
 }
 
+/** Hours before the appointment, earliest reminder first; empty: no reminders. */
+const reminderHoursSchema = z
+  .array(z.number().int().min(1).max(MAX_REMINDER_HOURS))
+  .max(MAX_REMINDERS)
+  .transform((hours) => [...new Set(hours)].sort((a, b) => b - a));
+
 export const locationBodySchema = z.object({
   name: nameSchema,
   street: z.string().trim().max(200).default(''),
@@ -115,6 +123,7 @@ export const locationBodySchema = z.object({
   leadContactMembershipId: uuidSchema.nullable().default(null),
   backupContactMembershipId: uuidSchema.nullable().default(null),
   escalationMinutes: z.number().int().min(1).max(1440).default(15),
+  reminderHours: reminderHoursSchema.default([24]),
 });
 export type LocationBody = z.infer<typeof locationBodySchema>;
 
@@ -132,6 +141,7 @@ export const updateLocationBodySchema = z.object({
   leadContactMembershipId: uuidSchema.nullable().optional(),
   backupContactMembershipId: uuidSchema.nullable().optional(),
   escalationMinutes: z.number().int().min(1).max(1440).optional(),
+  reminderHours: reminderHoursSchema.optional(),
 });
 
 // --- Query strings ----------------------------------------------------------------
@@ -235,6 +245,8 @@ export const updateAppointmentBodySchema = z
     endsAt: z.iso.datetime({ offset: true }).optional(),
     status: z.enum(APPOINTMENT_STATUSES).optional(),
     note: z.string().trim().max(2000).nullable().optional(),
+    /** The customer's wish for another time was dealt with; the appointment stays. */
+    rescheduleHandled: z.literal(true).optional(),
     notifyCustomer: z.boolean().default(true),
   })
   .refine((b) => (b.startsAt === undefined) === (b.endsAt === undefined), {

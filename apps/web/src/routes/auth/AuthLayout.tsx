@@ -7,11 +7,14 @@ import styles from './AuthLayout.module.css';
 
 /** Centred card for sign-in, password reset and invitations; phone friendly. */
 export function AuthLayout({
+  brand = PRODUCT_NAME,
   title,
   subtitle,
   children,
   footer,
 }: {
+  /** Customers know the company, not the product. */
+  brand?: string;
   title: string;
   subtitle?: ReactNode;
   children: ReactNode;
@@ -21,7 +24,7 @@ export function AuthLayout({
   return (
     <div className={styles.page}>
       <main className={styles.card}>
-        <p className={styles.product}>{PRODUCT_NAME}</p>
+        <p className={styles.product}>{brand}</p>
         <h1 className={styles.title}>{title}</h1>
         {subtitle && <p className={styles.subtitle}>{subtitle}</p>}
         <div className={styles.content}>{children}</div>

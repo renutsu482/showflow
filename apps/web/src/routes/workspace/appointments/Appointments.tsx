@@ -237,9 +237,10 @@ export function Appointments() {
                                     a.status === 'cancelled' && styles.cancelled,
                                     a.status === 'completed' && styles.completed,
                                     a.status === 'no_show' && styles.noShow,
+                                    a.rescheduleRequestedAt && styles.wish,
                                   )}
                                   disabled={!edit && !canOpenLead}
-                                  aria-label={`${dayLabel(day)}, ${isoTime(new Date(a.startsAt), timeZone)}–${isoTime(new Date(a.endsAt), timeZone)}, ${a.name || t('common.notSet')}, ${t(`appointmentStatus.${a.status}`)}`}
+                                  aria-label={`${dayLabel(day)}, ${isoTime(new Date(a.startsAt), timeZone)}–${isoTime(new Date(a.endsAt), timeZone)}, ${a.name || t('common.notSet')}, ${a.rescheduleRequestedAt ? t('appointments.wishShort') : t(`appointmentStatus.${a.status}`)}`}
                                   style={{
                                     // The minimum height must not reach below the day.
                                     top: Math.min(top, bodyHeight - height),
@@ -256,6 +257,9 @@ export function Appointments() {
                                   <span className={styles.eventName}>
                                     {a.name || t('common.notSet')}
                                   </span>
+                                  {a.rescheduleRequestedAt && (
+                                    <span>{t('appointments.wishShort')}</span>
+                                  )}
                                 </button>
                               );
                             })}
@@ -287,6 +291,7 @@ export function Appointments() {
                               className={cx(
                                 styles.agendaItem,
                                 a.status === 'cancelled' && styles.cancelled,
+                                a.rescheduleRequestedAt && styles.wish,
                               )}
                               disabled={!canOpenLead}
                               onClick={() => openLead(a)}
@@ -297,7 +302,9 @@ export function Appointments() {
                               </span>
                               <span>{a.name || t('common.notSet')}</span>
                               <span className={styles.agendaStatus}>
-                                {t(`appointmentStatus.${a.status}`)}
+                                {a.rescheduleRequestedAt
+                                  ? t('appointments.wishShort')
+                                  : t(`appointmentStatus.${a.status}`)}
                               </span>
                             </button>
                           ))

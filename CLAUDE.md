@@ -64,7 +64,8 @@ There is no "first to respond wins" mechanism.
 - Phase 10 – Going live (approved 2026-12-25): production images, real SMS, backups, monitoring, setup guide.
 - Phase 11 – Requests entered by staff (approved 2026-12-25): customers who phone or walk in are recorded as requests.
 - Phase 12 – Follow-ups (approved 2026-12-25): reminders to get back to a customer, with a morning email.
-- Later (do NOT start): reminders to customers, reports, simple form builder, Google Ads offline conversions, Meta Conversions API, OAuth ad-account linking, billing.
+- Phase 13 – Appointment reminders (approved 2026-12-25): reminder emails at times set per branch; customers cancel or ask for another time with a link.
+- Later (do NOT start): reports, simple form builder, Google Ads offline conversions, Meta Conversions API, OAuth ad-account linking, billing.
 
 ## Change log
 What was changed after phase 6, by area. The commit messages have the full detail.
@@ -178,3 +179,12 @@ Approved by the user on 2026-12-25 with the recommended answers (one morning ema
   - Morning email with numbers only (`jobs/follow-up-digest.ts`), between 7 and 9 o'clock Berlin time, once per member and day (`memberships.follow_up_digest_on`), found by the sweep.
   - Page "Wiedervorlagen" (`apps/web/src/routes/workspace/followups/`), a section in the request drawer, and the number of due follow-ups in the navigation.
 - Deploy note: run `pnpm db:migrate` (`0019` adds a table, a column, a function and a job queue), then restart API and worker.
+
+### Phase 13: appointment reminders and customer links (done)
+Approved by the user on 2026-12-25; the reminder times had to be configurable. Design: `docs/superpowers/specs/2026-12-25-appointment-reminders-design.md`. Branch `phase-13-appointment-reminders`.
+
+- **Done:**
+  - Up to 3 reminder times per branch (`locations.reminder_hours`, 1 hour to 14 days, default one day; empty: off), set in the branch drawer (`settings/Locations.tsx`). The database function `queue_appointment_reminders` (migration `0020_appointment_reminders.sql`) finds due appointments and stores the message in one statement; it runs with the sweep (`queueReminders` in `jobs/handlers.ts`). `appointments.reminders_from` marks what is still to be sent; moving an appointment resets it.
+  - Emails about an appointment have a link to `/termin` (`routes/auth/CustomerAppointment.tsx`, API in `modules/appointment-link.ts`): the customer cancels or asks for another time. The token's hash is in `notifications.ack_token_hash`; `find_ack_notification` and `find_appointment_link` each accept only their own kinds.
+  - The branch lead (else backup contact and owners) gets an email about both. A wish for another time is on the appointment (`reschedule_*`), shown in the calendar, dialog and request drawer until the appointment is moved or closed or the wish is marked as handled. The message is masked, exported and erased with the request.
+- Deploy note: run `pnpm db:migrate` (`0020` adds columns, an index and functions), then restart API and worker.

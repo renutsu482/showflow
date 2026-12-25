@@ -11,8 +11,7 @@ import { Router } from 'express';
 import { writeAudit } from '../audit/audit.js';
 import type { Transaction } from '../db/client.js';
 import { withContext } from '../db/client.js';
-import { appointments, leadEvents, leads, locations, notifications } from '../db/schema.js';
-import { QUEUES } from '../jobs/queue.js';
+import { appointments, leadEvents, leads, locations } from '../db/schema.js';
 import {
   advancedStatus,
   assertLocation,
@@ -20,10 +19,13 @@ import {
   findLocation,
   locationScope,
   personFor,
+  rescheduleWish,
+  withoutMessage,
 } from '../leads/service.js';
 import { notFound } from '../lib/errors.js';
 import { parseId } from '../lib/http.js';
 import { dbContext, requireAuth, requirePermission, tenantContext } from '../middleware/auth.js';
+import { queueCustomerMessage, sendQueued } from '../notify/appointments.js';
 import type { AppDeps, TenantContext } from '../types.js';
 
 type Lead = typeof leads.$inferSelect;
@@ -47,29 +49,13 @@ async function advanceLead(
   });
 }
 
-/** A customer email about the appointment, sent by the worker. */
-async function queueCustomerMessage(
-  tx: Transaction,
-  ctx: TenantContext,
-  lead: Lead,
-  appointmentId: string,
-  kind: NotificationKind,
-): Promise<{ id: string } | null> {
-  if (!lead.email) return null;
-  const [row] = await tx
-    .insert(notifications)
-    .values({
-      tenantId: ctx.tenantId,
-      leadId: lead.id,
-      appointmentId,
-      kind,
-      channel: 'email',
-      recipientUserId: null,
-      recipientAddress: lead.email,
-    })
-    .returning({ id: notifications.id });
-  return row ?? null;
-}
+/** Clears the customer's wish for another time. */
+export const NO_WISH = {
+  rescheduleRequestedAt: null,
+  rescheduleDay: null,
+  rescheduleWindow: null,
+  rescheduleMessage: null,
+};
 
 const STATUS_EVENTS: Record<AppointmentStatus, string> = {
   scheduled: 'appointment_updated',
@@ -85,20 +71,6 @@ export function appointmentsRouter(deps: AppDeps): Router {
   const view = requirePermission(['appointments', 'view'], ['leads', 'view']);
   const edit = requirePermission(['appointments', 'edit']);
 
-  const send = async (tenantId: string, notificationId: string | undefined) => {
-    if (!notificationId) return;
-    try {
-      await deps.jobs.send(
-        QUEUES.send,
-        { tenantId, notificationId },
-        { singletonKey: notificationId },
-      );
-    } catch (err) {
-      // The sweep queues it within minutes.
-      deps.logger.error({ err, notificationId }, 'failed to queue notification');
-    }
-  };
-
   router.get('/appointments', auth, view, async (req, res) => {
     const ctx = tenantContext(req);
     const q = appointmentsQuerySchema.parse(req.query);
@@ -113,6 +85,7 @@ export function appointmentsRouter(deps: AppDeps): Router {
           endsAt: appointments.endsAt,
           status: appointments.status,
           note: appointments.note,
+          ...rescheduleWish,
           name: leads.name,
           email: leads.email,
           phone: leads.phone,
@@ -133,7 +106,7 @@ export function appointmentsRouter(deps: AppDeps): Router {
         )
         .orderBy(asc(appointments.startsAt)),
     );
-    res.json({ appointments: rows.map((row) => personFor(ctx, row)) });
+    res.json({ appointments: rows.map((row) => personFor(ctx, withoutMessage(ctx, row))) });
   });
 
   router.post('/appointments', auth, edit, async (req, res) => {
@@ -169,7 +142,7 @@ export function appointmentsRouter(deps: AppDeps): Router {
       });
       await advanceLead(tx, ctx, lead, 'appointment');
       const message = body.notifyCustomer
-        ? await queueCustomerMessage(tx, ctx, lead, created.id, 'appointment_scheduled')
+        ? await queueCustomerMessage(tx, lead, created.id, 'appointment_scheduled')
         : null;
       await writeAudit(tx, req.auditContext, {
         tenantId: ctx.tenantId,
@@ -181,7 +154,7 @@ export function appointmentsRouter(deps: AppDeps): Router {
       });
       return { appointment: created, notificationId: message?.id };
     });
-    await send(ctx.tenantId, notificationId);
+    await sendQueued(deps, ctx.tenantId, [notificationId]);
     res.status(201).json({ appointment });
   });
 
@@ -225,6 +198,8 @@ export function appointmentsRouter(deps: AppDeps): Router {
           ? 'appointment_updated'
           : null;
 
+      const changed = moved || status !== current.status;
+
       const [updated] = await tx
         .update(appointments)
         .set({
@@ -233,13 +208,15 @@ export function appointmentsRouter(deps: AppDeps): Router {
           locationId,
           status,
           ...(body.note !== undefined ? { note: body.note } : {}),
+          ...(changed ? { remindersFrom: new Date() } : {}),
+          ...(changed || body.rescheduleHandled ? NO_WISH : {}),
           ...(kind ? { sequence: sql`${appointments.sequence} + 1` } : {}),
         })
         .where(eq(appointments.id, id))
         .returning();
       if (!updated) throw notFound();
 
-      if (moved || status !== current.status) {
+      if (changed) {
         await tx.insert(leadEvents).values({
           tenantId: ctx.tenantId,
           leadId: lead.id,
@@ -256,7 +233,7 @@ export function appointmentsRouter(deps: AppDeps): Router {
         await advanceLead(tx, ctx, lead, 'visited');
       }
       const message =
-        kind && body.notifyCustomer ? await queueCustomerMessage(tx, ctx, lead, id, kind) : null;
+        kind && body.notifyCustomer ? await queueCustomerMessage(tx, lead, id, kind) : null;
       await writeAudit(tx, req.auditContext, {
         tenantId: ctx.tenantId,
         actorUserId: ctx.userId,
@@ -270,7 +247,7 @@ export function appointmentsRouter(deps: AppDeps): Router {
       });
       return { appointment: updated, notificationId: message?.id };
     });
-    await send(ctx.tenantId, notificationId);
+    await sendQueued(deps, ctx.tenantId, [notificationId]);
     res.json({ appointment });
   });
 

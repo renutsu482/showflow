@@ -120,6 +120,20 @@ export async function findLocation(tx: Transaction, ctx: TenantContext, id: stri
 }
 
 /** Everything the record drawer shows: lead, consents and a merged timeline. */
+/** What the customer asked for with the link in the email. */
+export const rescheduleWish = {
+  rescheduleRequestedAt: appointments.rescheduleRequestedAt,
+  rescheduleDay: appointments.rescheduleDay,
+  rescheduleWindow: appointments.rescheduleWindow,
+  rescheduleMessage: appointments.rescheduleMessage,
+};
+
+/** The customer's message is personal data. */
+export const withoutMessage = <T extends { rescheduleMessage: string | null }>(
+  ctx: TenantContext,
+  row: T,
+): T => (ctx.role.piiAccess ? row : { ...row, rescheduleMessage: null });
+
 export async function leadDetail(tx: Transaction, ctx: TenantContext, id: string) {
   const lead = await findLead(tx, ctx, id);
   const [location] = lead.locationId
@@ -201,6 +215,7 @@ export async function leadDetail(tx: Transaction, ctx: TenantContext, id: string
       endsAt: appointments.endsAt,
       status: appointments.status,
       note: appointments.note,
+      ...rescheduleWish,
     })
     .from(appointments)
     .innerJoin(locations, eq(locations.id, appointments.locationId))
@@ -290,7 +305,7 @@ export async function leadDetail(tx: Transaction, ctx: TenantContext, id: string
       // The customer is not a user; show who got the message, not the address.
       recipient: CUSTOMER_NOTIFICATION_KINDS.includes(n.kind) ? 'customer' : 'staff',
     })),
-    appointments: leadAppointments,
+    appointments: leadAppointments.map((a) => withoutMessage(ctx, a)),
     followUps: planned.map(({ active, ...f }) => ({
       ...f,
       ...(f.status === 'open' && !active ? { assigneeUserId: null, assigneeName: null } : {}),
@@ -308,4 +323,15 @@ export async function leadDetail(tx: Transaction, ctx: TenantContext, id: string
 export function advancedStatus(current: LeadStatus, target: LeadStatus): LeadStatus | null {
   if (current === 'cancelled' || target === 'cancelled') return null;
   return LEAD_STATUS_RANK[target] > LEAD_STATUS_RANK[current] ? target : null;
+}
+
+/** Street and town in one line, for emails and the customer page. */
+export function branchAddress(
+  location: { street: string; postalCode: string; city: string } | null,
+) {
+  if (!location) return null;
+  const line = [location.street, [location.postalCode, location.city].filter(Boolean).join(' ')]
+    .filter(Boolean)
+    .join(', ');
+  return line || null;
 }

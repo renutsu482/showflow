@@ -7,6 +7,7 @@ import {
   IconClock,
   IconMapPin,
   IconPlus,
+  IconTrash,
   IconUser,
   IconUserShield,
 } from '@tabler/icons-react';
@@ -19,10 +20,11 @@ import {
   Field,
   FormRow,
   FormStack,
+  IconButton,
   Input,
   Select,
 } from '@showflow/ui';
-import type { LocationBody } from '@showflow/shared';
+import { MAX_REMINDER_HOURS, MAX_REMINDERS, type LocationBody } from '@showflow/shared';
 
 import { isApiError } from '../../api/client';
 import {
@@ -175,7 +177,16 @@ export function Locations() {
   );
 }
 
-function toForm(location: Location | null): LocationBody {
+interface Reminder {
+  value: number;
+  unit: 'hours' | 'days';
+}
+
+type LocationForm = Omit<LocationBody, 'reminderHours'> & { reminders: Reminder[] };
+
+const hoursOf = (r: Reminder) => (r.unit === 'days' ? r.value * 24 : r.value);
+
+function toForm(location: Location | null): LocationForm {
   return {
     name: location?.name ?? '',
     street: location?.street ?? '',
@@ -186,6 +197,9 @@ function toForm(location: Location | null): LocationBody {
     leadContactMembershipId: location?.leadContactMembershipId ?? null,
     backupContactMembershipId: location?.backupContactMembershipId ?? null,
     escalationMinutes: location?.escalationMinutes ?? 15,
+    reminders: (location?.reminderHours ?? [24]).map((h) =>
+      h % 24 === 0 ? { value: h / 24, unit: 'days' } : { value: h, unit: 'hours' },
+    ),
   };
 }
 
@@ -205,7 +219,7 @@ function LocationDrawer({
   const { t } = useTranslation();
   const save = useSaveLocation();
   const remove = useDeleteLocation();
-  const [form, setForm] = useState<LocationBody>(() => toForm(location));
+  const [form, setForm] = useState<LocationForm>(() => toForm(location));
   const [submitted, setSubmitted] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
@@ -214,10 +228,22 @@ function LocationDrawer({
   const dirty = canEdit && JSON.stringify(form) !== JSON.stringify(toForm(location));
   const requestClose = () => (dirty ? setConfirmDiscard(true) : onClose());
 
-  const set = <K extends keyof LocationBody>(key: K, value: LocationBody[K]) =>
+  const set = <K extends keyof LocationForm>(key: K, value: LocationForm[K]) =>
     setForm((f) => ({ ...f, [key]: value }));
 
+  const reminderHours = form.reminders.map(hoursOf);
+  const setReminder = (index: number, patch: Partial<Reminder>) =>
+    set(
+      'reminders',
+      form.reminders.map((r, i) => (i === index ? { ...r, ...patch } : r)),
+    );
+
   const errors = {
+    reminders: reminderHours.some((h) => !Number.isInteger(h) || h < 1 || h > MAX_REMINDER_HOURS)
+      ? t('locations.reminderRange')
+      : new Set(reminderHours).size < reminderHours.length
+        ? t('locations.reminderTwice')
+        : undefined,
     name: form.name.trim() ? undefined : t('validation.required'),
     escalationMinutes:
       Number.isInteger(form.escalationMinutes) &&
@@ -237,9 +263,10 @@ function LocationDrawer({
   const onSubmit = (event: FormEvent) => {
     event.preventDefault();
     setSubmitted(true);
-    if (errors.name || errors.escalationMinutes || errors.backup) return;
+    if (errors.name || errors.escalationMinutes || errors.backup || errors.reminders) return;
+    const { reminders: _, ...body } = form;
     save.mutate(
-      { id: location?.id, body: { ...form, name: form.name.trim() } },
+      { id: location?.id, body: { ...body, name: form.name.trim(), reminderHours } },
       { onSuccess: onClose },
     );
   };
@@ -389,6 +416,65 @@ function LocationDrawer({
                 onChange={(e) => set('escalationMinutes', e.target.valueAsNumber)}
               />
             </Field>
+            <div role="group" aria-labelledby="reminders-label" className={styles.reminders}>
+              <span id="reminders-label" className={styles.remindersLabel}>
+                {t('locations.reminders')}
+              </span>
+              {form.reminders.map((reminder, index) => (
+                // The rows have no identity of their own.
+                <div key={index} className={styles.reminder}>
+                  <Input
+                    type="number"
+                    inputMode="numeric"
+                    min={1}
+                    aria-label={t('locations.reminderValue', { number: index + 1 })}
+                    value={Number.isNaN(reminder.value) ? '' : reminder.value}
+                    onChange={(e) => setReminder(index, { value: e.target.valueAsNumber })}
+                  />
+                  <Select
+                    aria-label={t('locations.reminderUnit', { number: index + 1 })}
+                    value={reminder.unit}
+                    onChange={(e) =>
+                      setReminder(index, { unit: e.target.value as Reminder['unit'] })
+                    }
+                    options={(['hours', 'days'] as const).map((unit) => ({
+                      value: unit,
+                      label: t(`locations.reminderUnits.${unit}`),
+                    }))}
+                  />
+                  <IconButton
+                    icon={<IconTrash size={14} />}
+                    label={t('locations.reminderRemove', { number: index + 1 })}
+                    onClick={() =>
+                      set(
+                        'reminders',
+                        form.reminders.filter((_r, i) => i !== index),
+                      )
+                    }
+                  />
+                </div>
+              ))}
+              {form.reminders.length < MAX_REMINDERS && (
+                <div>
+                  <Button
+                    size="sm"
+                    icon={<IconPlus size={14} />}
+                    onClick={() =>
+                      set('reminders', [...form.reminders, { value: 2, unit: 'hours' }])
+                    }
+                  >
+                    {t('locations.reminderAdd')}
+                  </Button>
+                </div>
+              )}
+              {submitted && errors.reminders ? (
+                <Alert tone="error">{errors.reminders}</Alert>
+              ) : (
+                <span className={styles.remindersHint}>
+                  {t(form.reminders.length ? 'locations.reminderHint' : 'locations.reminderOff')}
+                </span>
+              )}
+            </div>
           </FormStack>
         </fieldset>
       </form>

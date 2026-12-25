@@ -90,3 +90,25 @@
   margin-left: var(--space-2);
   color: var(--color-text-secondary);
 }
+
+.reminders {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.remindersLabel {
+  font-weight: var(--font-weight-medium);
+}
+
+.reminder {
+  display: grid;
+  grid-template-columns: 88px 1fr auto;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.remindersHint {
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-sm);
+}

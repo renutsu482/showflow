@@ -398,6 +398,10 @@ describe('appointments calendar', () => {
     locationName: 'Berlin',
     startsAt: '2027-01-15T13:00:00Z',
     endsAt: '2027-01-15T14:00:00Z',
+    rescheduleRequestedAt: '2026-12-20T10:00:00Z',
+    rescheduleDay: '2099-02-01',
+    rescheduleWindow: 'morning',
+    rescheduleMessage: 'Bitte früh',
     status: 'scheduled',
     note: null,
     leadStatus: 'appointment',
@@ -416,7 +420,9 @@ describe('appointments calendar', () => {
     renderApp('/appointments?week=2027-01-11');
 
     expect(
-      await screen.findByRole('button', { name: /14:00–15:00, Anna Schmidt, Geplant/ }),
+      await screen.findByRole('button', {
+        name: /14:00–15:00, Anna Schmidt, Andere Zeit gewünscht/,
+      }),
     ).toBeInTheDocument();
     const request = calls.find((c) => c.path.startsWith('/appointments'))!;
     expect(request.path).toContain('from=2027-01-10T23%3A00%3A00.000Z');
@@ -444,6 +450,7 @@ describe('appointments calendar', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
 
     const dialog = await open();
+    expect(dialog).toHaveTextContent(/01.02.2099, Vormittag.*Bitte früh/);
     const note = within(dialog).getByLabelText(/Notiz/);
     await user.type(note, 'Bringt Grundriss mit');
     const ways = [

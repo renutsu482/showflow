@@ -11,6 +11,7 @@ import {
   originCheck,
 } from './middleware/request.js';
 import { ackRouter } from './modules/ack.js';
+import { appointmentLinkRouter } from './modules/appointment-link.js';
 import { appointmentsRouter } from './modules/appointments.js';
 import { auditLogRouter } from './modules/audit-log.js';
 import { authRouter } from './modules/auth.js';
@@ -57,6 +58,7 @@ export function createApp(deps: AppDeps): Express {
   app.use(sessionMiddleware(deps));
 
   app.use(ackRouter(deps));
+  app.use(appointmentLinkRouter(deps));
   app.use(authRouter(deps));
   app.use(invitationsRouter(deps));
   app.use(membersRouter(deps));
