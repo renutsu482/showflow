@@ -298,6 +298,14 @@ export interface LeadDetail {
   }>;
   events: LeadEvent[];
   notifications: LeadNotification[];
+  sales: Array<{
+    id: string;
+    /** Null without access to personal data. */
+    orderNo: string | null;
+    amountCents: number;
+    soldOn: string;
+    cancelled: boolean;
+  }>;
   appointments: LeadAppointment[];
 }
 

@@ -332,7 +332,7 @@ How the numbers are counted:
 - **Furthest stage reached.** The funnel (requests → appointments → visited → sales) counts the furthest stage a request ever reached, from its status history and its appointments. A request that had an appointment and was cancelled later still counts as an appointment.
 - **Response time** is the median time until the acknowledgement, counted only inside the active hours the escalation timer uses (`NOTIFY_ACTIVE_FROM_HOUR`–`NOTIFY_ACTIVE_TO_HOUR`, in the branch's time zone; one shared function). "Acknowledged in time" compares it with the branch's escalation minutes.
 - **Change** next to a KPI compares with the period of the same length right before.
-- **Revenue** is not shown yet. The response already carries `revenue` fields (`null`) on the KPIs, channels and branches, and the page shows a tile and table columns as soon as they are filled by the sales import.
+- **Revenue** is the net amount of the valid sales of the requests received in the period, per channel and branch of the request. It is `null`, and not shown, as long as the business has no sales. A request whose sales are all cancelled counts at most as "visited". A request set to "sale" by hand is a sale without revenue.
 
 Roles without access to personal data (marketing) get masked names in the latest requests.
 

@@ -34,7 +34,7 @@ export type OverviewQuery = z.infer<typeof overviewQuerySchema>;
 
 export type TypeCounts = Record<ChannelType, number>;
 
-/** Money from matched sales. Null until sales are imported (later phase). */
+/** Net revenue from matched sales. Null as long as the business has no sales. */
 export interface OverviewRevenue {
   amount: number;
   currency: string;

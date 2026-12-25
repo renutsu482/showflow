@@ -24,6 +24,8 @@ function lead(overrides: Partial<OverviewLead> = {}): OverviewLead {
     reachedStatuses: [],
     appointmentCount: 0,
     completedAppointmentCount: 0,
+    saleCents: null,
+    cancelledSaleOnly: false,
     ...overrides,
   };
 }
@@ -62,6 +64,20 @@ describe('overview numbers', () => {
     const result = computeOverview(rows, [], hours);
     expect(result.openUnacknowledged).toBe(1);
     expect(result.totals.requests).toBe(2);
+  });
+
+  it('adds up net revenue and does not count cancelled orders as sales', () => {
+    const rows = [
+      lead({ saleCents: 100_050 }),
+      lead({ channel: 'instagram', channelType: 'organic', status: 'sale', saleCents: 2_000 }),
+      lead({ status: 'sale', cancelledSaleOnly: true }),
+    ];
+    const result = computeOverview(rows, LOCATIONS, hours, true);
+    expect(result.totals).toMatchObject({ sales: 2, visited: 3 });
+    expect(result.revenue).toEqual({ amount: 1020.5, currency: 'EUR' });
+    expect(result.channels.map((c) => c.revenue?.amount)).toEqual([1000.5, 20]);
+    expect(result.branches.map((b) => b.revenue?.amount)).toEqual([1020.5, 0]);
+    expect(computeOverview(rows, LOCATIONS, hours).revenue).toBeNull();
   });
 
   it('builds totals, funnel, channels and branches', () => {

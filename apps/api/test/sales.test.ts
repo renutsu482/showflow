@@ -3,7 +3,7 @@ import request from 'supertest';
 import { expect, it } from 'vitest';
 
 import { withContext } from '../src/db/client.js';
-import { leadEvents, leads, saleImports, sales, salesKeys } from '../src/db/schema.js';
+import { leadEvents, leads, roles, saleImports, sales, salesKeys } from '../src/db/schema.js';
 import {
   api,
   createLocation,
@@ -290,6 +290,36 @@ describeDb('sales import', () => {
     await createMember(ctx, s.weber, 'mara@weber.example', 'marketing');
     const marketing = api(ctx, await login(ctx, 'mara@weber.example'));
     expect((await marketing.post('/sales/webhook/key')).status).toBe(403);
+  });
+
+  it('shows revenue in the overview and the sales in the request', async () => {
+    const s = await setup();
+    const day = (ago: number) => new Date(Date.now() - ago * 86_400_000).toISOString().slice(0, 10);
+    const anna = await s.request(ANNA, day(3));
+    const overview = async () => (await s.manager.get('/overview')).body;
+    expect((await overview()).kpis.revenue).toBeNull();
+
+    const sale = row('A-1', { email: ANNA.email, soldOn: day(1), amountCents: 123_450 });
+    await s.send(sale);
+    const after = await overview();
+    expect(after.kpis).toMatchObject({ sales: 1, revenue: { amount: 1234.5, currency: 'EUR' } });
+    expect(after.channels[0].revenue.amount).toBe(1234.5);
+    expect(after.branches[0].revenue.amount).toBe(1234.5);
+    expect((await s.manager.get(`/leads/${anna.id}`)).body.sales).toMatchObject([
+      { orderNo: 'A-1', amountCents: 123_450, cancelled: false },
+    ]);
+
+    await s.send({ ...sale, cancelled: true });
+    expect((await overview()).kpis).toMatchObject({ sales: 0, revenue: { amount: 0 } });
+
+    // Without access to personal data the amounts stay, the order numbers do not.
+    await ctx.owner.db
+      .update(roles)
+      .set({ piiAccess: false })
+      .where(eq(roles.id, s.weber.roles.manager.id));
+    expect((await s.manager.get(`/leads/${anna.id}`)).body.sales).toMatchObject([
+      { orderNo: null, amountCents: 123_450 },
+    ]);
   });
 
   it('takes 5,000 rows at once', async () => {

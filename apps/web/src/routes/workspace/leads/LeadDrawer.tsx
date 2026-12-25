@@ -39,7 +39,7 @@ import type {
 } from '../../../api/types';
 import { ConfirmDialog } from '../../../components/ConfirmDialog';
 import { errorMessage } from '../../../components/errors';
-import { formatDate, formatDateTime, formatNumber } from '../../../i18n/format';
+import { formatCurrency, formatDate, formatDateTime, formatNumber } from '../../../i18n/format';
 import { isoTime } from '../../../lib/zoned';
 import { AppointmentDialog } from './AppointmentDialog';
 import { AckBadge, ChannelLabel, LeadStatusChip, PreferredTime } from './LeadBits';
@@ -463,6 +463,28 @@ function LeadBody({
           </ul>
         )}
       </Section>
+
+      {detail.sales.length > 0 && (
+        <Section title={t('leads.sections.sales')}>
+          <ul className={styles.list}>
+            {detail.sales.map((sale) => (
+              <li key={sale.id} className={styles.listItem}>
+                <div>
+                  <div>
+                    {t('leads.saleAmount', { amount: formatCurrency(sale.amountCents / 100) })}
+                  </div>
+                  <div className={styles.muted}>
+                    {/* A day without a time; noon keeps the date in every zone. */}
+                    {formatDate(`${sale.soldOn}T12:00:00Z`)}
+                    {sale.orderNo ? ` · ${sale.orderNo}` : ''}
+                  </div>
+                </div>
+                {sale.cancelled && <Badge tone="danger">{t('sales.cancelled')}</Badge>}
+              </li>
+            ))}
+          </ul>
+        </Section>
+      )}
 
       <Section title={t('leads.sections.source')}>
         <dl className={styles.facts}>

@@ -145,6 +145,7 @@ Approved by the user on 2026-12-25 with the recommended answers: customer data f
   - Part 2, CSV screen "Verkäufe" (tasks 4 and 5), on `main` (`8c4cd9e`): reader in `packages/shared/src/csv.ts`, page in `apps/web/src/routes/workspace/sales/` (columns are guessed from the headings and remembered per tenant in the browser, preview, unclear matches, history with undo). Navigation entries can have a condition on the role (`allow` in `navigation.ts`), which also guards the route.
 - The page was looked at in a browser with a fake API (desktop and 375 px).
   - Part 3, incoming webhook (task 6): `POST /hooks/sales` (`modules/sales-webhook.ts`) with a key in the `Authorization` header, same body and rules as the import. The key is created on the sales page, shown once and stored as a hash; a new one ends the old one. `sale_imports.source` tells CSV from webhook (migration `0017_sales_webhook.sql`).
-- **Next:** part 4, revenue in the overview (task 7).
+  - Part 4, revenue (task 7): net revenue on the KPIs, channels and branches (`overview/compute.ts`), null without any sale. A request whose sales are all cancelled counts at most as "visited". The request drawer lists its sales; roles without personal data see no order numbers (`leads/service.ts`).
+- **Next:** one independent review of the whole phase, findings fixed, then `main`.
 - Deploy note: run `pnpm db:migrate` (`0016` and `0017` only add tables, columns and a function).
 - **Open for the user:** a lawyer should check the DSGVO basis for comparing buyers' contact data with requests.

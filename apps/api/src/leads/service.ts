@@ -11,6 +11,7 @@ import {
   leads,
   locations,
   notifications,
+  sales,
   users,
 } from '../db/schema.js';
 import { forbidden, notFound } from '../lib/errors.js';
@@ -196,6 +197,19 @@ export async function leadDetail(tx: Transaction, ctx: TenantContext, id: string
     .where(eq(appointments.leadId, lead.id))
     .orderBy(desc(appointments.startsAt));
 
+  const bought = await tx
+    .select({
+      id: sales.id,
+      orderNo: sales.orderRef,
+      erased: sales.erased,
+      amountCents: sales.amountCents,
+      soldOn: sales.soldOn,
+      cancelled: sales.cancelled,
+    })
+    .from(sales)
+    .where(and(eq(sales.tenantId, ctx.tenantId), eq(sales.leadId, lead.id)))
+    .orderBy(desc(sales.soldOn), asc(sales.id));
+
   // Notes may hold personal data too.
   const visibleEvents = ctx.role.piiAccess
     ? events
@@ -248,6 +262,11 @@ export async function leadDetail(tx: Transaction, ctx: TenantContext, id: string
       recipient: CUSTOMER_NOTIFICATION_KINDS.includes(n.kind) ? 'customer' : 'staff',
     })),
     appointments: leadAppointments,
+    // Amounts are business numbers; an order number leads to the customer.
+    sales: bought.map(({ erased, orderNo, ...sale }) => ({
+      ...sale,
+      orderNo: ctx.role.piiAccess && !erased ? orderNo : null,
+    })),
   };
 }
 

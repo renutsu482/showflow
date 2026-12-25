@@ -57,6 +57,15 @@ const DETAIL: LeadDetail = {
     interestLabel: null,
     answers: [],
   },
+  sales: [
+    {
+      id: 's-1',
+      orderNo: 'A-7',
+      amountCents: 849900,
+      soldOn: '2026-12-10',
+      cancelled: false,
+    },
+  ],
   consents: [
     {
       kind: 'privacy',

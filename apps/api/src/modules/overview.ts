@@ -11,7 +11,7 @@ import { and, asc, desc, eq, gte, inArray, isNull, lt, type SQL, sql } from 'dri
 import { Router } from 'express';
 
 import { withContext, type Transaction } from '../db/client.js';
-import { leads, locations } from '../db/schema.js';
+import { leads, locations, sales } from '../db/schema.js';
 import { locationScope, maskName } from '../leads/service.js';
 import { badRequest } from '../lib/errors.js';
 import { dbContext, requireAuth, requirePermission, tenantContext } from '../middleware/auth.js';
@@ -103,11 +103,21 @@ export function overviewRouter(deps: AppDeps): Router {
           select count(*)::int from appointments a
           where a.lead_id = "leads"."id" and a.status = 'completed'
         )`,
+        // Null without a valid sale.
+        saleCents: sql<number | null>`(
+          select sum(s.amount_cents)::float8 from sales s
+          where s.tenant_id = "leads"."tenant_id" and s.lead_id = "leads"."id" and not s.cancelled
+        )`,
+        saleCount: sql<number>`(
+          select count(*)::int from sales s
+          where s.tenant_id = "leads"."tenant_id" and s.lead_id = "leads"."id"
+        )`,
       })
       .from(leads)
       .where(and(...where, isNull(leads.duplicateOfLeadId)));
-    return rows.map(({ anonymizedAt, ...row }) => ({
+    return rows.map(({ anonymizedAt, saleCount, ...row }) => ({
       ...row,
+      cancelledSaleOnly: saleCount > 0 && row.saleCents === null,
       anonymized: anonymizedAt !== null,
       reachedStatuses: row.reachedStatuses ?? [],
     }));
@@ -154,7 +164,12 @@ export function overviewRouter(deps: AppDeps): Router {
         .where(and(...filters(ctx, q, range.from, range.to), isNull(leads.anonymizedAt)))
         .orderBy(desc(leads.createdAt))
         .limit(OVERVIEW_RECENT_LIMIT);
-      return { branchRows, current, previous, recent };
+      const [anySale] = await tx
+        .select({ id: sales.id })
+        .from(sales)
+        .where(eq(sales.tenantId, ctx.tenantId))
+        .limit(1);
+      return { branchRows, current, previous, recent, hasSales: Boolean(anySale) };
     });
 
     const branches: OverviewLocation[] = q.locationId
@@ -165,7 +180,7 @@ export function overviewRouter(deps: AppDeps): Router {
     const hoursFor: HoursFor = (locationId) =>
       activeHours(env, (locationId && zones.get(locationId)) || REPORT_TIME_ZONE);
 
-    const numbers = computeOverview(data.current, branches, hoursFor);
+    const numbers = computeOverview(data.current, branches, hoursFor, data.hasSales);
     const body: Overview = {
       range: {
         from: range.from,
@@ -177,8 +192,7 @@ export function overviewRouter(deps: AppDeps): Router {
       kpis: {
         ...numbers.totals,
         openUnacknowledged: numbers.openUnacknowledged,
-        // Filled once sales are imported and matched.
-        revenue: null,
+        revenue: numbers.revenue,
         previous: computeTotals(data.previous, hoursFor),
       },
       funnel: numbers.funnel,

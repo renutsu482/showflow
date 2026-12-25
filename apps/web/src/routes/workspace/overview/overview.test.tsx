@@ -108,7 +108,7 @@ describe('overview dashboard', () => {
     expect(terms.slice(0, 2)).toEqual(['Anfragen', 'Offen, nicht bestätigt']);
     expect(screen.queryByRole('link', { name: '3' })).toBeNull();
     // No revenue until sales are imported.
-    expect(screen.queryByText('Umsatz aus Anfragen')).toBeNull();
+    expect(screen.queryByText('Umsatz aus Anfragen (netto)')).toBeNull();
     expect(screen.getByText(/gezählt nur in den Geschäftszeiten \(08–20 Uhr/)).toHaveTextContent(
       'Veränderungen im Vergleich zu 24.10.2026 – 22.11.2026.',
     );

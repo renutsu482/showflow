@@ -859,7 +859,8 @@
       "consents": "Consents",
       "timeline": "History",
       "privacy": "Privacy",
-      "answers": "Answers from the form"
+      "answers": "Answers from the form",
+      "sales": "Sales"
     },
     "consentGiven": "Given",
     "consentNotGiven": "Not given",
@@ -883,7 +884,8 @@
       "cancelled": "Move cancelled."
     },
     "answerYes": "Yes",
-    "answerNo": "No"
+    "answerNo": "No",
+    "saleAmount": "{{amount}} net"
   },
   "appointments": {
     "calendar": "Appointment calendar",
@@ -938,7 +940,7 @@
       "closeRate": "Close rate",
       "response": "Response time",
       "open": "Open, not acknowledged",
-      "revenue": "Revenue from requests"
+      "revenue": "Revenue from requests (net)"
     },
     "funnel": "From request to sale",
     "channels": "Channels",

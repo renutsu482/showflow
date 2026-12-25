@@ -8,6 +8,7 @@ import {
   type OverviewBranchRow,
   type OverviewChannelRow,
   type OverviewFunnelStage,
+  type OverviewRevenue,
   type OverviewTotals,
   type TypeCounts,
 } from '@showflow/shared';
@@ -29,6 +30,10 @@ export interface OverviewLead {
   reachedStatuses: LeadStatus[];
   appointmentCount: number;
   completedAppointmentCount: number;
+  /** Net cents of the valid sales; null without one. */
+  saleCents: number | null;
+  /** It had sales and all of them were cancelled. */
+  cancelledSaleOnly: boolean;
 }
 
 export interface OverviewLocation {
@@ -54,7 +59,10 @@ export function furthestRank(lead: OverviewLead): number {
   const ranks = [lead.status, ...lead.reachedStatuses].map((s) => LEAD_STATUS_RANK[s] ?? 0);
   if (lead.appointmentCount > 0) ranks.push(LEAD_STATUS_RANK.appointment);
   if (lead.completedAppointmentCount > 0) ranks.push(LEAD_STATUS_RANK.visited);
-  return Math.max(0, ...ranks);
+  if (lead.saleCents !== null) ranks.push(LEAD_STATUS_RANK.sale);
+  const rank = Math.max(0, ...ranks);
+  // A cancelled order is no sale, even if the request was once set to "sale".
+  return lead.cancelledSaleOnly ? Math.min(rank, LEAD_STATUS_RANK.visited) : rank;
 }
 
 export function median(values: number[]): number | null {
@@ -110,16 +118,25 @@ export function computeTotals(leads: OverviewLead[], hoursFor: HoursFor): Overvi
 
 export interface OverviewNumbers {
   totals: OverviewTotals;
+  revenue: OverviewRevenue | null;
   openUnacknowledged: number;
   funnel: OverviewFunnelStage[];
   channels: OverviewChannelRow[];
   branches: OverviewBranchRow[];
 }
 
+/** Null as long as the business has no sales at all, so that no column of zeros appears. */
+function revenueOf(rows: Counted[], hasSales: boolean): OverviewRevenue | null {
+  if (!hasSales) return null;
+  const cents = rows.reduce((sum, r) => sum + (r.lead.saleCents ?? 0), 0);
+  return { amount: cents / 100, currency: 'EUR' };
+}
+
 export function computeOverview(
   leads: OverviewLead[],
   locations: OverviewLocation[],
   hoursFor: HoursFor,
+  hasSales = false,
 ): OverviewNumbers {
   const rows = count(leads, hoursFor);
 
@@ -149,7 +166,7 @@ export function computeOverview(
         appointments: t.appointments,
         visited: t.visited,
         sales: t.sales,
-        revenue: null,
+        revenue: revenueOf(group, hasSales),
       };
     })
     .sort((a, b) => b.requests - a.requests || a.channel.localeCompare(b.channel));
@@ -171,13 +188,14 @@ export function computeOverview(
         responseMinutes: t.responseMinutes,
         acknowledgedInTimeRate: group.length > 0 ? inTime / group.length : null,
         escalated: group.filter((r) => r.lead.escalatedAt !== null).length,
-        revenue: null,
+        revenue: revenueOf(group, hasSales),
       };
     })
     .sort((a, b) => b.requests - a.requests || a.name.localeCompare(b.name));
 
   return {
     totals: totals(rows),
+    revenue: revenueOf(rows, hasSales),
     openUnacknowledged: rows.filter(
       (r) => r.lead.acknowledgedAt === null && r.lead.status !== 'cancelled' && !r.lead.anonymized,
     ).length,

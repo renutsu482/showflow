@@ -859,7 +859,8 @@
       "consents": "Einwilligungen",
       "timeline": "Verlauf",
       "privacy": "Datenschutz",
-      "answers": "Angaben aus dem Formular"
+      "answers": "Angaben aus dem Formular",
+      "sales": "Verkäufe"
     },
     "consentGiven": "Erteilt",
     "consentNotGiven": "Nicht erteilt",
@@ -883,7 +884,8 @@
       "cancelled": "Verschieben abgebrochen."
     },
     "answerYes": "Ja",
-    "answerNo": "Nein"
+    "answerNo": "Nein",
+    "saleAmount": "{{amount}} netto"
   },
   "appointments": {
     "calendar": "Terminkalender",
@@ -938,7 +940,7 @@
       "closeRate": "Abschlussquote",
       "response": "Reaktionszeit",
       "open": "Offen, nicht bestätigt",
-      "revenue": "Umsatz aus Anfragen"
+      "revenue": "Umsatz aus Anfragen (netto)"
     },
     "funnel": "Von der Anfrage zum Verkauf",
     "channels": "Kanäle",
