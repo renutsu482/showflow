@@ -283,7 +283,8 @@ describeDb('sales import', () => {
     expect(list.body.imports[0]).toMatchObject({ source: 'webhook', createdByName: null });
     expect(JSON.stringify(await ctx.owner.db.select().from(salesKeys))).not.toContain(second);
 
-    await createTenant(ctx, 'Möbelhaus Brandt', 'brandt');
+    const brandt = await createTenant(ctx, 'Möbelhaus Brandt', 'brandt');
+    await createMember(ctx, brandt, 'katrin@brandt.example', 'owner');
     const stranger = api(ctx, await login(ctx, 'katrin@brandt.example'));
     expect((await stranger.get('/sales/webhook')).body.keyCreatedAt).toBeNull();
     await createMember(ctx, s.weber, 'mara@weber.example', 'marketing');
