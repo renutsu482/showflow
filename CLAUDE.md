@@ -62,6 +62,7 @@ There is no "first to respond wins" mechanism.
 - Phase 6 – Overview dashboard: KPI row, funnel (requests → appointments → visited → sales, split by paid/organic/direct), channels table, branches table with response time, recent leads; filters for date range, branch, channel and type.
 - Phase 9 – Sales import: sales from CSV or webhook, matched to requests, revenue in the overview.
 - Phase 10 – Going live (approved 2026-12-25): production images, real SMS, backups, monitoring, setup guide.
+- Phase 11 – Requests entered by staff (approved 2026-12-25): customers who phone or walk in are recorded as requests.
 - Later (do NOT start): follow-up alerts, reminders, reports, simple form builder, Google Ads offline conversions, Meta Conversions API, OAuth ad-account linking, billing.
 
 ## Change log
@@ -158,3 +159,9 @@ Approved by the user on 2026-12-25: one server in Germany with Docker Compose (H
 
 - **Done:** `Dockerfile`, `deploy/` (compose, Caddy, backup, restore, check and update scripts, guide in `deploy/README.md`), seven.io provider (`SMS_PROVIDER=seven`), a CI job that starts the production images and restores a backup.
 - **Left for the user:** server, domain and provider accounts; Impressum, privacy policy, processing agreements; the acceptance test on the server.
+
+### Phase 11: requests entered by staff (in progress)
+Approved by the user on 2026-12-25. Design and plan: `docs/superpowers/specs/2026-12-25-manual-leads-design.md` and `docs/superpowers/plans/2026-12-25-manual-leads.md`. Branch `phase-11-manual-leads`.
+
+- **Done:** `POST /leads` (`apps/api/src/modules/leads.ts`, body in `packages/shared/src/intake.ts`), column `leads.source` (`widget` | `staff`, migration `0018_staff_leads.sql`). Staff requests notify nobody, have no consents or webhooks and are left out of the response-time figures.
+- Deploy note: run `pnpm db:migrate` (`0018` only adds a column).

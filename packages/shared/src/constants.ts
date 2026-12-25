@@ -16,6 +16,9 @@ export type LeadStatus = (typeof LEAD_STATUSES)[number];
 export const CHANNEL_TYPES = ['paid', 'organic', 'direct'] as const;
 export type ChannelType = (typeof CHANNEL_TYPES)[number];
 
+/** How a request entered by staff reached the business; stored as its channel. */
+export const LEAD_SOURCES_STAFF = ['phone', 'showroom', 'referral'] as const;
+
 /** Preferred time of day for a requested appointment. */
 export const TIME_WINDOWS = ['morning', 'midday', 'afternoon', 'evening'] as const;
 export type TimeWindow = (typeof TIME_WINDOWS)[number];
@@ -329,6 +332,7 @@ export const AUDIT_ACTIONS = [
   'webhook.updated',
   'webhook.secret_rotated',
   'webhook.deleted',
+  'lead.created',
   'lead.updated',
   'lead.exported',
   'lead.anonymized',

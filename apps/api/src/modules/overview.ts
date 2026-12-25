@@ -89,6 +89,7 @@ export function overviewRouter(deps: AppDeps): Router {
         acknowledgedAt: leads.acknowledgedAt,
         escalatedAt: leads.escalatedAt,
         anonymizedAt: leads.anonymizedAt,
+        source: leads.source,
         // Table names are written out: in a select from one table Drizzle renders columns
         // inside sql`` without their table, which would bind "id" to the inner table.
         reachedStatuses: sql<LeadStatus[] | null>`(
@@ -115,8 +116,9 @@ export function overviewRouter(deps: AppDeps): Router {
       })
       .from(leads)
       .where(and(...where, isNull(leads.duplicateOfLeadId)));
-    return rows.map(({ anonymizedAt, saleCount, ...row }) => ({
+    return rows.map(({ anonymizedAt, saleCount, source, ...row }) => ({
       ...row,
+      enteredByStaff: source === 'staff',
       cancelledSaleOnly: saleCount > 0 && row.saleCents === null,
       anonymized: anonymizedAt !== null,
       reachedStatuses: row.reachedStatuses ?? [],

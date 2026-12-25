@@ -11,7 +11,7 @@ import {
   notifications,
   roles,
 } from '../src/db/schema.js';
-import { sendNotification, type WorkerDeps } from '../src/jobs/handlers.js';
+import { sendNotification, sweep, type WorkerDeps } from '../src/jobs/handlers.js';
 import { createMemoryQueue } from '../src/jobs/queue.js';
 import { createLogger } from '../src/lib/logger.js';
 import { createMemoryMailer } from '../src/mail/mailer.js';
@@ -463,5 +463,176 @@ describeDb('leads workspace', () => {
     await expect(
       withContext(ctx.appDb.db, { tenantId: s.weber.tenant.id }, (tx) => tx.delete(appointments)),
     ).rejects.toMatchObject({ cause: { code: '42501' } });
+  });
+
+  const workerDeps = (): WorkerDeps => ({
+    env: ctx.env,
+    db: ctx.appDb.db,
+    mailer: createMemoryMailer(),
+    sms: createMemorySms(),
+    jobs: createMemoryQueue(),
+    postWebhook: async () => ({ status: 200 }),
+    logger: createLogger({ level: 'silent' }),
+  });
+  const rowOf = async (id: string) =>
+    (await ctx.owner.db.select().from(leads).where(eq(leads.id, id)))[0]!;
+
+  it('records a request entered by staff without notifying anyone', async () => {
+    const s = await setup();
+    const cookie = await login(ctx, 'lars@weber.example');
+    const res = await api(ctx, cookie).post('/leads').send({
+      locationId: s.hamburg.id,
+      name: 'Eva Kurz',
+      phone: '040 555111',
+      source: 'phone',
+      note: 'x',
+    });
+    expect(res.status).toBe(201);
+    expect(res.body.lead).toMatchObject({
+      status: 'contacted',
+      channel: 'phone',
+      channelType: 'direct',
+      phone: '+4940555111',
+      email: '',
+      duplicateOf: null,
+    });
+    expect(res.body.consents).toEqual([]);
+    expect(res.body.events.map((e: { type: string }) => e.type).sort()).toEqual([
+      'created',
+      'note',
+    ]);
+    expect(res.body.notifications).toEqual([]);
+
+    const id = res.body.lead.id as string;
+    const row = await rowOf(id);
+    expect(row).toMatchObject({
+      source: 'staff',
+      locale: 'de',
+      formId: null,
+      escalationDueAt: null,
+      acknowledgedByUserId: s.lars.user.id,
+    });
+    expect(row.dispatchedAt).not.toBeNull();
+    expect(row.acknowledgedAt).not.toBeNull();
+    const [audit] = await ctx.owner.db
+      .select()
+      .from(auditLogs)
+      .where(and(eq(auditLogs.entityId, id), eq(auditLogs.action, 'lead.created')));
+    expect(audit?.metadata).toEqual({ locationId: s.hamburg.id });
+    expect(ctx.jobs.jobs).toEqual([]);
+
+    // The sweep looks for requests nobody was told about.
+    await ctx.owner.db.update(leads).set({ createdAt: new Date(Date.now() - 3_600_000) });
+    const deps = workerDeps();
+    const queue = createMemoryQueue();
+    await sweep({ ...deps, jobs: queue });
+    const swept = queue.jobs.map((j) => (j.data as { leadId?: string }).leadId);
+    expect(swept).toContain(s.ben.id);
+    expect(swept).not.toContain(id);
+
+    // Acknowledged at once, but that is no response time.
+    const overview = await api(ctx, await login(ctx, 'jonas@weber.example')).get('/overview');
+    expect(overview.body.kpis.responseMinutes).toBeNull();
+  });
+
+  it('never takes two customers with a missing email or phone for the same one', async () => {
+    const s = await setup();
+    const cookie = await login(ctx, 'jonas@weber.example');
+    const enter = async (contact: { email?: string; phone?: string }) => {
+      const res = await api(ctx, cookie)
+        .post('/leads')
+        .send({ locationId: s.hamburg.id, name: 'Kunde', source: 'showroom', ...contact });
+      expect(res.status).toBe(201);
+      return res.body.lead;
+    };
+    // Without an email.
+    const first = await enter({ phone: '040 555111' });
+    expect((await enter({ phone: '040 555222' })).duplicateOf).toBeNull();
+    // Without a phone number.
+    expect(await enter({ email: 'a@example.com' })).toMatchObject({
+      phone: '',
+      duplicateOf: null,
+    });
+    expect((await enter({ email: 'b@example.com' })).duplicateOf).toBeNull();
+    // The same customer again.
+    const again = await enter({ phone: '+49 40 555111' });
+    expect(again.duplicateOf.id).toBe(first.id);
+    const detail = await api(ctx, cookie).get(`/leads/${again.id}`);
+    expect(detail.body.events.map((e: { type: string }) => e.type).sort()).toEqual([
+      'created',
+      'duplicate_detected',
+    ]);
+    expect((await enter({ email: 'A@Example.com' })).duplicateOf).not.toBeNull();
+  });
+
+  it('finds duplicates in other branches without showing them to a store lead', async () => {
+    const s = await setup();
+    const cookie = await login(ctx, 'lars@weber.example');
+    const res = await api(ctx, cookie).post('/leads').send({
+      locationId: s.hamburg.id,
+      name: 'Ben Koch',
+      email: 'ben.koch@example.com',
+      source: 'referral',
+    });
+    expect(res.status).toBe(201);
+    expect(res.body.lead.duplicateOf).toBeNull();
+    expect((await rowOf(res.body.lead.id)).duplicateOfLeadId).toBe(s.ben.id);
+  });
+
+  it('keeps a missing email or phone empty for roles that see masked data', async () => {
+    const s = await setup();
+    const owner = await login(ctx, 'jonas@weber.example');
+    const enter = (contact: { email?: string; phone?: string }) =>
+      api(ctx, owner)
+        .post('/leads')
+        .send({ locationId: s.hamburg.id, name: 'Eva Kurz', source: 'phone', ...contact });
+    const noEmail = (await enter({ phone: '040 555111' })).body.lead.id;
+    const noPhone = (await enter({ email: 'eva@example.com' })).body.lead.id;
+    await ctx.owner.db
+      .update(roles)
+      .set({ piiAccess: false })
+      .where(eq(roles.id, s.weber.roles.manager.id));
+    const masked = await login(ctx, 'miriam@weber.example');
+    expect((await api(ctx, masked).get(`/leads/${noEmail}`)).body.lead).toMatchObject({
+      email: '',
+      phone: '•••11',
+    });
+    expect((await api(ctx, masked).get(`/leads/${noPhone}`)).body.lead).toMatchObject({
+      email: 'e•••@example.com',
+      phone: '',
+    });
+  });
+
+  it('refuses requests from staff who may not enter them', async () => {
+    const s = await setup();
+    const body = {
+      locationId: s.hamburg.id,
+      name: 'Eva Kurz',
+      phone: '040 555111',
+      source: 'phone',
+    };
+    const post = async (email: string, over: object = {}) =>
+      api(ctx, await login(ctx, email))
+        .post('/leads')
+        .send({ ...body, ...over });
+
+    expect((await post('tobias@weber.example')).status).toBe(403);
+    expect((await post('lars@weber.example', { locationId: s.berlin.id })).status).toBe(403);
+    await ctx.owner.db
+      .update(roles)
+      .set({ piiAccess: false })
+      .where(eq(roles.id, s.weber.roles.manager.id));
+    expect((await post('miriam@weber.example')).status).toBe(403);
+
+    for (const over of [
+      { phone: '00000' },
+      { phone: '' },
+      { locationId: '00000000-0000-4000-8000-000000000000' },
+    ]) {
+      const res = await post('jonas@weber.example', over);
+      expect(res.status).toBe(400);
+      expect(res.body.error.code).toBe('validation_error');
+    }
+    expect(await ctx.owner.db.select().from(leads)).toHaveLength(3);
   });
 });

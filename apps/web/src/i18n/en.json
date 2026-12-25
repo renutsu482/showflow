@@ -318,6 +318,7 @@
       "form.created": "Form created",
       "form.updated": "Form updated",
       "user.profile_updated": "Profile updated",
+      "lead.created": "Request recorded",
       "lead.updated": "Request updated",
       "lead.exported": "Request exported",
       "lead.anonymized": "Personal data deleted",

@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
-import { formBodySchema, leadIntakeBodySchema, normalizeOrigin } from './intake.js';
+import {
+  formBodySchema,
+  leadIntakeBodySchema,
+  normalizeOrigin,
+  staffLeadBodySchema,
+} from './intake.js';
 
 describe('normalizeOrigin', () => {
   it.each([
@@ -112,5 +117,47 @@ describe('leadIntakeBodySchema', () => {
     expect(leadIntakeBodySchema.safeParse({ ...valid, preferredDate: '21.12.2026' }).success).toBe(
       false,
     );
+  });
+});
+
+describe('staffLeadBodySchema', () => {
+  const base = {
+    locationId: '2f1c2b1e-6a0e-4c7e-9a3e-0b6f1f0a2b3c',
+    name: 'Eva Kurz',
+    source: 'phone',
+  };
+
+  it('needs a phone number or an email address', () => {
+    const none = staffLeadBodySchema.safeParse({ ...base, email: ' ', phone: '' });
+    expect(none.error?.issues.map((i) => i.path)).toEqual([['phone']]);
+    expect(staffLeadBodySchema.safeParse(base).success).toBe(false);
+    expect(staffLeadBodySchema.parse({ ...base, phone: '040 123456' })).toEqual({
+      ...base,
+      email: '',
+      phone: '040 123456',
+      interest: null,
+      note: null,
+    });
+    expect(staffLeadBodySchema.parse({ ...base, email: ' Eva@Example.com ' })).toMatchObject({
+      email: 'eva@example.com',
+      phone: '',
+    });
+  });
+
+  it('refuses bad values and unknown sources', () => {
+    for (const bad of [
+      { email: 'eva' },
+      { phone: 'abc' },
+      { name: ' ' },
+      { source: 'widget' },
+      { note: 'x'.repeat(5001) },
+    ]) {
+      expect(staffLeadBodySchema.safeParse({ ...base, phone: '040 123456', ...bad }).success).toBe(
+        false,
+      );
+    }
+    expect(
+      staffLeadBodySchema.parse({ ...base, phone: '040 123456', note: ' a\u0000 ', interest: '' }),
+    ).toMatchObject({ note: 'a', interest: null });
   });
 });

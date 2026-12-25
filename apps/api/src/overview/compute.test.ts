@@ -21,6 +21,7 @@ function lead(overrides: Partial<OverviewLead> = {}): OverviewLead {
     acknowledgedAt: null,
     escalatedAt: null,
     anonymized: false,
+    enteredByStaff: false,
     reachedStatuses: [],
     appointmentCount: 0,
     completedAppointmentCount: 0,
@@ -36,6 +37,29 @@ const LOCATIONS = [
 ];
 
 describe('overview numbers', () => {
+  it('counts a request entered by staff, but not its response time', () => {
+    const at9 = at('2026-12-21T09:00:00Z');
+    const totals = computeTotals(
+      [lead({ enteredByStaff: true, acknowledgedAt: at9, status: 'contacted' })],
+      hours,
+    );
+    expect(totals).toMatchObject({ requests: 1, responseMinutes: null });
+  });
+
+  it('leaves requests entered by staff out of the share acknowledged in time', () => {
+    const acknowledged = { acknowledgedAt: at('2026-12-21T09:30:00Z') };
+    const staff = { enteredByStaff: true, acknowledgedAt: at('2026-12-21T09:00:00Z') };
+    const { branches } = computeOverview(
+      [lead(acknowledged), lead(staff), lead({ ...staff, locationId: 'berlin' })],
+      LOCATIONS,
+      hours,
+    );
+    expect(branches.map((b) => [b.locationId, b.requests, b.acknowledgedInTimeRate])).toEqual([
+      ['hamburg', 2, 0],
+      ['berlin', 1, null],
+    ]);
+  });
+
   it('takes the median', () => {
     expect(median([])).toBeNull();
     expect(median([5])).toBe(5);

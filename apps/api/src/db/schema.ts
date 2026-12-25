@@ -360,6 +360,8 @@ export const leads = pgTable(
     channel: text().notNull(),
     channelType: text().$type<ChannelType>().notNull(),
     status: text().$type<LeadStatus>().notNull().default('new'),
+    /** Who recorded it: the customer in the widget, or staff (phone, walk-in). */
+    source: text().$type<'widget' | 'staff'>().notNull().default('widget'),
     /**
      * Earlier lead of the same customer (same email or phone within the
      * duplicate window). Duplicates are kept but not counted as new requests.
@@ -388,6 +390,7 @@ export const leads = pgTable(
       sql`${t.status} in ('new', 'contacted', 'appointment', 'visited', 'sale', 'cancelled')`,
     ),
     check('leads_channel_type', sql`${t.channelType} in ('paid', 'organic', 'direct')`),
+    check('leads_source', sql`${t.source} in ('widget', 'staff')`),
     check(
       'leads_time_window',
       sql`${t.timeWindow} is null or ${t.timeWindow} in ('morning', 'midday', 'afternoon', 'evening')`,

@@ -7,7 +7,7 @@ import {
 import { and, asc, eq, gte, isNull, or } from 'drizzle-orm';
 import { parsePhoneNumberFromString, type CountryCode } from 'libphonenumber-js';
 
-import { withContext, type Database } from '../db/client.js';
+import { withContext, type Database, type Transaction } from '../db/client.js';
 import {
   leadConsents,
   leadEvents,
@@ -28,6 +28,37 @@ const invalid = (path: string, message: string) =>
 export function toE164(input: string, country: string): string | null {
   const parsed = parsePhoneNumberFromString(input, country as CountryCode);
   return parsed?.isValid() ? parsed.number : null;
+}
+
+/**
+ * The earliest original request with the same email or phone number since `since`. An empty
+ * value matches nothing: customers without an email are not all the same one.
+ */
+export async function findOriginalLead(
+  tx: Transaction,
+  tenantId: string,
+  contact: { email: string; phone: string },
+  since: Date,
+): Promise<string | null> {
+  const same = [
+    contact.email ? eq(leads.email, contact.email) : undefined,
+    contact.phone ? eq(leads.phone, contact.phone) : undefined,
+  ].filter((c) => c !== undefined);
+  if (same.length === 0) return null;
+  const [original] = await tx
+    .select({ id: leads.id })
+    .from(leads)
+    .where(
+      and(
+        eq(leads.tenantId, tenantId),
+        isNull(leads.duplicateOfLeadId),
+        gte(leads.createdAt, since),
+        or(...same),
+      ),
+    )
+    .orderBy(asc(leads.createdAt))
+    .limit(1);
+  return original?.id ?? null;
 }
 
 export interface IntakeMeta {
@@ -108,19 +139,12 @@ export async function createLeadFromWidget(
 
     // The earliest original request of this customer within the window.
     const since = new Date(now.getTime() - meta.duplicateWindowDays * 86_400_000);
-    const [original] = await tx
-      .select({ id: leads.id })
-      .from(leads)
-      .where(
-        and(
-          eq(leads.tenantId, form.tenantId),
-          isNull(leads.duplicateOfLeadId),
-          gte(leads.createdAt, since),
-          or(eq(leads.email, body.email), eq(leads.phone, phone)),
-        ),
-      )
-      .orderBy(asc(leads.createdAt))
-      .limit(1);
+    const originalId = await findOriginalLead(
+      tx,
+      form.tenantId,
+      { email: body.email, phone },
+      since,
+    );
 
     const { channel, channelType } = classifyChannel(body.attribution);
 
@@ -142,7 +166,7 @@ export async function createLeadFromWidget(
         ...body.attribution,
         channel,
         channelType,
-        duplicateOfLeadId: original?.id ?? null,
+        duplicateOfLeadId: originalId,
       })
       .returning({ id: leads.id });
     if (!lead) throw new Error('Failed to create lead');
@@ -169,13 +193,13 @@ export async function createLeadFromWidget(
         type: 'created',
         data: { source: 'widget', formId: form.id },
       },
-      ...(original
+      ...(originalId
         ? [
             {
               tenantId: form.tenantId,
               leadId: lead.id,
               type: 'duplicate_detected',
-              data: { duplicateOfLeadId: original.id },
+              data: { duplicateOfLeadId: originalId },
             },
           ]
         : []),
@@ -205,7 +229,7 @@ export async function createLeadFromWidget(
 
     return {
       leadId: lead.id,
-      duplicateOfLeadId: original?.id ?? null,
+      duplicateOfLeadId: originalId,
       deliveryIds: deliveries.map((d) => d.id),
     };
   });

@@ -49,11 +49,14 @@ export function maskName(name: string): string {
 }
 
 export function maskEmail(email: string): string {
+  // Requests entered by staff may have none: "not set", not hidden.
+  if (!email) return '';
   const [local = '', domain = ''] = email.split('@');
   return local && domain ? `${local[0]}•••@${domain}` : '•••';
 }
 
 export function maskPhone(phone: string): string {
+  if (!phone) return '';
   return phone.length > 4 ? `•••${phone.slice(-2)}` : '•••';
 }
 

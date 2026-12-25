@@ -6,6 +6,7 @@ import {
   DEFAULT_DESIGN,
   DEFAULT_MAIL,
   DEFAULT_THANKS,
+  LEAD_SOURCES_STAFF,
   MAX_FIELD_OPTIONS,
   MAX_FORM_FIELDS,
   MAX_FORM_RECIPIENTS,
@@ -200,3 +201,33 @@ export const leadIntakeBodySchema = z.object({
   }),
 });
 export type LeadIntakeBody = z.infer<typeof leadIntakeBodySchema>;
+
+/** Empty, or the value as the widget would accept it. */
+const optionalContact = (schema: z.ZodType<string, string>) =>
+  z
+    .string()
+    .trim()
+    .pipe(z.union([z.literal(''), schema]))
+    .default('');
+
+/** A customer who phoned or walked in, recorded by staff. */
+export const staffLeadBodySchema = z
+  .object({
+    locationId: uuidSchema,
+    name: leadIntakeBodySchema.shape.name,
+    email: optionalContact(emailSchema),
+    phone: optionalContact(phoneInputSchema),
+    source: z.enum(LEAD_SOURCES_STAFF),
+    interest: leadIntakeBodySchema.shape.interest,
+    note: z
+      .string()
+      .trim()
+      .max(5000)
+      .nullish()
+      .transform((value) => (value && storable(value).trim()) || null),
+  })
+  .refine((body) => body.email || body.phone, {
+    path: ['phone'],
+    message: 'A phone number or an email address is required',
+  });
+export type StaffLeadBody = z.infer<typeof staffLeadBodySchema>;

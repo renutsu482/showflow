@@ -318,6 +318,7 @@
       "form.created": "Formular angelegt",
       "form.updated": "Formular geändert",
       "user.profile_updated": "Profil geändert",
+      "lead.created": "Anfrage erfasst",
       "lead.updated": "Anfrage geändert",
       "lead.exported": "Anfrage exportiert",
       "lead.anonymized": "Personendaten gelöscht",

@@ -3,6 +3,7 @@ import {
   LEAD_STATUSES,
   leadNoteBodySchema,
   leadsQuerySchema,
+  staffLeadBodySchema,
   updateLeadBodySchema,
   type LeadsQuery,
 } from '@showflow/shared';
@@ -45,12 +46,13 @@ import {
   locationScope,
   personFor,
 } from '../leads/service.js';
-import { forbidden } from '../lib/errors.js';
+import { AppError, badRequest, forbidden } from '../lib/errors.js';
 import { parseId } from '../lib/http.js';
 import { dbContext, requireAuth, requirePermission, tenantContext } from '../middleware/auth.js';
 import { zonedTime } from '../notify/time.js';
 import { eraseSales, lockSales } from '../sales/import.js';
 import type { AppDeps, TenantContext } from '../types.js';
+import { findOriginalLead, toE164 } from '../widget/intake.js';
 
 /** Day boundaries for date filters; the dashboard and lists use German time. */
 const FILTER_TIME_ZONE = 'Europe/Berlin';
@@ -196,6 +198,86 @@ export function leadsRouter(deps: AppDeps): Router {
       return result;
     });
     res.json({ columns });
+  });
+
+  /**
+   * A customer who phoned or walked in. Stored as dispatched and acknowledged, so that the
+   * worker tells nobody and never escalates; without consents and webhooks.
+   */
+  router.post('/leads', auth, edit, async (req, res) => {
+    const ctx = tenantContext(req);
+    // Who may not see personal data may not enter it either.
+    if (!ctx.role.piiAccess) throw forbidden();
+    const body = staffLeadBodySchema.parse(req.body);
+    assertLocation(ctx, body.locationId);
+    const invalid = (path: string, message: string) =>
+      badRequest('validation_error', 'Invalid request', [{ path, message }]);
+    const now = new Date();
+    const since = new Date(now.getTime() - deps.env.DUPLICATE_WINDOW_DAYS * 86_400_000);
+
+    // Without the user's branch restriction: a customer known to another branch is a
+    // duplicate too, as with the widget.
+    const { phone, originalId } = await withContext(db, { tenantId: ctx.tenantId }, async (tx) => {
+      const location = await findLocation(tx, ctx, body.locationId).catch((err: unknown) => {
+        if (err instanceof AppError && err.status === 404) {
+          throw invalid('locationId', 'Unknown location');
+        }
+        throw err;
+      });
+      const phone = body.phone ? toE164(body.phone, location.country) : '';
+      if (phone === null) throw invalid('phone', 'Invalid phone number');
+      const contact = { email: body.email, phone };
+      return { phone, originalId: await findOriginalLead(tx, ctx.tenantId, contact, since) };
+    });
+
+    const detail = await withContext(db, dbContext(ctx), async (tx) => {
+      const [lead] = await tx
+        .insert(leads)
+        .values({
+          tenantId: ctx.tenantId,
+          locationId: body.locationId,
+          source: 'staff',
+          name: body.name,
+          email: body.email,
+          phone,
+          interest: body.interest,
+          locale: 'de',
+          channel: body.source,
+          channelType: 'direct',
+          status: 'contacted',
+          duplicateOfLeadId: originalId,
+          dispatchedAt: now,
+          acknowledgedAt: now,
+          acknowledgedByUserId: ctx.userId,
+        })
+        .returning({ id: leads.id });
+      if (!lead) throw new Error('Failed to create lead');
+
+      const event = (type: string, data: Record<string, unknown>) => ({
+        tenantId: ctx.tenantId,
+        leadId: lead.id,
+        type,
+        actorUserId: ctx.userId,
+        data,
+      });
+      await tx
+        .insert(leadEvents)
+        .values([
+          event('created', { source: 'staff' }),
+          ...(originalId ? [event('duplicate_detected', { duplicateOfLeadId: originalId })] : []),
+          ...(body.note ? [event('note', { text: body.note })] : []),
+        ]);
+      await writeAudit(tx, req.auditContext, {
+        tenantId: ctx.tenantId,
+        actorUserId: ctx.userId,
+        action: 'lead.created',
+        entityType: 'lead',
+        entityId: lead.id,
+        metadata: { locationId: body.locationId },
+      });
+      return leadDetail(tx, ctx, lead.id);
+    });
+    res.status(201).json(detail);
   });
 
   router.get('/leads/:id', auth, view, async (req, res) => {

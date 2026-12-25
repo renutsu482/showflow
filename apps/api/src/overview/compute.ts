@@ -26,6 +26,8 @@ export interface OverviewLead {
   escalatedAt: Date | null;
   /** Personal data was deleted: it still counts, but nobody can act on it. */
   anonymized: boolean;
+  /** Phone or walk-in: acknowledged as it was entered, so it has no response time. */
+  enteredByStaff: boolean;
   /** Every status the request was ever moved to. */
   reachedStatuses: LeadStatus[];
   appointmentCount: number;
@@ -87,9 +89,10 @@ function count(leads: OverviewLead[], hoursFor: HoursFor): Counted[] {
   return leads.map((lead) => ({
     lead,
     rank: furthestRank(lead),
-    response: lead.acknowledgedAt
-      ? activeMinutesBetween(lead.createdAt, lead.acknowledgedAt, hoursFor(lead.locationId))
-      : null,
+    response:
+      lead.acknowledgedAt && !lead.enteredByStaff
+        ? activeMinutesBetween(lead.createdAt, lead.acknowledgedAt, hoursFor(lead.locationId))
+        : null,
   }));
 }
 
@@ -175,7 +178,8 @@ export function computeOverview(
     .map((location): OverviewBranchRow => {
       const group = rows.filter((r) => r.lead.locationId === location.id);
       const t = totals(group);
-      const inTime = group.filter(
+      const timed = group.filter((r) => !r.lead.enteredByStaff);
+      const inTime = timed.filter(
         (r) => r.response !== null && r.response <= location.escalationMinutes,
       ).length;
       return {
@@ -186,7 +190,7 @@ export function computeOverview(
         visited: t.visited,
         sales: t.sales,
         responseMinutes: t.responseMinutes,
-        acknowledgedInTimeRate: group.length > 0 ? inTime / group.length : null,
+        acknowledgedInTimeRate: timed.length > 0 ? inTime / timed.length : null,
         escalated: group.filter((r) => r.lead.escalatedAt !== null).length,
         revenue: revenueOf(group, hasSales),
       };
