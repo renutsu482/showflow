@@ -11,6 +11,7 @@
 **Spec:** `docs/superpowers/specs/2026-12-25-manual-leads-design.md`
 
 ## Global Constraints
+
 - Name, and at least one of phone and email. A missing one is stored as `''`, never `null`.
 - Status `contacted`, channel type `direct`, channel = `phone` | `showroom` | `referral`.
 - No acknowledge link, escalation, notification or webhook. Not part of response times.
@@ -19,6 +20,7 @@
 - UI texts in `de.json` and `en.json`. Change log in `CLAUDE.md` in the same commit as behavior.
 
 ## Review Focus
+
 1. Two customers without email (or without phone) must not become duplicates of each other.
 2. A missing email or phone shows as "not set", also for roles that see masked data, never `•••`.
 3. The worker's sweep must not pick the new lead up and notify or escalate it.
@@ -30,11 +32,13 @@
 ### Task 1: API
 
 **Files:**
+
 - Modify: `packages/shared/src/constants.ts` (`LEAD_SOURCES_STAFF = ['phone','showroom','referral'] as const`), `packages/shared/src/intake.ts`, `apps/api/src/db/schema.ts`, `apps/api/src/widget/intake.ts`, `apps/api/src/modules/leads.ts`, `apps/api/src/leads/service.ts`, `apps/api/src/modules/overview.ts`, `apps/api/src/overview/compute.ts`
 - Create: `apps/api/drizzle/0018_*.sql` (`drizzle-kit generate`)
 - Test: `apps/api/test/leads.test.ts`, `apps/api/src/overview/compute.test.ts` (or the existing compute test), `packages/shared/src/intake.test.ts`
 
 **Interfaces (Produces):**
+
 - `staffLeadBodySchema` / `type StaffLeadBody = { name: string; email: string; phone: string; locationId: string; source: 'phone'|'showroom'|'referral'; interest: string | null; note: string | null }`. Name, email and interest follow the rules of `leadIntakeBodySchema`, the note those of `leadNoteBodySchema`; `email`/`phone` default `''`; refined so that one of them is set (issue path `phone`).
 - `findOriginalLead(tx, tenantId: string, contact: { email: string; phone: string }, since: Date): Promise<string | null>` exported from `widget/intake.ts`; used by the widget too; an empty value matches nothing.
 - `leads.source: 'widget' | 'staff'`, not null, default `'widget'`, check constraint.
@@ -51,7 +55,13 @@ expect(staffLeadBodySchema.safeParse({ ...base, phone: '040 123456' }).success).
 // leads.test.ts: it('records a request entered by staff without notifying anyone')
 // POST as store lead, branch Hamburg, { name: 'Eva Kurz', phone: '040 123456', source: 'phone', note: 'x' }
 expect(res.status).toBe(201);
-expect(res.body.lead).toMatchObject({ status: 'contacted', channel: 'phone', channelType: 'direct', phone: '+4940123456', email: '' });
+expect(res.body.lead).toMatchObject({
+  status: 'contacted',
+  channel: 'phone',
+  channelType: 'direct',
+  phone: '+4940123456',
+  email: '',
+});
 expect(res.body.consents).toEqual([]);
 expect(res.body.events.map((e) => e.type).sort()).toEqual(['created', 'note']);
 expect(res.body.notifications).toEqual([]);
@@ -73,6 +83,7 @@ expect(res.body.notifications).toEqual([]);
 ### Task 2: Dialog and display
 
 **Files:**
+
 - Create: `apps/web/src/routes/workspace/leads/NewLeadDialog.tsx`, `NewLeadDialog.test.tsx`
 - Modify: `Leads.tsx`, `LeadBits.tsx`, `LeadDrawer.tsx`, `apps/web/src/api/hooks.ts`, `apps/web/src/i18n/de.json`, `en.json`, the audit log action list (`settings/AuditLog.tsx` / `AuditDetails.tsx`), `README.md`, `CLAUDE.md`
 
