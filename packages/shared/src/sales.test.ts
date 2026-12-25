@@ -14,7 +14,6 @@ describe('sales import body', () => {
           orderNo: 'A-1001',
           amountCents: 849900,
           soldOn: '2026-12-21',
-          cancelled: false,
           email: 'anna@kunde.example',
           phone: null,
         },
