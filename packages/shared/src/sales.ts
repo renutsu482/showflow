@@ -1,0 +1,47 @@
+import { z } from 'zod';
+
+/** What the import found out about a sale: its request, none, or a case a user decides. */
+export const SALE_MATCH_STATUSES = ['matched', 'unmatched', 'review'] as const;
+export type SaleMatchStatus = (typeof SALE_MATCH_STATUSES)[number];
+
+/** By which contact data of the request a sale was matched, or that a user decided. */
+export const SALE_MATCHED_BY = ['email', 'phone', 'both', 'user'] as const;
+export type SaleMatchedBy = (typeof SALE_MATCHED_BY)[number];
+
+export const MAX_IMPORT_ROWS = 5000;
+/** A request counts for a sale at most this long after it was received. */
+export const SALE_MATCH_MONTHS = 12;
+
+/** Compared only, so anything that is no address simply matches nothing. */
+const contact = (max: number) =>
+  z
+    .string()
+    .trim()
+    .max(max)
+    .nullish()
+    .transform((value) => value || null);
+
+export const saleRowSchema = z.object({
+  orderNo: z.string().trim().min(1).max(100),
+  /** Net amount in euro cents. */
+  amountCents: z.number().int().min(0).max(1_000_000_000),
+  /** Day of the sale (Europe/Berlin). */
+  soldOn: z.iso.date(),
+  /** The order was cancelled (Storno). */
+  cancelled: z.boolean().default(false),
+  /** Email and phone are used for matching and then forgotten. */
+  email: contact(254).transform((value) => value?.toLowerCase() ?? null),
+  phone: contact(50),
+});
+export type SaleRow = z.infer<typeof saleRowSchema>;
+
+export const saleImportBodySchema = z.object({
+  fileName: z
+    .string()
+    .trim()
+    .max(200)
+    .nullish()
+    .transform((value) => value || null),
+  rows: z.array(saleRowSchema).min(1).max(MAX_IMPORT_ROWS),
+});
+export type SaleImportBody = z.input<typeof saleImportBodySchema>;

@@ -6,3 +6,4 @@ export * from './permissions.js';
 export * from './schemas.js';
 export * from './overview.js';
 export * from './webhooks.js';
+export * from './sales.js';
