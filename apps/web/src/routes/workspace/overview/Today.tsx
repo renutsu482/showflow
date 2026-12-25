@@ -1,13 +1,13 @@
-import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { canSeeFollowUps } from '@showflow/shared';
 
 import { leadsSearch, useAppointments, useFollowUps, useLeads } from '../../../api/hooks';
+import type { CalendarAppointment } from '../../../api/types';
 import { can } from '../../../auth/access';
 import { useSession } from '../../../auth/guards';
 import { formatDate, formatDateTime, formatNumber, TIME_ZONE } from '../../../i18n/format';
-import { addDays, fromLocal, isoDay, isoTime } from '../../../lib/zoned';
+import { addDays, fromLocal, isoDay, isoTime, mondayOf } from '../../../lib/zoned';
 import { Section } from './parts';
 import styles from './overview.module.css';
 
@@ -17,9 +17,9 @@ const WISH_DAYS = 30;
 
 interface Item {
   id: string;
-  leadId: string;
   name: string;
   detail: string;
+  to: string;
 }
 
 /** What waits for somebody today, whatever period and filters the numbers are set to. */
@@ -30,6 +30,7 @@ export function Today() {
   const seesAppointments = can(me, ['appointments', 'view']);
   const seesFollowUps = Boolean(me.role && canSeeFollowUps(me.role));
 
+  const now = new Date().toISOString();
   const today = isoDay(new Date(), TIME_ZONE);
   const midnight = (days: number) =>
     fromLocal(addDays(today, days), '00:00', TIME_ZONE).toISOString();
@@ -53,45 +54,63 @@ export function Today() {
 
   const scheduled = (appointments.data?.appointments ?? []).filter((a) => a.status === 'scheduled');
   const wishes = scheduled.filter((a) => a.rescheduleRequestedAt);
-  const todays = scheduled.filter((a) => a.startsAt < midnight(1));
+  // What is still to come first; past ones wait for "visited" or "did not come".
+  const todays = scheduled
+    .filter((a) => a.startsAt < midnight(1))
+    .sort((a, b) => Number(a.endsAt < now) - Number(b.endsAt < now));
   // The same ones the navigation counts: the user's own and those nobody is responsible for.
   const due = (followUps.data?.followUps ?? []).filter(
     (f) => f.dueOn <= today && (!f.assigneeUserId || f.assigneeUserId === me.user.id),
   );
 
-  const groups: Array<{ id: string; to: string; total: number; items: Item[] }> = [
+  const leadPath = (id: string) => `/leads?lead=${id}`;
+  const calendarPath = (a: CalendarAppointment) =>
+    `/appointments?location=${a.locationId}&week=${mondayOf(isoDay(new Date(a.startsAt), TIME_ZONE))}`;
+  const appointmentPath = (a: CalendarAppointment) =>
+    seesLeads ? leadPath(a.leadId) : calendarPath(a);
+
+  // `to` only where one page holds the whole group. The calendar shows one branch and week, so
+  // appointments are listed in full.
+  const groups: Array<{ id: string; to?: string; total: number; items: Item[] }> = [
     {
       id: 'open',
       to: '/leads?ack=open&repeats=hide',
       total: open.data?.total ?? 0,
       items: (open.data?.leads ?? []).map((l) => ({
         id: l.id,
-        leadId: l.id,
         name: l.name,
+        to: leadPath(l.id),
         detail: formatDateTime(l.createdAt),
       })),
     },
     {
       id: 'wishes',
-      to: '/appointments',
       total: wishes.length,
-      items: wishes.map((a) => ({ ...a, detail: formatDateTime(a.startsAt) })),
+      items: wishes.map((a) => ({
+        id: a.id,
+        name: a.name,
+        to: appointmentPath(a),
+        detail: formatDateTime(a.startsAt),
+      })),
     },
     {
       id: 'followUps',
       to: '/followups',
       total: due.length,
-      items: due.map((f) => ({
-        ...f,
+      items: due.slice(0, ROWS).map((f) => ({
+        id: f.id,
+        name: f.name,
+        to: leadPath(f.leadId),
         detail: f.dueOn < today ? formatDate(f.dueOn) : (f.dueTime ?? t('overview.today.today')),
       })),
     },
     {
       id: 'appointments',
-      to: '/appointments',
       total: todays.length,
       items: todays.map((a) => ({
-        ...a,
+        id: a.id,
+        name: a.name,
+        to: appointmentPath(a),
         detail: `${isoTime(new Date(a.startsAt), TIME_ZONE)}, ${a.locationName}`,
       })),
     },
@@ -101,34 +120,28 @@ export function Today() {
   const failed = queries.some((q) => q.isError && !q.data);
   const loading = queries.some((q) => q.isLoading);
 
-  const row = (item: Item): ReactNode => (
-    <>
-      <span className={styles.todayName}>{item.name || t('common.notSet')}</span>
-      <span className={styles.todayDetail}>{item.detail}</span>
-    </>
-  );
-
   return (
     <Section title={t('overview.today.title')} hint={t('overview.today.hint')}>
       <div className={styles.today}>
         {groups.map((group) => (
           <div key={group.id} className={styles.todayGroup}>
             <h3>
-              <Link to={group.to}>{t(`overview.today.${group.id}`)}</Link>
+              {group.to ? (
+                <Link to={group.to}>{t(`overview.today.${group.id}`)}</Link>
+              ) : (
+                t(`overview.today.${group.id}`)
+              )}
               <span className={styles.todayCount} data-tone={group.id}>
                 {formatNumber(group.total)}
               </span>
             </h3>
             <ul>
-              {group.items.slice(0, ROWS).map((item) => (
+              {group.items.map((item) => (
                 <li key={item.id}>
-                  {seesLeads ? (
-                    <Link className={styles.todayRow} to={`/leads?lead=${item.leadId}`}>
-                      {row(item)}
-                    </Link>
-                  ) : (
-                    <span className={styles.todayRow}>{row(item)}</span>
-                  )}
+                  <Link className={styles.todayRow} to={item.to}>
+                    <span className={styles.todayName}>{item.name || t('common.notSet')}</span>
+                    <span className={styles.todayDetail}>{item.detail}</span>
+                  </Link>
                 </li>
               ))}
             </ul>

@@ -22,7 +22,7 @@
 .dates input {
   height: var(--size-control-sm);
   padding: 0 var(--space-1);
-  border: var(--border-width) solid var(--color-border);
+  border: var(--border-width) solid var(--color-border-control);
   border-radius: var(--radius-control);
   background: var(--color-bg-surface);
   color: var(--color-text);
@@ -114,6 +114,10 @@
   min-height: 20px;
   color: var(--color-on-accent-muted);
   font-size: var(--font-size-sm);
+}
+
+.kpiLabel button:hover {
+  color: var(--color-text-inverse);
 }
 
 .kpiValue {
@@ -437,6 +441,7 @@
   align-items: center;
   gap: var(--space-2);
   margin: 0 0 var(--space-1);
+  color: var(--color-text-secondary);
   font-size: var(--font-size-sm);
   font-weight: var(--font-weight-medium);
 }

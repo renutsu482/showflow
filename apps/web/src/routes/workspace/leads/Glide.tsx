@@ -27,7 +27,8 @@ export class Glide extends Component<Props> {
     if (!before || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     for (const card of this.cards()) {
       const from = before.get(card.dataset.lead!);
-      if (!from) continue;
+      // A card with its own offset is being dragged; it stays with the pointer.
+      if (!from || card.style.transform) continue;
       const to = card.getBoundingClientRect();
       const [x, y] = [from.left - to.left, from.top - to.top];
       if (!x && !y) continue;

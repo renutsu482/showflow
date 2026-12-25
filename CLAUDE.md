@@ -206,4 +206,7 @@ Approved by the user on 2026-12-25 (direction C of three clickable drafts). Desi
   - The status is changed with steps (`leads/StatusSteps.tsx`); cancelling stays separate because it asks for a reason.
   - Board cards glide to their new place (`leads/Glide.tsx`); the board scrolls as a whole, so a dragged card is no longer cut off at its column.
   - Overview: green band for the key figures and "Heute zu tun" (`overview/Today.tsx`): unacknowledged requests, wishes for another time (next 30 days), due follow-ups of the user or of nobody, today's appointments. Existing API routes, no migration.
-- Not tested: a real phone, Safari, Firefox.
+  - Independent review and accessibility audit (axe, keyboard, contrast), findings fixed: typed input survives a window that crosses 1200px while a request is open; Escape is for the dialog or drag on top, not the request below; a sent note does not come back as a draft; a dragged card stays with the pointer when the board refreshes; the cancel form gets the focus and gives it back; steps show that a change is being saved.
+  - Fields have a border of 3:1 (`--color-border-control`), menu entries a focus ring, small buttons at least 24px. "Heute zu tun" lists all wishes and appointments of the day, with what is still to come first.
+- axe reports `label-content-name-mismatch` for the user menu: a false alarm, it counts the hidden initials.
+- Not tested: a real phone, a screen reader, Safari, Firefox.

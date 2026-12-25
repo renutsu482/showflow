@@ -22,7 +22,7 @@
     padding: 3px;
     margin: 0 -3px;
     overflow-x: auto;
-    scrollbar-width: none;
+    scrollbar-width: thin;
   }
 
   .filters > * {
@@ -36,7 +36,7 @@
   gap: var(--space-1);
   height: var(--size-control-sm);
   padding: 0 var(--space-2);
-  border: var(--border-width) solid var(--color-border);
+  border: var(--border-width) solid var(--color-border-control);
   border-radius: var(--radius-control);
   color: var(--color-text-tertiary);
 }
@@ -358,6 +358,11 @@
   font-size: var(--font-size-xs);
   text-align: left;
   cursor: pointer;
+}
+
+.step[aria-disabled] {
+  cursor: progress;
+  opacity: 0.6;
 }
 
 .step:disabled {

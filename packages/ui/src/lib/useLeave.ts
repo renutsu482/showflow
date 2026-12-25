@@ -24,6 +24,8 @@ export function useLeave(open: boolean, ref: RefObject<HTMLElement | null>): voi
       queueMicrotask(() => {
         // Still in the page: only the effect ran again. Without animations there is nothing to show.
         if (node.isConnected || !node.getAnimations) return;
+        // Put back, a frame would load its page again.
+        if (node.querySelector('iframe')) return;
         if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
         node.inert = true;
         node.dataset.leaving = '';

@@ -43,23 +43,32 @@ export function Drawer({
   useOverlay(open && !docked, panelRef, onClose);
   useLeave(open && !docked, rootRef);
 
+  const openerRef = useRef<HTMLElement | null>(null);
   const onCloseRef = useRef(onClose);
   useEffect(() => {
     onCloseRef.current = onClose;
   });
   useEffect(() => {
     if (!open || !docked) return;
-    const previous = document.activeElement as HTMLElement | null;
-    panelRef.current?.focus({ preventScroll: true });
-    // Dialogs and menus stop their own Escape before it gets here.
+    const panel = panelRef.current;
+    if (!panel?.contains(document.activeElement)) {
+      openerRef.current = document.activeElement as HTMLElement | null;
+    }
+    panel?.focus({ preventScroll: true });
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && !event.defaultPrevented) onCloseRef.current();
+      if (event.key !== 'Escape' || event.defaultPrevented) return;
+      // A dialog on top is what Escape is meant for, even when it lost the focus.
+      if (document.querySelector('[aria-modal="true"]:not([data-leaving] *)')) return;
+      // In a field of the list, e.g. the search, Escape belongs to that field.
+      const target = event.target as Element;
+      if (target.matches('input, textarea, select') && !panel?.contains(target)) return;
+      onCloseRef.current();
     };
     window.addEventListener('keydown', onKeyDown);
     return () => {
       window.removeEventListener('keydown', onKeyDown);
       // Only when the focus went away with the panel; the user may be in the list already.
-      if (document.activeElement === document.body) previous?.focus?.();
+      if (document.activeElement === document.body) openerRef.current?.focus?.();
     };
   }, [open, docked]);
 

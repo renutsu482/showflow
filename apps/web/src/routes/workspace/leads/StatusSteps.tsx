@@ -10,10 +10,13 @@ const STEPS = ['new', 'contacted', 'appointment', 'visited', 'sale'] satisfies L
 export function StatusSteps({
   status,
   editable,
+  pending,
   onChange,
 }: {
   status: LeadStatus;
   editable: boolean;
+  /** A change is being saved. Not `disabled`, which would drop the focus. */
+  pending: boolean;
   onChange: (status: LeadStatus) => void;
 }) {
   const { t } = useTranslation();
@@ -27,7 +30,8 @@ export function StatusSteps({
           className={cx(styles.step, index <= current && styles.stepDone)}
           aria-pressed={index === current}
           disabled={!editable}
-          onClick={() => index !== current && onChange(step)}
+          aria-disabled={pending || undefined}
+          onClick={() => !pending && index !== current && onChange(step)}
         >
           {t(`leadStatus.${step}`)}
         </button>

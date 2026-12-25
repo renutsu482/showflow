@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -198,9 +198,61 @@ describe('leads workspace', () => {
     const back = await screen.findByRole('complementary', { name: 'Anna Schmidt' });
     expect(within(back).getByLabelText(/Notiz/)).toHaveValue('Ruft morgen an');
 
+    // Escape is for the dialog on top, also when the focus fell out of it.
+    await user.click(screen.getByRole('button', { name: 'Neue Anfrage' }));
+    await screen.findByRole('dialog', { name: 'Neue Anfrage' });
+    (document.activeElement as HTMLElement).blur();
+    await user.keyboard('{Escape}');
+    expect(router.state.location.search).toBe('?lead=lead-anna');
+    const dialog = screen.getByRole('dialog', { name: 'Neue Anfrage' });
+    await user.click(within(dialog).getByRole('button', { name: 'Abbrechen' }));
+
     await user.keyboard('{Escape}');
     await waitFor(() => expect(router.state.location.search).toBe(''));
     expect(screen.queryByRole('complementary', { name: 'Anna Schmidt' })).toBeNull();
+  });
+
+  it('keeps what is typed when the window gets smaller', async () => {
+    const media = { matches: true, listeners: new Set<() => void>() };
+    vi.stubGlobal('matchMedia', () => ({
+      matches: media.matches,
+      addEventListener: (_type: string, listener: () => void) => media.listeners.add(listener),
+      removeEventListener: (_type: string, listener: () => void) =>
+        media.listeners.delete(listener),
+    }));
+    mockApi({
+      'GET /auth/me': ok(makeMe('store_lead')),
+      'GET /locations': ok({ locations: LOCATIONS }),
+      'GET /leads': ok(page([ANNA])),
+      'GET /leads/lead-anna': ok(DETAIL),
+    });
+    const user = userEvent.setup();
+    const resize = (matches: boolean) =>
+      act(() => {
+        media.matches = matches;
+        media.listeners.forEach((listener) => listener());
+      });
+    renderApp('/leads');
+
+    await user.click(await screen.findByRole('button', { name: 'Neue Anfrage' }));
+    const name = within(screen.getByRole('dialog')).getByLabelText(/Name/);
+    await user.type(name, 'Dora Lang');
+    resize(false);
+    expect(name).toBeInTheDocument();
+    expect(name).toHaveValue('Dora Lang');
+    await user.click(screen.getByRole('button', { name: 'Abbrechen' }));
+    await user.click(await screen.findByRole('button', { name: 'Verwerfen' }));
+
+    resize(true);
+    await user.click(screen.getByRole('row', { name: /Anna Schmidt/ }));
+    const panel = await screen.findByRole('complementary', { name: 'Anna Schmidt' });
+    await user.click(within(panel).getByRole('button', { name: 'Als abgesagt markieren' }));
+    const reason = within(panel).getByLabelText(/Grund/);
+    expect(reason).toHaveFocus();
+    await user.type(reason, 'Umzug');
+    resize(false);
+    expect(reason).toBeInTheDocument();
+    expect(reason).toHaveValue('Umzug');
   });
 
   it('shows the answers of a request', async () => {

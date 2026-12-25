@@ -38,6 +38,9 @@ export function Leads() {
   const [creating, setCreating] = useState(false);
 
   const wide = useWide();
+  // Changes only while no request is open: moving an open one would drop what is typed in it.
+  const [docked, setDocked] = useState(wide);
+  if (!selectedId && docked !== wide) setDocked(wide);
   // Unsent notes per request: beside the list, another request is one click away.
   const [noteDrafts] = useState(() => new Map<string, string>());
 
@@ -95,7 +98,7 @@ export function Leads() {
     <LeadDrawer
       key={selectedId}
       id={selectedId}
-      docked={wide}
+      docked={docked}
       noteDrafts={noteDrafts}
       onClose={() => openLead(null)}
       onOpenLead={openLead}
@@ -107,7 +110,7 @@ export function Leads() {
 
   return (
     <Page
-      aside={wide ? drawer : undefined}
+      aside={docked ? drawer : null}
       title={t('nav.leads')}
       icon={<IconInbox size={16} stroke={1.75} />}
       actions={
@@ -181,7 +184,7 @@ export function Leads() {
         />
       )}
 
-      {!wide && drawer}
+      {!docked && drawer}
     </Page>
   );
 }

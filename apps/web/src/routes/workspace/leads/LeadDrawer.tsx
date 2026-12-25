@@ -1,4 +1,5 @@
-import { useMemo, useState, type ReactNode } from 'react';
+import { useMemo, useRef, useState, type ReactNode } from 'react';
+import { flushSync } from 'react-dom';
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import {
@@ -266,6 +267,15 @@ function LeadBody({
     [detail],
   );
 
+  const controlsRef = useRef<HTMLDivElement>(null);
+  // The form goes away with the focus in it: on to the button that is next to its place.
+  const closeCancelForm = () => {
+    flushSync(() => setCancelReason(null));
+    Array.from(controlsRef.current?.querySelectorAll('button') ?? [])
+      .at(-1)
+      ?.focus();
+  };
+
   const setStatus = (next: LeadStatus) => {
     if (update.isPending) return;
     setCancelReason(null);
@@ -312,8 +322,13 @@ function LeadBody({
         </p>
       )}
 
-      <div className={styles.controls}>
-        <StatusSteps status={status} editable={editable} onChange={setStatus} />
+      <div ref={controlsRef} className={styles.controls}>
+        <StatusSteps
+          status={status}
+          editable={editable}
+          pending={update.isPending}
+          onChange={setStatus}
+        />
         {editable && status !== 'cancelled' && cancelReason === null && (
           <button type="button" className={styles.link} onClick={() => setCancelReason('')}>
             {t('leads.cancelLead')}
@@ -335,13 +350,14 @@ function LeadBody({
         <div className={styles.inlineForm}>
           <Field label={t('leads.cancelReason')} hint={t('common.optional')}>
             <Textarea
+              autoFocus
               rows={2}
               value={cancelReason}
               onChange={(e) => setCancelReason(e.target.value)}
             />
           </Field>
           <div className={styles.inlineButtons}>
-            <Button size="sm" onClick={() => setCancelReason(null)}>
+            <Button size="sm" onClick={closeCancelForm}>
               {t('common.cancel')}
             </Button>
             <Button
@@ -351,7 +367,7 @@ function LeadBody({
               onClick={() =>
                 update.mutate(
                   { status: 'cancelled', reason: cancelReason.trim() || undefined },
-                  { onSuccess: () => setCancelReason(null) },
+                  { onSuccess: closeCancelForm },
                 )
               }
             >
@@ -610,7 +626,14 @@ function LeadBody({
             className={styles.inlineForm}
             onSubmit={(e) => {
               e.preventDefault();
-              if (note.trim()) addNote.mutate(note.trim(), { onSuccess: () => setNote('') });
+              const text = note.trim();
+              if (!text) return;
+              // Not the callback of mutate(): it is skipped once another request is open. A failure
+              // is shown at the field.
+              addNote.mutateAsync(text).then(
+                () => noteDrafts.get(lead.id)?.trim() === text && setNote(''),
+                () => undefined,
+              );
             }}
           >
             <Field

@@ -16,7 +16,7 @@ export interface PageProps {
   children: ReactNode;
   /**
    * A record beside the panel; null keeps the place ready, so it can slide open.
-   * Leave it out on pages (and screens) without one.
+   * Leave it out on pages without one.
    */
   aside?: ReactNode;
 }

@@ -9,7 +9,7 @@
   width: 100%;
   height: var(--size-control);
   padding: 0 var(--space-2);
-  border: var(--border-width) solid var(--color-border);
+  border: var(--border-width) solid var(--color-border-control);
   border-radius: var(--radius-control);
   background: var(--color-bg-surface);
   color: var(--color-text);
@@ -24,7 +24,7 @@
 }
 
 .control:hover:not(:disabled) {
-  border-color: var(--palette-gray-300);
+  border-color: var(--color-text-secondary);
 }
 
 .control:focus-visible {
