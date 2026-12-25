@@ -142,7 +142,7 @@ function Reviews() {
               {sale.candidates.map((lead) => (
                 <li key={lead.id}>
                   <span className={styles.candidate}>
-                    {lead.name} · {lead.email} · {lead.phone}
+                    {[lead.name, lead.email, lead.phone].filter(Boolean).join(' · ')}
                     <span className={styles.muted}>
                       {lead.locationName} · {formatDate(lead.createdAt)}
                     </span>

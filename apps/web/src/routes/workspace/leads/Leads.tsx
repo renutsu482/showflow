@@ -1,8 +1,8 @@
-import { useCallback, useMemo } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { IconInbox, IconLayoutKanban, IconTable } from '@tabler/icons-react';
-import { cx } from '@showflow/ui';
+import { IconInbox, IconLayoutKanban, IconPlus, IconTable } from '@tabler/icons-react';
+import { Button, cx } from '@showflow/ui';
 
 import { useLeadBoard, useLeads, useLocations } from '../../../api/hooks';
 import { can } from '../../../auth/access';
@@ -20,6 +20,7 @@ import { LeadDrawer } from './LeadDrawer';
 import { LeadFiltersBar } from './LeadFiltersBar';
 import { LeadsBoard } from './LeadsBoard';
 import { LeadsTable } from './LeadsTable';
+import { NewLeadDialog } from './NewLeadDialog';
 import styles from './leads.module.css';
 
 /** Leads workspace: table or board, filters in the URL, record drawer via ?lead=. */
@@ -31,6 +32,9 @@ export function Leads() {
   const selectedId = params.get('lead');
   const editable = can(me, ['leads', 'edit']);
   const isOwner = me.role?.key === 'owner';
+  // Who may not see personal data may not enter it either.
+  const creatable = editable && Boolean(me.role?.piiAccess);
+  const [creating, setCreating] = useState(false);
 
   const locations = useLocations();
   const table = useLeads(apiSearch(filters, { paged: true }));
@@ -81,6 +85,18 @@ export function Leads() {
     <Page
       title={t('nav.leads')}
       icon={<IconInbox size={16} stroke={1.75} />}
+      actions={
+        creatable && (
+          <Button
+            size="sm"
+            variant="primary"
+            icon={<IconPlus size={14} />}
+            onClick={() => setCreating(true)}
+          >
+            {t('leads.new.title')}
+          </Button>
+        )
+      }
       toolbar={
         <LeadFiltersBar
           filters={filters}
@@ -128,6 +144,17 @@ export function Leads() {
           </QueryState>
         )}
       </div>
+
+      {creating && (
+        <NewLeadDialog
+          locations={locations.data ?? []}
+          onClose={() => setCreating(false)}
+          onCreated={(id) => {
+            setCreating(false);
+            openLead(id);
+          }}
+        />
+      )}
 
       {selectedId && (
         <LeadDrawer

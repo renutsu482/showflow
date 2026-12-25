@@ -163,5 +163,5 @@ Approved by the user on 2026-12-25: one server in Germany with Docker Compose (H
 ### Phase 11: requests entered by staff (in progress)
 Approved by the user on 2026-12-25. Design and plan: `docs/superpowers/specs/2026-12-25-manual-leads-design.md` and `docs/superpowers/plans/2026-12-25-manual-leads.md`. Branch `phase-11-manual-leads`.
 
-- **Done:** `POST /leads` (`apps/api/src/modules/leads.ts`, body in `packages/shared/src/intake.ts`), column `leads.source` (`widget` | `staff`, migration `0018_staff_leads.sql`). Staff requests notify nobody, have no consents or webhooks and are left out of the response-time figures.
+- **Done:** the dialog "Neue Anfrage" on the requests page (`workspace/leads/NewLeadDialog.tsx`, roles with requests: edit and personal data access), translated staff channel names (`channelName` in `LeadBits.tsx`), "Erfasst von" in the timeline; and `POST /leads` (`apps/api/src/modules/leads.ts`, body in `packages/shared/src/intake.ts`), column `leads.source` (`widget` | `staff`, migration `0018_staff_leads.sql`). Staff requests notify nobody, have no consents or webhooks and are left out of the response-time figures.
 - Deploy note: run `pnpm db:migrate` (`0018` only adds a column).

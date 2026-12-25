@@ -315,6 +315,7 @@ appear in the worker log); a real EU provider is chosen together with the hostin
 
 ## Leads workspace
 
+- **Requests entered by staff.** "Neue Anfrage" on `/leads` records a customer who phoned or walked in (needs edit permission on requests and access to personal data). Nobody is notified, and no consent is recorded.
 - **Table and board.** `/leads` lists requests with filters for status, branch, channel type, period and a search over name, email and phone. Filters live in the URL, so a link opens the same view. The board groups requests by status; dragging a card (or Space + arrow keys) changes the status. Lists refresh every 30 seconds.
 - **Branch scope.** Roles marked as location-scoped (store lead) only see requests and appointments of their branches. The API filters by scope, and a restrictive RLS policy (`location_scope`, function `app_allowed_location_ids()`) enforces the same rule in the database.
 - **Masking.** Roles without access to personal data get initials and masked email and phone numbers from the server; note texts are hidden.

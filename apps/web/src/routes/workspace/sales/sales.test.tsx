@@ -125,6 +125,16 @@ describe('sales', () => {
     );
   });
 
+  it('leaves no dangling separators for a candidate without email or phone', async () => {
+    const [sale] = REVIEW.sales;
+    const candidate = { ...sale!.candidates[0]!, email: '' };
+    setup({ 'GET /sales/review': ok({ total: 1, sales: [{ ...sale, candidates: [candidate] }] }) });
+    const list = await screen.findByRole('region', { name: 'Zu prüfen' });
+    expect(within(list).getByText(/\+4940123456/)).toHaveTextContent(
+      /^Anna Schmidt · \+4940123456Hamburg/,
+    );
+  });
+
   it('is closed to the marketing role and to branch leads', async () => {
     mockApi({ 'GET /auth/me': ok(makeMe('store_lead')) });
     renderApp('/sales');

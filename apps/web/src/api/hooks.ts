@@ -15,6 +15,7 @@ import type {
   LocationBody,
   Overview,
   SaleImportBody,
+  StaffLeadBody,
   UpdateAppointmentBody,
   UpdateLeadBody,
   UpdateProfileBody,
@@ -513,6 +514,21 @@ function useLeadMutation<V>(id: string, fn: (vars: V) => Promise<LeadDetail>) {
         predicate: (q) => q.queryKey[1] !== 'detail',
       });
       void client.invalidateQueries({ queryKey: keys.appointments });
+    },
+  });
+}
+
+export function useCreateLead() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (body: StaffLeadBody) => api<LeadDetail>('/leads', { method: 'POST', body }),
+    onSuccess: (detail) => {
+      client.setQueryData(keys.lead(detail.lead.id), detail);
+      void client.invalidateQueries({
+        queryKey: keys.leads,
+        predicate: (q) => q.queryKey[1] !== 'detail',
+      });
+      void client.invalidateQueries({ queryKey: keys.overview });
     },
   });
 }

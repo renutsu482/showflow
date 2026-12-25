@@ -28,7 +28,8 @@
     "email": "Bitte geben Sie eine gültige E-Mail-Adresse ein.",
     "passwordLength": "Mindestens {{min}} Zeichen.",
     "passwordMismatch": "Die Passwörter stimmen nicht überein.",
-    "range": "Bitte einen Wert zwischen {{min}} und {{max}} eingeben."
+    "range": "Bitte einen Wert zwischen {{min}} und {{max}} eingeben.",
+    "phone": "Bitte geben Sie eine gültige Telefonnummer ein."
   },
   "app": {
     "openNavigation": "Navigation öffnen",
@@ -781,7 +782,8 @@
     "appointment_cancelled": "Termin abgesagt: {{time}}",
     "message": "{{kind}} per {{channel}} an {{who}}",
     "customer": "Kundin/Kunde",
-    "noteHidden": "Notiz (ausgeblendet)"
+    "noteHidden": "Notiz (ausgeblendet)",
+    "createdStaff": "Erfasst von {{who}}"
   },
   "leads": {
     "table": "Anfragen",
@@ -886,7 +888,14 @@
     },
     "answerYes": "Ja",
     "answerNo": "Nein",
-    "saleAmount": "{{amount}} netto"
+    "saleAmount": "{{amount}} netto",
+    "new": {
+      "title": "Neue Anfrage",
+      "hint": "Erfassen Sie die Kundin oder den Kunden am Tag des Besuchs oder Anrufs, spätestens am Verkaufstag, damit ein Verkauf zugeordnet werden kann.",
+      "submit": "Anfrage anlegen",
+      "contactRequired": "Bitte geben Sie eine Telefonnummer oder eine E-Mail-Adresse an."
+    },
+    "noConsent": "Keine Einwilligung erfasst."
   },
   "appointments": {
     "calendar": "Terminkalender",
@@ -1063,5 +1072,10 @@
       "copy": "Schlüssel kopieren",
       "copyFailed": "Kopieren nicht möglich. Bitte markieren und von Hand kopieren."
     }
+  },
+  "leadSource": {
+    "phone": "Telefon",
+    "showroom": "Showroom",
+    "referral": "Empfehlung"
   }
 }

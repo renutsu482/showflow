@@ -28,7 +28,8 @@
     "email": "Please enter a valid email address.",
     "passwordLength": "At least {{min}} characters.",
     "passwordMismatch": "The passwords do not match.",
-    "range": "Please enter a value between {{min}} and {{max}}."
+    "range": "Please enter a value between {{min}} and {{max}}.",
+    "phone": "Enter a valid phone number."
   },
   "app": {
     "openNavigation": "Open navigation",
@@ -781,7 +782,8 @@
     "appointment_cancelled": "Appointment cancelled: {{time}}",
     "message": "{{kind}} by {{channel}} to {{who}}",
     "customer": "customer",
-    "noteHidden": "Note (hidden)"
+    "noteHidden": "Note (hidden)",
+    "createdStaff": "Entered by {{who}}"
   },
   "leads": {
     "table": "Requests",
@@ -886,7 +888,14 @@
     },
     "answerYes": "Yes",
     "answerNo": "No",
-    "saleAmount": "{{amount}} net"
+    "saleAmount": "{{amount}} net",
+    "new": {
+      "title": "New request",
+      "hint": "Enter the customer on the day of the visit or call, at the latest on the day of the sale, so that a sale can be matched.",
+      "submit": "Create request",
+      "contactRequired": "Enter a phone number or an email address."
+    },
+    "noConsent": "No consent was recorded."
   },
   "appointments": {
     "calendar": "Appointment calendar",
@@ -1063,5 +1072,10 @@
       "copy": "Copy key",
       "copyFailed": "Copying is not possible. Please select it and copy it by hand."
     }
+  },
+  "leadSource": {
+    "phone": "Phone",
+    "showroom": "Showroom",
+    "referral": "Recommendation"
   }
 }

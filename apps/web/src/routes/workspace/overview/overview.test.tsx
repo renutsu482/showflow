@@ -138,6 +138,16 @@ describe('overview dashboard', () => {
     expect(within(recent).getByText('A. S.')).toBeInTheDocument();
   });
 
+  it('names the channel of staff requests in the filter chip', async () => {
+    mockApi({
+      'GET /auth/me': ok(makeMe('owner')),
+      'GET /locations': ok({ locations: LOCATIONS }),
+      'GET /overview': ok(OVERVIEW),
+    });
+    renderApp('/overview?channel=showroom&type=direct');
+    expect(await screen.findByText('Kanal: Showroom')).toBeInTheDocument();
+  });
+
   it('keeps filters in the URL and filters by a clicked channel', async () => {
     const { calls } = mockApi({
       'GET /auth/me': ok(makeMe('owner')),

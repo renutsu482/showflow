@@ -91,6 +91,10 @@ function eventText(t: TFunction, event: LeadEvent, locations: Location[]): strin
   const locationName = (id: unknown) =>
     locations.find((l) => l.id === id)?.name ?? t('common.notSet');
   switch (event.type) {
+    case 'created':
+      return d.source === 'staff'
+        ? t('timeline.createdStaff', { who: event.actorName ?? t('common.notSet') })
+        : t('timeline.created');
     case 'status_changed':
       return t(d.automatic ? 'timeline.statusAuto' : 'timeline.status', {
         from: t(`leadStatus.${String(d.from)}`),
@@ -515,6 +519,7 @@ function LeadBody({
       </Section>
 
       <Section title={t('leads.sections.consents')}>
+        {detail.consents.length === 0 && <p className={styles.muted}>{t('leads.noConsent')}</p>}
         <ul className={styles.list}>
           {detail.consents.map((c) => (
             <li key={c.kind} className={styles.consent}>
@@ -575,7 +580,8 @@ function LeadBody({
                   {typeof item.event.data.reason === 'string' && (
                     <p className={styles.muted}>{item.event.data.reason}</p>
                   )}
-                  {item.event.actorName && (
+                  {/* "Entered by" already names the person. */}
+                  {item.event.actorName && item.event.data.source !== 'staff' && (
                     <span className={styles.muted}> · {item.event.actorName}</span>
                   )}
                 </div>

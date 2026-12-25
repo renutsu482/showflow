@@ -22,6 +22,7 @@ import {
   toggle,
   type LeadFilters,
 } from './filters';
+import { channelName } from './LeadBits';
 import styles from './leads.module.css';
 
 interface Props {
@@ -181,7 +182,9 @@ export function LeadFiltersBar({ filters, onChange, locations, showStatus }: Pro
           onRemove={() => onChange({ channel: '', page: 1 })}
           removeLabel={t('leads.filters.clear')}
         >
-          {t('overview.channelFilter', { channel: filters.channel })}
+          {t('overview.channelFilter', {
+            channel: channelName(t, filters.channel, filters.channelType),
+          })}
         </Chip>
       )}
 

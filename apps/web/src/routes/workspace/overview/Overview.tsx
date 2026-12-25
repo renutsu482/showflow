@@ -32,7 +32,7 @@ import { DataTable, type Column, type SortState } from '../../../components/Data
 import { Page } from '../../../components/Page';
 import { QueryState } from '../../../components/QueryState';
 import { formatDate, formatDateTime, formatNumber } from '../../../i18n/format';
-import { AckBadge, ChannelLabel, LeadName, LeadStatusChip } from '../leads/LeadBits';
+import { AckBadge, ChannelLabel, channelName, LeadName, LeadStatusChip } from '../leads/LeadBits';
 import { filterSummary, toggle } from '../leads/filters';
 import {
   OVERVIEW_PERIODS,
@@ -450,7 +450,9 @@ export function Overview() {
           onRemove={() => onChange({ channel: '' })}
           removeLabel={t('leads.filters.clear')}
         >
-          {t('overview.channelFilter', { channel: filters.channel })}
+          {t('overview.channelFilter', {
+            channel: channelName(t, filters.channel, filters.channelType),
+          })}
         </Chip>
       )}
     </div>
