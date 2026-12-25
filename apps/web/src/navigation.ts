@@ -7,6 +7,7 @@ import {
   IconHistory,
   IconInbox,
   IconLayoutDashboard,
+  IconReceiptEuro,
   IconShieldLock,
   IconSpeakerphone,
   IconUsers,
@@ -15,6 +16,7 @@ import {
 
 import type { Me } from './api/types';
 import { can, type AccessRule } from './auth/access';
+import { canImportSales } from '@showflow/shared';
 
 export interface NavItem {
   id: string;
@@ -25,6 +27,8 @@ export interface NavItem {
   section: 'workspace' | 'setup';
   /** Any one rule grants access; the same rules guard the route. */
   access: AccessRule[];
+  /** Further condition on the role, for the entry and the route. */
+  allow?: (role: NonNullable<Me['role']>) => boolean;
 }
 
 export const NAV_ITEMS: NavItem[] = [
@@ -51,6 +55,15 @@ export const NAV_ITEMS: NavItem[] = [
     icon: IconCalendarEvent,
     section: 'workspace',
     access: [['appointments', 'view']],
+  },
+  {
+    id: 'sales',
+    path: '/sales',
+    label: 'nav.sales',
+    icon: IconReceiptEuro,
+    section: 'workspace',
+    access: [['leads', 'edit']],
+    allow: canImportSales,
   },
   {
     id: 'followups',
@@ -127,6 +140,9 @@ export const navItem = (id: string): NavItem => {
   return item;
 };
 
+export const mayOpen = (me: Me | null | undefined, item: NavItem) =>
+  can(me, ...item.access) && (!item.allow || Boolean(me?.role && item.allow(me.role)));
+
 /** Navigation entries the user's role may open, in display order. */
 export const visibleNavItems = (me: Me | null | undefined) =>
-  NAV_ITEMS.filter((item) => can(me, ...item.access));
+  NAV_ITEMS.filter((item) => mayOpen(me, item));

@@ -14,6 +14,7 @@ import type {
   Locale,
   LocationBody,
   Overview,
+  SaleImportBody,
   UpdateAppointmentBody,
   UpdateLeadBody,
   UpdateProfileBody,
@@ -28,6 +29,9 @@ import type {
   LeadBoard,
   LeadDetail,
   LeadsPage,
+  SaleImport,
+  SaleImportResult,
+  SaleReview,
   AuditPage,
   FormNotifications,
   FormsResponse,
@@ -56,6 +60,8 @@ export const keys = {
   invitations: ['invitations'] as const,
   roles: ['roles'] as const,
   audit: ['audit-log'] as const,
+  sales: ['sales'] as const,
+  overview: ['overview'] as const,
   invitation: (token: string) => ['invitation', token] as const,
   leads: ['leads'] as const,
   lead: (id: string) => ['leads', 'detail', id] as const,
@@ -633,9 +639,53 @@ export function useUpdateAppointment() {
 /** Overview dashboard for the filters in `search`. */
 export function useOverview(search: string) {
   return useQuery({
-    queryKey: ['overview', search],
+    queryKey: [...keys.overview, search],
     queryFn: ({ signal }) => api<Overview>(`/overview${search ? `?${search}` : ''}`, { signal }),
     placeholderData: keepPreviousData,
     refetchInterval: 60_000,
   });
 }
+
+// --- Sales -------------------------------------------------------------------------------
+
+export function useSaleImports() {
+  return useQuery({
+    queryKey: [...keys.sales, 'imports'],
+    queryFn: async () => (await api<{ imports: SaleImport[] }>('/sales/imports')).imports,
+  });
+}
+
+export function useSaleReviews() {
+  return useQuery({
+    queryKey: [...keys.sales, 'review'],
+    queryFn: () => api<{ total: number; sales: SaleReview[] }>('/sales/review'),
+  });
+}
+
+/** Imported sales change the status of requests, so every view of them is loaded again. */
+function useSalesMutation<TInput, TResult>(mutationFn: (input: TInput) => Promise<TResult>) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn,
+    onSuccess: () =>
+      Promise.all(
+        [keys.sales, keys.leads, keys.overview].map((queryKey) =>
+          client.invalidateQueries({ queryKey }),
+        ),
+      ),
+  });
+}
+
+export const useImportSales = () =>
+  useSalesMutation(
+    async (body: SaleImportBody) =>
+      (await api<{ import: SaleImportResult }>('/sales/imports', { method: 'POST', body })).import,
+  );
+
+export const useUndoImport = () =>
+  useSalesMutation((id: string) => api<void>(`/sales/imports/${id}/undo`, { method: 'POST' }));
+
+export const useReviewSale = () =>
+  useSalesMutation(({ id, leadId }: { id: string; leadId: string | null }) =>
+    api<void>(`/sales/${id}/match`, { method: 'POST', body: { leadId } }),
+  );

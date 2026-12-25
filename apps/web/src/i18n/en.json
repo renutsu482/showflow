@@ -44,6 +44,7 @@
     "overview": "Overview",
     "leads": "Requests",
     "appointments": "Appointments",
+    "sales": "Sales",
     "followups": "Follow-ups",
     "reports": "Reports",
     "locations": "Locations",
@@ -969,5 +970,79 @@
     "fewerChannels": "Show fewer",
     "resetFilters": "Reset filters",
     "setUpForm": "Set up the form"
+  },
+  "sales": {
+    "cancelled": "Cancelled",
+    "file": {
+      "title": "Import a file",
+      "hint": "CSV export from your ERP system, at most 5,000 lines. Email and phone are only compared with the requests and are not stored.",
+      "choose": "Choose a CSV file",
+      "tooLarge": "The file is larger than 5 MB. Please split it.",
+      "empty": "The file has no lines below the headings.",
+      "unreadable": "The file could not be read.",
+      "lines_one": "{{count}} line",
+      "lines_other": "{{count}} lines",
+      "repeated_one": "One order number comes more than once. Only its last line counts; amounts are not added up.",
+      "repeated_other": "{{count}} order numbers come more than once. Only the last line of each counts; amounts are not added up.",
+      "tooMany": "At most {{max}} sales per file. Please split the file.",
+      "preview": "Preview",
+      "import_one": "Import {{count}} sale",
+      "import_other": "Import {{count}} sales"
+    },
+    "columns": {
+      "orderNo": "Order number",
+      "amount": "Net amount",
+      "amountHint": "Without VAT.",
+      "soldOn": "Date",
+      "email": "Email",
+      "phone": "Phone",
+      "status": "Status",
+      "statusHint": "\"Storno\", \"storniert\" or \"cancelled\" takes the sale out of the revenue.",
+      "choose": "Choose a column",
+      "none": "Not in the file",
+      "missing": "Choose the columns for order number, net amount and date.",
+      "noContact": "Without email and phone no sale can be matched to a request."
+    },
+    "problems": {
+      "title_one": "One line will not be imported",
+      "title_other": "{{count}} lines will not be imported",
+      "line": "Line {{line}}",
+      "more": "and {{count}} more",
+      "orderNo": "order number is missing or too long",
+      "soldOn": "date cannot be read",
+      "amount": "amount cannot be read",
+      "negative": "amount is negative; mark cancelled orders in a status column"
+    },
+    "result": {
+      "title": "Import finished",
+      "text": "{{created}} new, {{updated}} changed. Matched: {{matched}}, without a request: {{unmatched}}, to review: {{review}}."
+    },
+    "review": {
+      "title": "To review",
+      "hint": "Email and phone of these sales belong to different requests. Choose the right one.",
+      "choose": "Match {{name}}",
+      "none": "None of them",
+      "more": "More sales to review: {{count}}"
+    },
+    "history": {
+      "title": "Previous imports",
+      "time": "Time",
+      "file": "File",
+      "by": "By",
+      "created": "New",
+      "updated": "Changed",
+      "matched": "Matched",
+      "review": "Unclear",
+      "action": "Action",
+      "undone": "Undone",
+      "empty": "No imports yet",
+      "emptyHint": "After the first import you see here what was taken over."
+    },
+    "undo": {
+      "button": "Undo",
+      "title": "Undo this import?",
+      "description": "New sales of this import are removed, changed ones get their old values. Requests that became \"sale\" through it get their previous status.",
+      "notLatest": "Only the newest import can be undone. Please reload the page."
+    }
   }
 }

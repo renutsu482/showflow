@@ -44,6 +44,7 @@
     "overview": "Übersicht",
     "leads": "Anfragen",
     "appointments": "Termine",
+    "sales": "Verkäufe",
     "followups": "Wiedervorlagen",
     "reports": "Berichte",
     "locations": "Standorte",
@@ -969,5 +970,79 @@
     "fewerChannels": "Weniger anzeigen",
     "resetFilters": "Filter zurücksetzen",
     "setUpForm": "Formular einrichten"
+  },
+  "sales": {
+    "cancelled": "Storno",
+    "file": {
+      "title": "Datei importieren",
+      "hint": "CSV-Export aus Ihrer Warenwirtschaft, höchstens 5.000 Zeilen. E-Mail und Telefon dienen nur zum Abgleich mit den Anfragen und werden nicht gespeichert.",
+      "choose": "CSV-Datei wählen",
+      "tooLarge": "Die Datei ist größer als 5 MB. Bitte teilen Sie sie auf.",
+      "empty": "Die Datei enthält keine Zeilen unter der Überschrift.",
+      "unreadable": "Die Datei konnte nicht gelesen werden.",
+      "lines_one": "{{count}} Zeile",
+      "lines_other": "{{count}} Zeilen",
+      "repeated_one": "Eine Bestellnummer kommt mehrfach vor. Es zählt nur ihre letzte Zeile; Beträge werden nicht addiert.",
+      "repeated_other": "{{count}} Bestellnummern kommen mehrfach vor. Es zählt jeweils nur die letzte Zeile; Beträge werden nicht addiert.",
+      "tooMany": "Höchstens {{max}} Verkäufe pro Datei. Bitte teilen Sie die Datei auf.",
+      "preview": "Vorschau",
+      "import_one": "{{count}} Verkauf importieren",
+      "import_other": "{{count}} Verkäufe importieren"
+    },
+    "columns": {
+      "orderNo": "Bestellnummer",
+      "amount": "Nettobetrag",
+      "amountHint": "Ohne Mehrwertsteuer.",
+      "soldOn": "Datum",
+      "email": "E-Mail",
+      "phone": "Telefon",
+      "status": "Status",
+      "statusHint": "„Storno“ oder „storniert“ nimmt den Verkauf aus dem Umsatz.",
+      "choose": "Spalte wählen",
+      "none": "Nicht in der Datei",
+      "missing": "Wählen Sie die Spalten für Bestellnummer, Nettobetrag und Datum.",
+      "noContact": "Ohne E-Mail und Telefon kann kein Verkauf einer Anfrage zugeordnet werden."
+    },
+    "problems": {
+      "title_one": "Eine Zeile wird nicht importiert",
+      "title_other": "{{count}} Zeilen werden nicht importiert",
+      "line": "Zeile {{line}}",
+      "more": "und {{count}} weitere",
+      "orderNo": "Bestellnummer fehlt oder ist zu lang",
+      "soldOn": "Datum nicht lesbar",
+      "amount": "Betrag nicht lesbar",
+      "negative": "Betrag ist negativ; markieren Sie Stornos in einer Statusspalte"
+    },
+    "result": {
+      "title": "Import abgeschlossen",
+      "text": "{{created}} neu, {{updated}} geändert. Zugeordnet: {{matched}}, ohne Anfrage: {{unmatched}}, zu prüfen: {{review}}."
+    },
+    "review": {
+      "title": "Zu prüfen",
+      "hint": "E-Mail und Telefon dieser Verkäufe gehören zu verschiedenen Anfragen. Wählen Sie die richtige.",
+      "choose": "{{name}} zuordnen",
+      "none": "Keine davon",
+      "more": "Weitere Verkäufe zu prüfen: {{count}}"
+    },
+    "history": {
+      "title": "Bisherige Importe",
+      "time": "Zeitpunkt",
+      "file": "Datei",
+      "by": "Von",
+      "created": "Neu",
+      "updated": "Geändert",
+      "matched": "Zugeordnet",
+      "review": "Unklar",
+      "action": "Aktion",
+      "undone": "Rückgängig gemacht",
+      "empty": "Noch keine Importe",
+      "emptyHint": "Nach dem ersten Import sehen Sie hier, was übernommen wurde."
+    },
+    "undo": {
+      "button": "Rückgängig machen",
+      "title": "Import rückgängig machen?",
+      "description": "Neue Verkäufe dieses Imports werden entfernt, geänderte erhalten ihre alten Werte. Anfragen, die dadurch auf „Verkauf“ standen, bekommen ihren vorherigen Status.",
+      "notLatest": "Es kann nur der neueste Import rückgängig gemacht werden. Bitte laden Sie die Seite neu."
+    }
   }
 }

@@ -1,7 +1,6 @@
 import type { ReactNode } from 'react';
 import { createBrowserRouter, type RouteObject } from 'react-router';
 
-import type { AccessRule } from './auth/access';
 import { RequireAuth, RequirePermission } from './auth/guards';
 import { AppLayout } from './layout/AppLayout';
 import { navItem } from './navigation';
@@ -21,15 +20,15 @@ import { Appointments } from './routes/workspace/appointments/Appointments';
 import { Home } from './routes/workspace/Home';
 import { Leads } from './routes/workspace/leads/Leads';
 import { Overview } from './routes/workspace/overview/Overview';
+import { Sales } from './routes/workspace/sales/Sales';
 import { ModulePlaceholder } from './routes/workspace/ModulePlaceholder';
 
 /** A route guarded by the same access rules as its navigation entry. */
 function guarded(id: string, element: ReactNode): RouteObject {
   const item = navItem(id);
-  const anyOf: AccessRule[] = item.access;
   return {
     path: item.path.slice(1),
-    element: <RequirePermission anyOf={anyOf}>{element}</RequirePermission>,
+    element: <RequirePermission item={item}>{element}</RequirePermission>,
   };
 }
 
@@ -59,6 +58,7 @@ export const routes: RouteObject[] = [
           guarded('overview', <Overview />),
           guarded('leads', <Leads />),
           guarded('appointments', <Appointments />),
+          guarded('sales', <Sales />),
           guarded('followups', <ModulePlaceholder id="followups" />),
           guarded('reports', <ModulePlaceholder id="reports" />),
           guarded('locations', <Locations />),

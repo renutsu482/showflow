@@ -141,6 +141,8 @@ Approved by the user on 2026-12-25 with the recommended answers: customer data f
 - **Done:**
   - Part 1, data and matching (tasks 1 to 3). Rules in `apps/api/src/sales/match.ts`, import, undo, review and erasure in `sales/import.ts`, routes in `modules/sales.ts` (`/sales/imports`, `/sales/imports/:id/undo`, `/sales/review`, `/sales/:id/match`), body in `packages/shared/src/sales.ts`, tables in migration `0016_sales.sql`. There is no screen yet.
   - A matched request becomes "sale" (timeline entry `sale_import`) and goes back when its last valid sale is cancelled or undone. Exporting a request contains its sales; erasing it turns their order numbers into salted hashes (`modules/leads.ts`).
-- **Next:** part 2, the CSV screen (tasks 4 and 5).
+  - Part 1 is on `main` (`939cc53`).
+  - Part 2, CSV screen "Verkäufe" (tasks 4 and 5), only on the branch: reader in `packages/shared/src/csv.ts`, page in `apps/web/src/routes/workspace/sales/` (columns are guessed from the headings and remembered per tenant in the browser, preview, unclear matches, history with undo). Navigation entries can have a condition on the role (`allow` in `navigation.ts`), which also guards the route.
+- **Next:** look at the page in a browser (desktop and 375 px), then `main` once CI is green. After that part 3, the incoming webhook (task 6).
 - Deploy note: run `pnpm db:migrate` (`0016` only adds tables).
 - **Open for the user:** a lawyer should check the DSGVO basis for comparing buyers' contact data with requests.

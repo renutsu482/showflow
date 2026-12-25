@@ -309,3 +309,40 @@ export interface CalendarAppointment extends LeadAppointment {
   leadStatus: LeadStatus;
   interest: string | null;
 }
+
+export interface SaleImportResult {
+  id: string;
+  total: number;
+  created: number;
+  updated: number;
+  matched: number;
+  unmatched: number;
+  review: number;
+  cancelled: number;
+}
+
+export interface SaleImport extends SaleImportResult {
+  fileName: string | null;
+  createdByName: string | null;
+  createdAt: string;
+  undoneAt: string | null;
+  canUndo: boolean;
+}
+
+/** A sale whose email and phone belong to different customers. */
+export interface SaleReview {
+  id: string;
+  orderNo: string;
+  amountCents: number;
+  soldOn: string;
+  cancelled: boolean;
+  candidates: Array<{
+    id: string;
+    name: string;
+    email: string;
+    phone: string;
+    status: LeadStatus;
+    locationName: string | null;
+    createdAt: string;
+  }>;
+}

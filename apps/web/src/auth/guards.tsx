@@ -5,7 +5,7 @@ import { useMe } from '../api/hooks';
 import type { Me } from '../api/types';
 import { FullPageError, FullPageLoader } from '../components/FullPage';
 import { Forbidden } from '../routes/status';
-import { can, type AccessRule } from './access';
+import { mayOpen, type NavItem } from '../navigation';
 
 /** Signed-in area: redirects to the login page and keeps the target as ?next. */
 export function RequireAuth() {
@@ -35,13 +35,6 @@ export function useSession(): Me {
   return me;
 }
 
-export function RequirePermission({
-  anyOf,
-  children,
-}: {
-  anyOf: AccessRule[];
-  children: ReactNode;
-}) {
-  const me = useSession();
-  return can(me, ...anyOf) ? children : <Forbidden />;
+export function RequirePermission({ item, children }: { item: NavItem; children: ReactNode }) {
+  return mayOpen(useSession(), item) ? children : <Forbidden />;
 }
