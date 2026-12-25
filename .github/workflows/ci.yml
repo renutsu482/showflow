@@ -89,7 +89,8 @@ jobs:
           EOF
 
       - name: Start
-        run: docker compose -f deploy/compose.yml --env-file deploy/.env up -d --build --wait
+        run: docker compose -f deploy/compose.yml --env-file deploy/.env up -d --build --wait 2>&1 | tee /tmp/up.log
+        shell: bash
 
       - name: Smoke test through Caddy
         run: |
@@ -118,4 +119,9 @@ jobs:
 
       - name: Logs
         if: failure()
-        run: docker compose -f deploy/compose.yml --env-file deploy/.env logs --tail 100
+        # As an annotation, so that the reason shows on the run's summary page.
+        run: |
+          out="$( { tail -n 15 /tmp/up.log; docker compose -f deploy/compose.yml --env-file deploy/.env logs --tail 8 --no-color; } 2>&1 | tail -c 3500)"
+          echo "$out"
+          out="${out//'%'/'%25'}"
+          echo "::error::${out//$'\n'/'%0A'}"
