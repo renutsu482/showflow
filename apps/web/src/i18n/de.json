@@ -35,6 +35,8 @@
   "app": {
     "openNavigation": "Navigation öffnen",
     "closeNavigation": "Navigation schließen",
+    "collapseSidebar": "Menü einklappen",
+    "expandSidebar": "Menü ausklappen",
     "navigation": "Hauptnavigation",
     "sections": {
       "workspace": "Arbeitsbereich",
@@ -969,6 +971,17 @@
     "wishDone": "Terminwunsch erledigt"
   },
   "overview": {
+    "today": {
+      "title": "Heute zu tun",
+      "hint": "Offene Aufgaben aus allen Filialen, die Sie sehen. Zeitraum und Filter gelten hier nicht. Terminwünsche: für Termine der nächsten 30 Tage.",
+      "open": "Nicht bestätigte Anfragen",
+      "wishes": "Andere Zeit gewünscht",
+      "followUps": "Fällige Wiedervorlagen",
+      "appointments": "Termine heute",
+      "today": "Heute",
+      "done": "Nichts offen.",
+      "failed": "Nicht alle Aufgaben konnten geladen werden."
+    },
     "minutes_one": "{{count}} Min.",
     "minutes_other": "{{count}} Min.",
     "hours_one": "{{count}} Std.",

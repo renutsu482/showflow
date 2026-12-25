@@ -1,4 +1,4 @@
-/* Form page in the iframe. Uses the design tokens of packages/ui. No web font is
+/* Form page in the iframe. Uses its own tokens (tokens.css). No web font is
    loaded: the iframe falls back to the system UI font to stay small. */
 
 /* A form's own design replaces these, see design.ts. */

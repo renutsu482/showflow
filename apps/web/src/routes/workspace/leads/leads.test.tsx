@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import type { LeadAnswer } from '@showflow/shared';
 
@@ -161,12 +161,46 @@ describe('leads workspace', () => {
     await user.click(within(drawer).getByRole('button', { name: 'Anfrage bestätigen' }));
     expect(await within(drawer).findByText(/Bestätigt von Lars/)).toBeInTheDocument();
 
-    await user.selectOptions(within(drawer).getByLabelText('Status'), 'contacted');
+    const steps = within(drawer).getByRole('group', { name: 'Status' });
+    await user.click(within(steps).getByRole('button', { name: 'Kontaktiert' }));
     await waitFor(() =>
       expect(calls.find((c) => c.method === 'PATCH')?.body).toEqual({ status: 'contacted' }),
     );
     // Owner-only data actions are hidden for store leads.
     expect(within(drawer).queryByRole('button', { name: 'Daten exportieren' })).toBeNull();
+  });
+
+  it('keeps the list usable beside an open request, and unsent notes with it', async () => {
+    vi.stubGlobal('matchMedia', () => ({
+      matches: true,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }));
+    mockApi({
+      'GET /auth/me': ok(makeMe('store_lead')),
+      'GET /locations': ok({ locations: LOCATIONS }),
+      'GET /leads': ok(page([ANNA, BEN])),
+      'GET /leads/lead-anna': ok(DETAIL),
+      'GET /leads/lead-ben': ok({ ...DETAIL, lead: { ...DETAIL.lead, ...BEN } }),
+    });
+    const user = userEvent.setup();
+    const { router } = renderApp('/leads?lead=lead-anna');
+
+    const panel = await screen.findByRole('complementary', { name: 'Anna Schmidt' });
+    expect(screen.queryByRole('dialog')).toBeNull();
+    await user.type(within(panel).getByLabelText(/Notiz/), 'Ruft morgen an');
+
+    await user.click(screen.getByRole('row', { name: /Ben Koch/ }));
+    const other = await screen.findByRole('complementary', { name: 'Ben Koch' });
+    expect(within(other).getByLabelText(/Notiz/)).toHaveValue('');
+
+    await user.click(screen.getByRole('row', { name: /Anna Schmidt/ }));
+    const back = await screen.findByRole('complementary', { name: 'Anna Schmidt' });
+    expect(within(back).getByLabelText(/Notiz/)).toHaveValue('Ruft morgen an');
+
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(router.state.location.search).toBe(''));
+    expect(screen.queryByRole('complementary', { name: 'Anna Schmidt' })).toBeNull();
   });
 
   it('shows the answers of a request', async () => {

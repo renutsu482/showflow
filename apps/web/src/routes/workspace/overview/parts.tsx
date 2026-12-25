@@ -121,6 +121,7 @@ function Kpi({
   hint,
   note,
   to,
+  hero,
 }: {
   label: string;
   value: string;
@@ -129,10 +130,11 @@ function Kpi({
   note?: string;
   /** Makes the number a link to the records behind it. */
   to?: string;
+  hero?: boolean;
 }) {
   const { t } = useTranslation();
   return (
-    <div className={styles.kpi}>
+    <div className={cx(styles.kpi, hero && styles.hero)}>
       <dt className={styles.kpiLabel}>
         {label}
         {hint && <InfoTip label={t('overview.hintFor', { title: label })}>{hint}</InfoTip>}
@@ -190,12 +192,16 @@ export function Kpis({
   const p = kpis.previous;
   return (
     <dl className={styles.kpis}>
+      {/* Hidden until sales are imported; the response already carries the field. */}
+      {kpis.revenue && (
+        <Kpi hero label={t('overview.kpi.revenue')} value={formatRevenue(kpis.revenue)} />
+      )}
       <Kpi
         label={t('overview.kpi.requests')}
         value={formatNumber(kpis.requests)}
         change={delta(t, kpis.requests, p.requests, 'relative')}
       />
-      {/* Second: what still needs an answer comes before the volume figures. */}
+      {/* Next to the requests: what still needs an answer comes before the volume figures. */}
       <Kpi
         label={t('overview.kpi.open')}
         value={formatNumber(kpis.openUnacknowledged)}
@@ -222,10 +228,6 @@ export function Kpis({
         change={delta(t, kpis.closeRate, p.closeRate, 'points')}
         hint={cohortHint}
       />
-      {/* Hidden until sales are imported; the response already carries the field. */}
-      {kpis.revenue && (
-        <Kpi label={t('overview.kpi.revenue')} value={formatRevenue(kpis.revenue)} />
-      )}
       <Kpi
         label={t('overview.kpi.response')}
         value={formatMinutes(t, kpis.responseMinutes)}

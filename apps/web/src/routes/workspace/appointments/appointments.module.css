@@ -35,7 +35,7 @@
 
 .emptyWeek {
   margin: 0;
-  padding: var(--space-2) var(--space-3);
+  padding: var(--space-2) var(--space-5);
   border-bottom: var(--border-width) solid var(--color-border-light);
   color: var(--color-text-secondary);
 }
@@ -160,14 +160,14 @@
 .agenda {
   display: none;
   margin: 0;
-  padding: 0 var(--space-3) var(--space-3);
+  padding: 0 var(--space-5) var(--space-5);
   list-style: none;
 }
 
 .agendaRange {
   display: none;
   margin: 0;
-  padding: var(--space-3) var(--space-3) 0;
+  padding: var(--space-3) var(--space-5) 0;
   color: var(--color-text-secondary);
   font-variant-numeric: tabular-nums;
 }

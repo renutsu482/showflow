@@ -1,4 +1,4 @@
-import '@fontsource-variable/inter';
+import '@fontsource-variable/geist';
 import '@showflow/ui/styles.css';
 import './i18n';
 

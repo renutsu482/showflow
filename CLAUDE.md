@@ -33,14 +33,16 @@ There is no "first to respond wins" mechanism.
 - Tests: Vitest; Supertest for the API.
 - Hosting target: EU region (provider decided later). Keep config 12-factor.
 
-## Design language (Twenty-style look, our own code)
-- Font Inter, base 13px, line-height 1.4, tabular numbers.
-- Colors: app background #F7F7F7, surface #FFFFFF, border #EBEBEB, light border #F1F1F1, hover #FCFCFC, text #333333, secondary text #666666, accent #1E5A47, accent tint #E2EFE7.
-- Channel type colors: Paid #1E5A47, Organic #6E9F89, Direct #B3B3B3.
-- Status chips (background/text): New #F1F1F1/#333333, Contacted #E3F0FA/#0B4F7C, Appointment #EEE8FB/#4B3399, Visited #FCF1DC/#7A4F08, Sale #E2EFE7/#1E5A47, Cancelled #FBE6E6/#8F2424. Warning #FDF8EC with border #F2DFB5 and text #7A4F08.
-- Radius 4px on controls, 8px on panels. 1px borders. No shadows, no gradients.
-- Layout: left sidebar (workspace switcher, search with ⌘K, nav sections "Arbeitsbereich" and "Einrichtung", user at the bottom). Main content sits in a white panel with 8px radius, a 44px header bar and a 40px view toolbar (filter chips, sort, options).
-- Tables: 32px rows, cell borders #F1F1F1, header cells with a field-type icon, row click opens a right-side record drawer.
+## Design language (our own look since phase 14; values in `packages/ui/src/styles/tokens.css`)
+- Font Geist (self-hosted), base 14px, line-height 1.4, tabular numbers.
+- Colors: app background #F2F4F2, surface #FFFFFF, border #E0E5E1, light border #EDF0ED, hover #F7F9F7, text #14201B, secondary text #55635C, accent #0F6B4F, dark accent #0A523C, accent tint #DCF1E6. Text keeps a contrast of at least 4.5:1.
+- Channel type colors: Paid #0F6B4F, Organic #7DB49F, Direct #B4BEB8.
+- Status chips (background/text): New #F1F1F1/#333333, Contacted #E3F0FA/#0B4F7C, Appointment #EEE8FB/#4B3399, Visited #FCF1DC/#7A4F08, Sale #DCF1E6/#0F6B4F, Cancelled #FBE6E6/#8F2424. Warning #FDF8EC with border #F2DFB5 and text #7A4F08.
+- Radius 8px on controls, 14px on panels, status chips are pills with a dot. 1px borders. Shadow only on what floats above the page (menus, dialogs, drawers, a dragged card). No decorative gradients.
+- Motion: 140ms for hover, 240ms for things that appear, 380ms for things that move, always `--easing-out`. It shows where something comes from or goes to; nothing moves without a reason. Users with reduced motion get none.
+- Layout: left sidebar (workspace switcher, search with ⌘K, nav sections "Arbeitsbereich" and "Einrichtung", user at the bottom). The user can collapse it to icons. Main content sits in a white panel with a 56px header bar and a 44px view toolbar (filter chips, sort, options).
+- Tables: 40px rows, lines between rows only, header cells with a field-type icon. A click on a request opens it beside the list from 1200px up and as a drawer below; other records open as a drawer.
+- The booking form on customers' websites has its own base values (`apps/widget/src/frame/tokens.css`); the look of the app must not change it.
 - Light theme first; tokens structured so a dark theme can be added later.
 
 ## Domain model (MVP 1)
@@ -65,6 +67,7 @@ There is no "first to respond wins" mechanism.
 - Phase 11 – Requests entered by staff (approved 2026-12-25): customers who phone or walk in are recorded as requests.
 - Phase 12 – Follow-ups (approved 2026-12-25): reminders to get back to a customer, with a morning email.
 - Phase 13 – Appointment reminders (approved 2026-12-25): reminder emails at times set per branch; customers cancel or ask for another time with a link.
+- Phase 14 – Modern look (approved 2026-12-25): new colors, font, layout and motion.
 - Later (do NOT start): reports, simple form builder, Google Ads offline conversions, Meta Conversions API, OAuth ad-account linking, billing.
 
 ## Change log
@@ -131,9 +134,9 @@ Approved by the user on 2026-12-23. Design and plan: `docs/superpowers/specs/` a
 - Deploy note: migrations `0013` and `0014` replace the function `find_widget_form`, `0015` adds a table and a notification kind: back up the database, stop API and worker, run `pnpm db:migrate`, then start the new version.
 
 ### Where we stopped (2026-12-25)
-Phases 0 to 9 and 11 to 13 are done and on `main` (phase 13: `5754e85`, CI green). Phase 10 is done in code, but nothing is live. No work is half finished.
+Phases 0 to 9 and 11 to 14 are done. Phase 10 is done in code, but nothing is live. No work is half finished.
 
-- **Next:** nothing is approved. Proposed is phase 14, reports (the page "Berichte" is still empty); plan it first and wait for the user's go-ahead. The page "Werbekonten" is empty too (ad accounts, "Later").
+- **Next:** nothing is approved. Proposed is phase 15, reports (the page "Berichte" is still empty); plan it first and wait for the user's go-ahead. The page "Werbekonten" is empty too (ad accounts, "Later").
 - **Parked by the user:** going live. Needed from the user: domain, server, Brevo and seven.io accounts, and a lawyer for the open points (Impressum, privacy policy, processing agreements, and the points under phases 9 and 11). Then follow `deploy/README.md`.
 - **How:** one branch per phase (`phase-<n>-<slug>`), an independent review at the end, then fast-forward `main` when CI is green (the user approved this instead of a PR). Push only as `renutsu482`.
 - **Not tested yet:** sending real emails and SMS, a real server, a CSV upload against the real API, a real phone, Safari, Firefox.
@@ -191,3 +194,16 @@ Approved by the user on 2026-12-25; the reminder times had to be configurable. D
   - Independent review, all findings fixed: request and appointment are always locked in that order, so erasure and the customer's link cannot cross; an appointment the customer cancelled cannot be moved or completed from an open dialog (409); an answer counts only for the time the customer saw; at most 10 wishes per appointment.
 - The screens were looked at in a desktop browser and at 375 px with the real API on 2026-12-25. A security review of the phase found nothing of high or medium severity.
 - Deploy note: run `pnpm db:migrate` (`0020` adds columns, an index and functions), then restart API and worker.
+
+### Phase 14: modern look (done)
+Approved by the user on 2026-12-25 (direction C of three clickable drafts). Design: `docs/superpowers/specs/2026-12-25-modern-ui-design.md`. Branch `phase-14-modern-ui`.
+
+- **Done:**
+  - New tokens, Geist instead of Inter, restyled shared components (`packages/ui`). The widget got its own copy of the old values, so forms on customers' websites look the same.
+  - Dialogs, drawers and menus animate in and out. `useLeave` (`packages/ui/src/lib`) puts the removed element back for a moment, so callers need no "closing" state.
+  - The sidebar can be collapsed, remembered per browser (`layout/AppSidebar.tsx`); its highlight glides to the active entry (CSS anchor positioning, with a plain background elsewhere).
+  - From 1200px up a request opens beside the list (`docked` in `Drawer`, `aside` in `Page`), and the list stays usable. Unsent notes are kept per request while the page is open.
+  - The status is changed with steps (`leads/StatusSteps.tsx`); cancelling stays separate because it asks for a reason.
+  - Board cards glide to their new place (`leads/Glide.tsx`); the board scrolls as a whole, so a dragged card is no longer cut off at its column.
+  - Overview: green band for the key figures and "Heute zu tun" (`overview/Today.tsx`): unacknowledged requests, wishes for another time (next 30 days), due follow-ups of the user or of nobody, today's appointments. Existing API routes, no migration.
+- Not tested: a real phone, Safari, Firefox.

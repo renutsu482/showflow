@@ -14,6 +14,22 @@
   }
 }
 
+/* One line that scrolls: a record opening beside the list must not push the rows down. */
+@media (min-width: 1200px) {
+  .filters {
+    flex-wrap: nowrap;
+    /* Room for focus rings, which scrolling would cut off. */
+    padding: 3px;
+    margin: 0 -3px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .filters > * {
+    flex: none;
+  }
+}
+
 .search {
   display: inline-flex;
   align-items: center;
@@ -42,32 +58,54 @@
 }
 
 .viewToggle {
-  display: inline-flex;
-  border: var(--border-width) solid var(--color-border);
+  position: relative;
+  display: inline-grid;
+  grid-template-columns: 1fr 1fr;
+  padding: 2px;
   border-radius: var(--radius-control);
-  overflow: hidden;
+  background: var(--color-bg-muted);
+}
+
+/* The highlight slides under the chosen half. */
+.viewToggle::before {
+  position: absolute;
+  inset: 2px 50% 2px 2px;
+  border-radius: calc(var(--radius-control) - 2px);
+  background: var(--color-bg-surface);
+  content: '';
+  transition: transform var(--duration-base) var(--easing-out);
+}
+
+.viewToggle[data-view='board']::before {
+  transform: translateX(100%);
 }
 
 .viewButton {
+  position: relative;
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: var(--space-1);
-  height: calc(var(--size-control-sm) - 2px);
-  padding: 0 var(--space-2);
+  height: calc(var(--size-control-sm) - 4px);
+  padding: 0 var(--space-3);
   border: 0;
-  background: var(--color-bg-surface);
+  border-radius: calc(var(--radius-control) - 2px);
+  background: transparent;
   color: var(--color-text-secondary);
   font-size: var(--font-size-sm);
   cursor: pointer;
+  transition: color var(--duration-fast) var(--easing);
 }
 
-.viewButton + .viewButton {
-  border-left: var(--border-width) solid var(--color-border);
+.viewButton:focus-visible,
+.step:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 1px;
 }
 
 .viewActive {
-  background: var(--color-accent-tint);
-  color: var(--color-accent);
+  color: var(--color-accent-strong);
+  font-weight: var(--font-weight-medium);
 }
 
 /* The list while the next filter result loads */
@@ -78,7 +116,12 @@
 }
 
 .resultsBoard {
-  height: 100%;
+  display: grid;
+  /* The notice above the board, if any, and the board. */
+  grid-auto-rows: auto;
+  align-content: stretch;
+  width: max-content;
+  min-width: 100%;
 }
 
 .results[data-stale] {
@@ -142,7 +185,7 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
-  padding: var(--space-2) var(--space-3);
+  padding: var(--space-3) var(--space-5);
   color: var(--color-text-secondary);
   font-size: var(--font-size-sm);
   font-variant-numeric: tabular-nums;
@@ -162,21 +205,20 @@
 .board {
   display: flex;
   gap: var(--space-2);
-  height: 100%;
   min-height: 320px;
-  padding: var(--space-3);
-  overflow-x: auto;
-  background: var(--color-bg-app);
+  padding: var(--space-1) var(--space-5) var(--space-5);
 }
 
 .column {
   display: flex;
-  flex: 0 0 264px;
+  flex: 0 0 272px;
   flex-direction: column;
-  min-height: 0;
-  border: var(--border-width) solid var(--color-border-light);
+  border: var(--border-width) solid transparent;
   border-radius: var(--radius-panel);
   background: var(--color-bg-app);
+  transition:
+    background-color var(--duration-fast) var(--easing),
+    border-color var(--duration-fast) var(--easing);
 }
 
 .columnOver {
@@ -185,10 +227,15 @@
 }
 
 .columnHeader {
+  position: sticky;
+  top: 0;
+  z-index: var(--z-sticky);
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: var(--space-2);
+  padding: var(--space-3);
+  border-radius: var(--radius-panel);
+  background: inherit;
 }
 
 .count {
@@ -201,26 +248,28 @@
   display: flex;
   flex: 1;
   flex-direction: column;
-  gap: var(--space-1);
+  gap: var(--space-2);
   min-height: 48px;
   padding: 0 var(--space-2) var(--space-2);
-  overflow-y: auto;
 }
 
 .card {
   display: flex;
   flex-direction: column;
   gap: var(--space-1);
-  padding: var(--space-2);
+  padding: var(--space-3);
   border: var(--border-width) solid var(--color-border);
   border-radius: var(--radius-control);
   background: var(--color-bg-surface);
   cursor: pointer;
   touch-action: manipulation;
+  transition:
+    border-color var(--duration-fast) var(--easing),
+    box-shadow var(--duration-base) var(--easing);
 }
 
 .card:hover {
-  background: var(--color-bg-hover);
+  border-color: var(--color-border-strong);
 }
 
 .card:focus-visible {
@@ -235,6 +284,7 @@
 .dragging {
   position: relative;
   z-index: var(--z-overlay);
+  box-shadow: var(--shadow-float);
   cursor: grabbing;
 }
 
@@ -279,9 +329,65 @@
 }
 
 .controls {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
   gap: var(--space-3);
+}
+
+.controls > :last-child {
+  width: 100%;
+}
+
+.steps {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(max-content, 1fr));
+  gap: var(--space-1);
+  width: 100%;
+}
+
+.step {
+  display: flex;
+  flex-direction: column;
+  min-height: var(--size-control-touch);
+  padding: var(--space-1) 0;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-xs);
+  text-align: left;
+  cursor: pointer;
+}
+
+.step:disabled {
+  cursor: default;
+}
+
+.step::before {
+  flex: none;
+  width: 100%;
+  height: 6px;
+  margin-bottom: var(--space-1);
+  border-radius: 3px;
+  background: linear-gradient(var(--color-accent), var(--color-accent)) no-repeat
+    var(--color-border);
+  background-size: 0 100%;
+  content: '';
+  transition: background-size var(--duration-slow) var(--easing-out);
+}
+
+.stepDone::before {
+  background-size: 100% 100%;
+}
+
+.step:hover:not(:disabled),
+.step[aria-pressed='true'] {
+  color: var(--color-text);
+}
+
+.step[aria-pressed='true'] {
+  font-weight: var(--font-weight-semibold);
 }
 
 .section {
@@ -451,7 +557,6 @@
 }
 
 @media (max-width: 479px) {
-  .controls,
   .timelineItem {
     grid-template-columns: 1fr;
   }

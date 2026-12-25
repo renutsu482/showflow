@@ -14,7 +14,9 @@
   background: var(--color-bg-surface);
   color: var(--color-text);
   font-size: var(--font-size-base);
-  transition: border-color var(--duration-fast) var(--easing);
+  transition:
+    border-color var(--duration-fast) var(--easing),
+    box-shadow var(--duration-fast) var(--easing);
 }
 
 .control::placeholder {
@@ -28,6 +30,7 @@
 .control:focus-visible {
   outline: none;
   border-color: var(--color-accent);
+  box-shadow: 0 0 0 1px var(--color-accent);
 }
 
 .control:disabled {

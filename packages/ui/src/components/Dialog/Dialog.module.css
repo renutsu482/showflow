@@ -17,6 +17,7 @@
   position: absolute;
   inset: 0;
   background: var(--color-bg-overlay);
+  animation: fade var(--duration-base) var(--easing);
 }
 
 .panel {
@@ -28,6 +29,15 @@
   border: var(--border-width) solid var(--color-border);
   border-radius: var(--radius-panel);
   background: var(--color-bg-surface);
+  box-shadow: var(--shadow-float);
+  animation: rise var(--duration-base) var(--easing-out);
+}
+
+.root[data-leaving] > * {
+  animation-name: fade;
+  animation-duration: var(--duration-fast);
+  animation-direction: reverse;
+  animation-fill-mode: forwards;
 }
 
 .root[data-placement='top'] .panel {
@@ -46,11 +56,11 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
-  padding: var(--space-4);
+  padding: var(--space-5);
 }
 
 .title {
-  font-size: var(--font-size-md);
+  font-size: var(--font-size-lg);
 }
 
 .description {
@@ -62,6 +72,19 @@
   flex-wrap: wrap;
   justify-content: flex-end;
   gap: var(--space-2);
-  padding: var(--space-3) var(--space-4);
+  padding: var(--space-3) var(--space-5);
   border-top: var(--border-width) solid var(--color-border);
+}
+
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes rise {
+  from {
+    transform: translateY(14px) scale(0.97);
+    opacity: 0;
+  }
 }

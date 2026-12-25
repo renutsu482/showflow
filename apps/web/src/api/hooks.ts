@@ -514,8 +514,9 @@ export function leadsSearch(query: Record<string, string | number | string[] | u
 /** New requests arrive all the time; lists refresh every 30 seconds. */
 const LIVE = 30_000;
 
-export function useLeads(search: string) {
+export function useLeads(search: string, enabled = true) {
   return useQuery({
+    enabled,
     queryKey: [...keys.leads, 'list', search],
     queryFn: ({ signal }) => api<LeadsPage>(`/leads?${search}`, { signal }),
     placeholderData: keepPreviousData,
@@ -697,8 +698,9 @@ export function useUpdateAppointment() {
 
 // --- Follow-ups --------------------------------------------------------------------------
 
-export function useFollowUps(search: string) {
+export function useFollowUps(search: string, enabled = true) {
   return useQuery({
+    enabled,
     queryKey: [...keys.followUps, 'list', search],
     queryFn: ({ signal }) => api<FollowUpList>(`/follow-ups?${search}`, { signal }),
     placeholderData: keepPreviousData,

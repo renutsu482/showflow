@@ -1,7 +1,19 @@
+import { useState } from 'react';
 import { NavLink } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { IconSearch } from '@tabler/icons-react';
-import { Badge, Sidebar, SidebarItemContent, SidebarSection, sidebarItemClass } from '@showflow/ui';
+import {
+  IconLayoutSidebarLeftCollapse,
+  IconLayoutSidebarLeftExpand,
+  IconSearch,
+} from '@tabler/icons-react';
+import {
+  Badge,
+  cx,
+  Sidebar,
+  SidebarItemContent,
+  SidebarSection,
+  sidebarItemClass,
+} from '@showflow/ui';
 
 import { useDueFollowUps } from '../api/hooks';
 import { useSession } from '../auth/guards';
@@ -9,6 +21,17 @@ import { visibleNavItems, type NavItem } from '../navigation';
 import { useLayout } from './LayoutContext';
 import { UserMenu } from './UserMenu';
 import { WorkspaceSwitcher } from './WorkspaceSwitcher';
+import styles from './AppSidebar.module.css';
+
+const STORAGE_KEY = 'showflow.sidebar';
+
+function storedCollapsed(): boolean {
+  try {
+    return window.localStorage.getItem(STORAGE_KEY) === 'collapsed';
+  } catch {
+    return false;
+  }
+}
 
 const isMac = () => /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
 
@@ -16,6 +39,17 @@ export function AppSidebar() {
   const { t } = useTranslation();
   const me = useSession();
   const { openSearch } = useLayout();
+  const [collapsed, setCollapsed] = useState(storedCollapsed);
+  const toggle = () => {
+    setCollapsed(!collapsed);
+    try {
+      window.localStorage.setItem(STORAGE_KEY, collapsed ? 'open' : 'collapsed');
+    } catch {
+      // Storage may be unavailable (private mode); the choice then lasts for the session.
+    }
+  };
+  const toggleLabel = t(collapsed ? 'app.expandSidebar' : 'app.collapseSidebar');
+  const ToggleIcon = collapsed ? IconLayoutSidebarLeftExpand : IconLayoutSidebarLeftCollapse;
   const items = visibleNavItems(me);
   const due = useDueFollowUps(items.some((i) => i.id === 'followups')).data ?? 0;
 
@@ -59,6 +93,7 @@ export function AppSidebar() {
 
   return (
     <Sidebar
+      collapsed={collapsed}
       label={t('app.navigation')}
       header={
         <>
@@ -78,7 +113,19 @@ export function AppSidebar() {
           </button>
         </>
       }
-      footer={<UserMenu />}
+      footer={
+        <>
+          <button
+            type="button"
+            className={cx(sidebarItemClass(false), styles.toggle)}
+            onClick={toggle}
+            title={toggleLabel}
+          >
+            <SidebarItemContent icon={<ToggleIcon size={16} stroke={1.75} />} label={toggleLabel} />
+          </button>
+          <UserMenu />
+        </>
+      }
     >
       {section('workspace')}
       {section('setup')}

@@ -4,6 +4,7 @@ import type { Overview } from '@showflow/shared';
 import { describe, expect, it } from 'vitest';
 
 import { LOCATION_IDS, LOCATIONS, makeMe, mockApi, ok, renderApp } from '../../../test/utils';
+import { addDays, fromLocal, isoDay } from '../../../lib/zoned';
 import { apiSearch, parseFilters } from '../leads/filters';
 import { leadsPath, overviewRange, parseOverviewFilters, writeOverviewFilters } from './filters';
 
@@ -136,6 +137,50 @@ describe('overview dashboard', () => {
     // Marketing has no access to leads: names are masked and rows do not open.
     const recent = screen.getByRole('region', { name: 'Neueste Anfragen' });
     expect(within(recent).getByText('A. S.')).toBeInTheDocument();
+  });
+
+  it('lists what waits today, without the follow-ups of others', async () => {
+    const today = isoDay(new Date(), 'Europe/Berlin');
+    const followUp = { ...OVERVIEW.recent[0], leadId: 'l1', dueOn: today, dueTime: null };
+    const appointment = {
+      id: 'a1',
+      leadId: 'l2',
+      name: 'Cara Lang',
+      status: 'scheduled',
+      startsAt: fromLocal(addDays(today, 3), '10:00', 'Europe/Berlin').toISOString(),
+      locationName: 'Hamburg',
+      rescheduleRequestedAt: '2026-12-20T09:00:00Z',
+    };
+    mockApi({
+      'GET /auth/me': ok(makeMe('owner')),
+      'GET /locations': ok({ locations: LOCATIONS }),
+      'GET /overview': ok(OVERVIEW),
+      'GET /leads': ok({ leads: OVERVIEW.recent, total: 7, page: 1, pageSize: 4 }),
+      'GET /appointments': ok({ appointments: [appointment] }),
+      'GET /follow-ups': ok({
+        today,
+        total: 3,
+        assignees: [],
+        followUps: [
+          { ...followUp, id: 'f1', name: 'Mine', assigneeUserId: 'u-jonas' },
+          { ...followUp, id: 'f2', name: 'Other', assigneeUserId: 'u-lars' },
+          { ...followUp, id: 'f3', name: 'Later', assigneeUserId: null, dueOn: addDays(today, 1) },
+        ],
+      }),
+    });
+    renderApp('/overview');
+
+    const todo = await screen.findByRole('region', { name: 'Heute zu tun' });
+    expect(await within(todo).findByRole('link', { name: /Mine/ })).toHaveAttribute(
+      'href',
+      '/leads?lead=l1',
+    );
+    expect(within(todo).queryByText('Other')).toBeNull();
+    expect(within(todo).queryByText('Later')).toBeNull();
+    expect(within(todo).getByText('7')).toBeInTheDocument();
+    expect(within(todo).getByRole('link', { name: /Cara Lang/ })).toBeInTheDocument();
+    // In three days, so it is a wish but not an appointment of today.
+    expect(within(todo).queryByText('Termine heute')).toBeNull();
   });
 
   it('names the channel of staff requests in the filter chip', async () => {

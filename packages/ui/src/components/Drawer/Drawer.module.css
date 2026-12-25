@@ -8,6 +8,7 @@
   position: absolute;
   inset: 0;
   background: var(--color-bg-overlay);
+  animation: fade var(--duration-base) var(--easing);
 }
 
 .panel {
@@ -21,7 +22,24 @@
   border: var(--border-width) solid var(--color-border);
   border-radius: var(--radius-panel);
   background: var(--color-bg-surface);
-  animation: slide-in var(--duration-fast) var(--easing);
+  box-shadow: var(--shadow-float);
+  animation: slide-in var(--duration-slow) var(--easing-out);
+}
+
+.root[data-leaving] > * {
+  animation-duration: var(--duration-fast);
+  animation-direction: reverse;
+  animation-fill-mode: forwards;
+}
+
+/* Beside the list: the page makes the room, so the panel only fades in. */
+.docked {
+  position: relative;
+  inset: auto;
+  width: 100%;
+  height: 100%;
+  box-shadow: none;
+  animation: fade var(--duration-slow) var(--easing);
 }
 
 .panel:focus {
@@ -34,7 +52,7 @@
   align-items: center;
   gap: var(--space-2);
   height: var(--size-header);
-  padding: 0 var(--space-2) 0 var(--space-4);
+  padding: 0 var(--space-3) 0 var(--space-5);
   border-bottom: var(--border-width) solid var(--color-border);
 }
 
@@ -42,15 +60,17 @@
   flex: 1;
   min-width: 0;
   overflow: hidden;
-  font-size: var(--font-size-md);
+  font-size: var(--font-size-lg);
   font-weight: var(--font-weight-semibold);
   white-space: nowrap;
   text-overflow: ellipsis;
 }
 
 .body {
+  /* Contains screen-reader-only text, so it scrolls here and not the page. */
+  position: relative;
   flex: 1;
-  padding: var(--space-4);
+  padding: var(--space-5);
   overflow-y: auto;
 }
 
@@ -61,7 +81,7 @@
   align-items: center;
   justify-content: flex-end;
   gap: var(--space-2);
-  padding: var(--space-3) var(--space-4);
+  padding: var(--space-3) var(--space-5);
   border-top: var(--border-width) solid var(--color-border);
 }
 
@@ -76,7 +96,13 @@
 
 @keyframes slide-in {
   from {
-    transform: translateX(16px);
+    transform: translateX(32px);
+    opacity: 0;
+  }
+}
+
+@keyframes fade {
+  from {
     opacity: 0;
   }
 }

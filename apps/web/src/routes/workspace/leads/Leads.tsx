@@ -9,6 +9,7 @@ import { can } from '../../../auth/access';
 import { useSession } from '../../../auth/guards';
 import { Page } from '../../../components/Page';
 import { QueryState } from '../../../components/QueryState';
+import { useWide } from '../../../lib/useWide';
 import {
   activeFilterCount,
   apiSearch,
@@ -36,6 +37,10 @@ export function Leads() {
   const creatable = editable && Boolean(me.role?.piiAccess);
   const [creating, setCreating] = useState(false);
 
+  const wide = useWide();
+  // Unsent notes per request: beside the list, another request is one click away.
+  const [noteDrafts] = useState(() => new Map<string, string>());
+
   const locations = useLocations();
   const table = useLeads(apiSearch(filters, { paged: true }));
   const board = useLeadBoard(apiSearch(filters, { paged: false }), filters.view === 'board');
@@ -60,7 +65,12 @@ export function Leads() {
   );
 
   const viewToggle = (
-    <div className={styles.viewToggle} role="group" aria-label={t('leads.view')}>
+    <div
+      className={styles.viewToggle}
+      role="group"
+      aria-label={t('leads.view')}
+      data-view={filters.view}
+    >
       {(
         [
           ['table', IconTable],
@@ -81,8 +91,23 @@ export function Leads() {
     </div>
   );
 
+  const drawer = selectedId && (
+    <LeadDrawer
+      key={selectedId}
+      id={selectedId}
+      docked={wide}
+      noteDrafts={noteDrafts}
+      onClose={() => openLead(null)}
+      onOpenLead={openLead}
+      locations={locations.data ?? []}
+      editable={editable}
+      isOwner={isOwner}
+    />
+  );
+
   return (
     <Page
+      aside={wide ? drawer : undefined}
       title={t('nav.leads')}
       icon={<IconInbox size={16} stroke={1.75} />}
       actions={
@@ -156,17 +181,7 @@ export function Leads() {
         />
       )}
 
-      {selectedId && (
-        <LeadDrawer
-          key={selectedId}
-          id={selectedId}
-          onClose={() => openLead(null)}
-          onOpenLead={openLead}
-          locations={locations.data ?? []}
-          editable={editable}
-          isOwner={isOwner}
-        />
-      )}
+      {!wide && drawer}
     </Page>
   );
 }

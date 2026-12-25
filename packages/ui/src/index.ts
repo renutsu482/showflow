@@ -1,4 +1,5 @@
 export { cx } from './lib/cx';
+export { useLeave } from './lib/useLeave';
 export { useOverlay, focusableIn } from './lib/useOverlay';
 export { Alert, type AlertProps, type AlertTone } from './components/Alert/Alert';
 export { Avatar, initials, type AvatarProps } from './components/Avatar/Avatar';

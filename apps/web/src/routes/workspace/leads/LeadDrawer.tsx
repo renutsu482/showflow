@@ -11,7 +11,6 @@ import {
 } from '@tabler/icons-react';
 import {
   canSeeFollowUps,
-  LEAD_STATUSES,
   type AppointmentStatus,
   type LeadAnswer,
   type LeadStatus,
@@ -55,6 +54,7 @@ import { isoTime } from '../../../lib/zoned';
 import { FollowUpDialog } from '../followups/FollowUpDialog';
 import { AppointmentDialog, wishText } from './AppointmentDialog';
 import { AckBadge, ChannelLabel, LeadStatusChip, PreferredTime } from './LeadBits';
+import { StatusSteps } from './StatusSteps';
 import styles from './leads.module.css';
 
 function answerText(t: TFunction, { type, value }: LeadAnswer): string {
@@ -72,6 +72,9 @@ interface Props {
   locations: Location[];
   editable: boolean;
   isOwner: boolean;
+  /** Beside the list instead of over it. */
+  docked: boolean;
+  noteDrafts: Map<string, string>;
 }
 
 type TimelineItem =
@@ -162,7 +165,16 @@ function notificationText(t: TFunction, n: LeadNotification): string {
 const notificationTone = (status: LeadNotification['status']) =>
   status === 'sent' ? 'accent' : status === 'failed' ? 'danger' : 'neutral';
 
-export function LeadDrawer({ id, onClose, onOpenLead, locations, editable, isOwner }: Props) {
+export function LeadDrawer({
+  id,
+  onClose,
+  onOpenLead,
+  locations,
+  editable,
+  isOwner,
+  docked,
+  noteDrafts,
+}: Props) {
   const { t } = useTranslation();
   const query = useLead(id);
   const detail = query.data;
@@ -170,6 +182,7 @@ export function LeadDrawer({ id, onClose, onOpenLead, locations, editable, isOwn
   return (
     <Drawer
       open
+      docked={docked}
       onClose={onClose}
       closeLabel={t('common.close')}
       title={detail ? detail.lead.name || t('common.notSet') : t('leads.drawerTitle')}
@@ -187,6 +200,7 @@ export function LeadDrawer({ id, onClose, onOpenLead, locations, editable, isOwn
           locations={locations}
           editable={editable}
           isOwner={isOwner}
+          noteDrafts={noteDrafts}
           onOpenLead={onOpenLead}
           onDeleted={onClose}
         />
@@ -200,6 +214,7 @@ function LeadBody({
   locations,
   editable,
   isOwner,
+  noteDrafts,
   onOpenLead,
   onDeleted,
 }: {
@@ -207,6 +222,7 @@ function LeadBody({
   locations: Location[];
   editable: boolean;
   isOwner: boolean;
+  noteDrafts: Map<string, string>;
   onOpenLead: (id: string) => void;
   onDeleted: () => void;
 }) {
@@ -217,7 +233,11 @@ function LeadBody({
   const addNote = useAddNote(lead.id);
   const remove = useDeleteLead();
   const updateAppointment = useUpdateAppointment();
-  const [note, setNote] = useState('');
+  const [note, setNoteText] = useState(noteDrafts.get(lead.id) ?? '');
+  const setNote = (text: string) => {
+    noteDrafts.set(lead.id, text);
+    setNoteText(text);
+  };
   const [cancelReason, setCancelReason] = useState<string | null>(null);
   const [booking, setBooking] = useState<LeadAppointment | 'new' | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -246,16 +266,17 @@ function LeadBody({
     [detail],
   );
 
-  const setStatus = (status: LeadStatus) => {
-    if (status === 'cancelled') {
-      setCancelReason('');
-      return;
-    }
-    update.mutate({ status });
+  const setStatus = (next: LeadStatus) => {
+    if (update.isPending) return;
+    setCancelReason(null);
+    update.mutate({ status: next });
   };
 
   const setAppointmentStatus = (appointment: LeadAppointment, status: AppointmentStatus) =>
     updateAppointment.mutate({ id: appointment.id, status, notifyCustomer: true });
+
+  // The step fills on the click, not when the answer arrives.
+  const status = (update.isPending && update.variables.status) || lead.status;
 
   const mutationError = update.error ?? acknowledge.error ?? updateAppointment.error;
 
@@ -292,14 +313,12 @@ function LeadBody({
       )}
 
       <div className={styles.controls}>
-        <Field label={t('leads.columns.status')}>
-          <Select
-            value={lead.status}
-            disabled={!editable || update.isPending}
-            options={LEAD_STATUSES.map((s) => ({ value: s, label: t(`leadStatus.${s}`) }))}
-            onChange={(e) => setStatus(e.target.value as LeadStatus)}
-          />
-        </Field>
+        <StatusSteps status={status} editable={editable} onChange={setStatus} />
+        {editable && status !== 'cancelled' && cancelReason === null && (
+          <button type="button" className={styles.link} onClick={() => setCancelReason('')}>
+            {t('leads.cancelLead')}
+          </button>
+        )}
         <Field label={t('leads.columns.location')}>
           <Select
             value={lead.locationId ?? ''}

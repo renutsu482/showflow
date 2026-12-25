@@ -6,6 +6,8 @@
   padding: var(--space-2);
   gap: var(--space-2);
   background: var(--color-bg-app);
+  overflow: hidden;
+  transition: width var(--duration-slow) var(--easing-out);
 }
 
 .header {
@@ -16,11 +18,15 @@
 
 .nav {
   display: flex;
+  position: relative;
   flex: 1;
   flex-direction: column;
   gap: var(--space-3);
   min-height: 0;
+  overflow-x: hidden;
   overflow-y: auto;
+  scrollbar-width: none;
+  anchor-scope: --nav-active;
 }
 
 .footer {
@@ -35,7 +41,11 @@
 }
 
 .sectionTitle {
-  padding: var(--space-1) var(--space-2);
+  padding: var(--space-1) var(--space-3);
+  overflow: hidden;
+  white-space: nowrap;
+  opacity: var(--labels, 1);
+  transition: opacity var(--duration-fast) var(--easing);
   color: var(--color-text-tertiary);
   font-size: var(--font-size-xs);
   font-weight: var(--font-weight-medium);
@@ -53,18 +63,24 @@
 .item {
   display: flex;
   align-items: center;
-  gap: var(--space-2);
+  position: relative;
+  flex: none;
+  gap: var(--space-3);
   width: 100%;
-  height: 28px;
-  padding: 0 var(--space-2);
+  height: 34px;
+  padding: 0 var(--space-3);
   border: 0;
   border-radius: var(--radius-control);
   background: transparent;
   color: var(--color-text-secondary);
   font-size: var(--font-size-base);
+  font-weight: var(--font-weight-medium);
   text-align: left;
   text-decoration: none;
   cursor: pointer;
+  transition:
+    color var(--duration-fast) var(--easing),
+    background-color var(--duration-fast) var(--easing);
 }
 
 .item:hover {
@@ -74,14 +90,43 @@
 
 .active,
 .active:hover {
-  background: var(--color-bg-muted);
-  color: var(--color-text);
-  font-weight: var(--font-weight-medium);
+  background: var(--color-bg-surface);
+  color: var(--color-accent-strong);
+}
+
+/* One highlight that glides to the active entry. Elsewhere the entry has its own background. */
+@supports (anchor-scope: --a) {
+  .active,
+  .active:hover {
+    background: transparent;
+    anchor-name: --nav-active;
+  }
+
+  .nav::before {
+    position: absolute;
+    position-anchor: --nav-active;
+    top: anchor(top);
+    right: anchor(right);
+    bottom: anchor(bottom);
+    left: anchor(left);
+    border-radius: var(--radius-control);
+    background: var(--color-bg-surface);
+    content: '';
+    transition:
+      top var(--duration-base) var(--easing-out),
+      bottom var(--duration-base) var(--easing-out);
+  }
 }
 
 .itemIcon {
   display: flex;
   flex: none;
+}
+
+.itemLabel,
+.itemEnd {
+  opacity: var(--labels, 1);
+  transition: opacity var(--duration-fast) var(--easing);
 }
 
 .itemLabel {
@@ -98,35 +143,17 @@
   font-size: var(--font-size-xs);
 }
 
+/* Icons keep their place; the labels fade and stay readable for screen readers. */
+@media (min-width: 768px) {
+  .collapsed {
+    --labels: 0;
+    width: var(--size-sidebar-collapsed);
+  }
+}
+
 @media (min-width: 768px) and (max-width: 1023px) {
   .sidebar {
+    --labels: 0;
     width: var(--size-sidebar-collapsed);
-    align-items: center;
-  }
-
-  .sectionTitle {
-    display: none;
-  }
-
-  .section + .section {
-    padding-top: var(--space-2);
-    border-top: var(--border-width) solid var(--color-border);
-  }
-
-  .item {
-    justify-content: center;
-    width: 32px;
-    height: 32px;
-    padding: 0;
-  }
-
-  .itemLabel,
-  .itemEnd {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip: rect(0 0 0 0);
-    white-space: nowrap;
   }
 }

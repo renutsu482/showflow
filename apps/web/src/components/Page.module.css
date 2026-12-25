@@ -4,6 +4,38 @@
   flex-direction: column;
   min-height: 0;
   overflow: hidden;
+  animation: enter var(--duration-base) var(--easing-out);
+}
+
+@keyframes enter {
+  from {
+    transform: translateY(6px);
+    opacity: 0;
+  }
+}
+
+.split {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+/* Only the width moves; the record keeps its own, so its text does not reflow. */
+.aside {
+  flex: none;
+  width: 0;
+  overflow: hidden;
+  transition: width var(--duration-slow) var(--easing-out);
+}
+
+.aside[data-open='true'] {
+  width: calc(var(--size-docked) + var(--space-2));
+}
+
+.asideInner {
+  width: calc(var(--size-docked) + var(--space-2));
+  height: 100%;
+  padding-left: var(--space-2);
 }
 
 .body {

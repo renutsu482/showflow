@@ -13,6 +13,7 @@ import { IconCheck } from '@tabler/icons-react';
 
 import styles from './Menu.module.css';
 import { cx } from '../../lib/cx';
+import { useLeave } from '../../lib/useLeave';
 
 export interface MenuItem {
   id: string;
@@ -72,8 +73,10 @@ export function Menu({
   const [initialFocus, setInitialFocus] = useState<'first' | 'last'>('first');
   const rootRef = useRef<HTMLSpanElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
+  const popoverRef = useRef<HTMLDivElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const menuId = useId();
+  useLeave(open, popoverRef);
 
   const enabledItems = () =>
     Array.from(
@@ -169,7 +172,14 @@ export function Menu({
         onKeyDown: onTriggerKeyDown,
       })}
       {open && (
-        <div className={styles.popover} style={position} onKeyDown={onMenuKeyDown}>
+        <div
+          ref={popoverRef}
+          className={styles.popover}
+          data-align={align}
+          data-placement={placement}
+          style={position}
+          onKeyDown={onMenuKeyDown}
+        >
           {header && <div className={styles.header}>{header}</div>}
           <div ref={listRef} id={menuId} role="menu" aria-label={label} className={styles.list}>
             {items.map((item) => (

@@ -51,7 +51,12 @@
   line-height: var(--line-height);
   text-align: left;
   white-space: normal;
+  box-shadow: var(--shadow-float);
   visibility: hidden;
+  opacity: 0;
+  transition:
+    opacity var(--duration-fast) var(--easing),
+    visibility var(--duration-fast);
 }
 
 .end {
@@ -63,4 +68,5 @@
 .trigger:focus-visible + .tip,
 .pinned {
   visibility: visible;
+  opacity: 1;
 }

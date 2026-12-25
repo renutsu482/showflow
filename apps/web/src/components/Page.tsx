@@ -14,13 +14,18 @@ export interface PageProps {
   toolbar?: ReactNode;
   toolbarEnd?: ReactNode;
   children: ReactNode;
+  /**
+   * A record beside the panel; null keeps the place ready, so it can slide open.
+   * Leave it out on pages (and screens) without one.
+   */
+  aside?: ReactNode;
 }
 
-/** Content panel with the 44px header and optional 40px toolbar. */
-export function Page({ title, icon, actions, toolbar, toolbarEnd, children }: PageProps) {
+/** Content panel with a header and an optional toolbar. */
+export function Page({ title, icon, actions, toolbar, toolbarEnd, children, aside }: PageProps) {
   const { t } = useTranslation();
   const { openNavigation } = useLayout();
-  return (
+  const panel = (
     <Panel as="div" className={styles.panel}>
       <PageHeader
         title={title}
@@ -43,5 +48,14 @@ export function Page({ title, icon, actions, toolbar, toolbarEnd, children }: Pa
       )}
       <div className={styles.body}>{children}</div>
     </Panel>
+  );
+  if (aside === undefined) return panel;
+  return (
+    <div className={styles.split}>
+      {panel}
+      <div className={styles.aside} data-open={Boolean(aside)}>
+        <div className={styles.asideInner}>{aside}</div>
+      </div>
+    </div>
   );
 }

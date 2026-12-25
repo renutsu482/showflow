@@ -35,6 +35,8 @@
   "app": {
     "openNavigation": "Open navigation",
     "closeNavigation": "Close navigation",
+    "collapseSidebar": "Collapse menu",
+    "expandSidebar": "Expand menu",
     "navigation": "Main navigation",
     "sections": {
       "workspace": "Workspace",
@@ -969,6 +971,17 @@
     "wishDone": "Request for another time handled"
   },
   "overview": {
+    "today": {
+      "title": "To do today",
+      "hint": "Open tasks from all branches you can see. Period and filters do not apply here. Requests for another time: for appointments in the next 30 days.",
+      "open": "Requests not acknowledged",
+      "wishes": "Another time requested",
+      "followUps": "Follow-ups due",
+      "appointments": "Appointments today",
+      "today": "Today",
+      "done": "Nothing open.",
+      "failed": "Not all tasks could be loaded."
+    },
     "minutes_one": "{{count}} min",
     "minutes_other": "{{count}} min",
     "hours_one": "{{count}} h",

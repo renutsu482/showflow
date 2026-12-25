@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Outlet, useLocation } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { IconX } from '@tabler/icons-react';
-import { IconButton, useOverlay } from '@showflow/ui';
+import { IconButton, useLeave, useOverlay } from '@showflow/ui';
 
 import { suggestLanguage } from '../i18n';
 import { useSession } from '../auth/guards';
@@ -12,7 +12,7 @@ import { CommandPalette } from './CommandPalette';
 import { LayoutContext } from './LayoutContext';
 
 /**
- * App shell. ≥1024px: full sidebar. 768–1023px: icon sidebar.
+ * App shell. ≥1024px: full sidebar, which the user can collapse. 768–1023px: icon sidebar.
  * <768px: the sidebar opens as a drawer from the menu button in the page header.
  */
 export function AppLayout() {
@@ -28,9 +28,11 @@ export function AppLayout() {
     [location.pathname],
   );
   const [searchOpen, setSearchOpen] = useState(false);
+  const navRootRef = useRef<HTMLDivElement>(null);
   const navRef = useRef<HTMLDivElement>(null);
 
   useOverlay(navOpen, navRef, () => setNavOpen(false));
+  useLeave(navOpen, navRootRef);
 
   useEffect(() => {
     void suggestLanguage(me.user.locale);
@@ -61,7 +63,7 @@ export function AppLayout() {
         </div>
 
         {navOpen && (
-          <div className={styles.mobileNav}>
+          <div ref={navRootRef} className={styles.mobileNav}>
             <div className={styles.overlay} onClick={() => setNavOpen(false)} aria-hidden />
             <div
               ref={navRef}

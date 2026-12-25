@@ -55,6 +55,7 @@ import {
   formatRate,
   formatRevenue,
 } from './parts';
+import { Today } from './Today';
 import styles from './overview.module.css';
 
 const rate = (part: number, whole: number) => (whole > 0 ? part / whole : null);
@@ -505,59 +506,64 @@ export function Overview() {
               </p>
 
               {data.kpis.requests === 0 ? (
-                <EmptyState
-                  icon={<IconInbox size={18} />}
-                  title={t('overview.noRequestsTitle')}
-                  description={t('overview.noRequestsDescription')}
-                  action={
-                    hasOverviewFilters(filters) ? (
-                      <Button
-                        size="sm"
-                        onClick={() => setParams(new URLSearchParams(), { replace: true })}
-                      >
-                        {t('overview.resetFilters')}
-                      </Button>
-                    ) : can(me, ['forms', 'view']) ? (
-                      <Link to="/settings/forms">{t('overview.setUpForm')}</Link>
-                    ) : undefined
-                  }
-                />
+                <>
+                  <Today />
+                  <EmptyState
+                    icon={<IconInbox size={18} />}
+                    title={t('overview.noRequestsTitle')}
+                    description={t('overview.noRequestsDescription')}
+                    action={
+                      hasOverviewFilters(filters) ? (
+                        <Button
+                          size="sm"
+                          onClick={() => setParams(new URLSearchParams(), { replace: true })}
+                        >
+                          {t('overview.resetFilters')}
+                        </Button>
+                      ) : can(me, ['forms', 'view']) ? (
+                        <Link to="/settings/forms">{t('overview.setUpForm')}</Link>
+                      ) : undefined
+                    }
+                  />
+                </>
               ) : (
                 <>
                   <div className={styles.columns}>
                     <Section title={t('overview.funnel')} hint={cohortHint}>
                       <Funnel funnel={data.funnel} />
                     </Section>
-                    <Section title={t('overview.channels')}>
-                      <DataTable
-                        label={t('overview.channels')}
-                        data={allChannels ? channels : channels.slice(0, CHANNEL_ROWS)}
-                        sort={channelSort}
-                        onSortChange={setChannelSort}
-                        sortLabel={(header) => t('leads.sortBy', { column: header })}
-                        columns={channelColumns}
-                        getRowId={(row) => `${row.channelType}:${row.channel}`}
-                        selectedId={
-                          selectedChannel && selectedTypes.length === 1
-                            ? `${selectedTypes[0]}:${selectedChannel}`
-                            : null
-                        }
-                        minWidth={640}
-                      />
-                      {data.channels.length > CHANNEL_ROWS && (
-                        <button
-                          type="button"
-                          className={styles.more}
-                          aria-expanded={allChannels}
-                          onClick={() => setAllChannels((all) => !all)}
-                        >
-                          {allChannels
-                            ? t('overview.fewerChannels')
-                            : t('overview.allChannels', { total: data.channels.length })}
-                        </button>
-                      )}
-                    </Section>
+                    <Today />
                   </div>
+
+                  <Section title={t('overview.channels')}>
+                    <DataTable
+                      label={t('overview.channels')}
+                      data={allChannels ? channels : channels.slice(0, CHANNEL_ROWS)}
+                      sort={channelSort}
+                      onSortChange={setChannelSort}
+                      sortLabel={(header) => t('leads.sortBy', { column: header })}
+                      columns={channelColumns}
+                      getRowId={(row) => `${row.channelType}:${row.channel}`}
+                      selectedId={
+                        selectedChannel && selectedTypes.length === 1
+                          ? `${selectedTypes[0]}:${selectedChannel}`
+                          : null
+                      }
+                      minWidth={640}
+                    />
+                    {data.channels.length > CHANNEL_ROWS && (
+                      <button
+                        type="button"
+                        className={styles.more}
+                        aria-expanded={allChannels}
+                        onClick={() => setAllChannels((all) => !all)}
+                      >
+                        {allChannels
+                          ? t('overview.fewerChannels')
+                          : t('overview.allChannels', { total: data.channels.length })}
+                      </button>
+                    )}
+                  </Section>
 
                   <Section title={t('overview.branchesTitle')}>
                     <DataTable

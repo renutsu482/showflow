@@ -9,7 +9,7 @@ export interface PanelProps extends HTMLAttributes<HTMLElement> {
   children: ReactNode;
 }
 
-/** White surface with an 8px radius and a 1px border. */
+/** White surface with rounded corners and a 1px border. */
 export function Panel({ as: Tag = 'section', padded, className, children, ...rest }: PanelProps) {
   return (
     <Tag className={cx(styles.panel, padded && styles.padded, className)} {...rest}>

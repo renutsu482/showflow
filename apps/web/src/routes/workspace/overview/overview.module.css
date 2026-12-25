@@ -59,7 +59,7 @@
 .page {
   display: flex;
   flex-direction: column;
-  /* The KPI grid is 1px wider than the page, see .kpis. */
+  /* Hidden info tips and hover rows reach over the edge. */
   overflow-x: clip;
   transition: opacity var(--duration-fast) var(--easing);
 }
@@ -68,17 +68,18 @@
   opacity: 0.5;
 }
 
-/* KPI row: cells share borders like a table row. */
+/* KPI band */
 
 .kpis {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-  /*
-   * Every cell draws its right and bottom border. The grid hangs 1px over the right edge and
-   * over the footnote's top border, so the outer lines never double and wrapped rows keep a
-   * divider. Nothing here clips, so the info tips can leave the grid.
-   */
-  margin: 0 -1px -1px 0;
+  grid-template-columns: repeat(auto-fit, minmax(132px, 1fr));
+  margin: var(--space-4) var(--space-5) 0;
+  padding: var(--space-3) var(--space-2);
+  border-radius: var(--radius-panel);
+  background: var(--color-accent-strong);
+  /* For what sits inside: links, focus rings and the "i" buttons. */
+  --color-focus: var(--color-text-inverse);
+  --color-text-tertiary: var(--color-on-accent-muted);
 }
 
 /* Label row and value row are shared by all cells of a row, so the numbers line up. */
@@ -87,9 +88,23 @@
   grid-template-rows: subgrid;
   grid-row: span 2;
   gap: var(--space-1);
-  padding: var(--space-3) var(--space-4);
-  border-right: var(--border-width) solid var(--color-border-light);
-  border-bottom: var(--border-width) solid var(--color-border-light);
+  padding: var(--space-2) var(--space-3);
+}
+
+/* The first number leads the band. */
+.hero {
+  grid-column: span 2;
+}
+
+@media (min-width: 1024px) {
+  .hero {
+    grid-row: span 4;
+  }
+}
+
+.hero .kpiNumber {
+  font-size: var(--font-size-2xl);
+  letter-spacing: -0.02em;
 }
 
 .kpiLabel {
@@ -97,7 +112,7 @@
   align-items: center;
   gap: var(--space-1);
   min-height: 20px;
-  color: var(--color-text-secondary);
+  color: var(--color-on-accent-muted);
   font-size: var(--font-size-sm);
 }
 
@@ -113,7 +128,7 @@
 .kpiNumber {
   /* The number has its own line; change and note follow below. */
   flex: 0 0 100%;
-  color: var(--color-text);
+  color: var(--color-text-inverse);
   font-size: var(--font-size-xl);
   font-weight: var(--font-weight-semibold);
   font-variant-numeric: tabular-nums;
@@ -145,26 +160,25 @@
   gap: 2px;
   font-size: var(--font-size-sm);
   font-variant-numeric: tabular-nums;
-  color: var(--color-text-secondary);
+  color: var(--color-on-accent-muted);
 }
 
 .delta[data-tone='up'] {
-  color: var(--color-status-sale-text);
+  color: var(--color-on-accent-good);
 }
 
 .delta[data-tone='down'] {
-  color: var(--color-status-cancelled-text);
+  color: var(--color-on-accent-bad);
 }
 
 .kpiNote {
-  color: var(--color-text-secondary);
+  color: var(--color-on-accent-muted);
   font-size: var(--font-size-xs);
 }
 
 .footnote {
   margin: 0;
-  padding: var(--space-2) var(--space-4);
-  border-top: var(--border-width) solid var(--color-border-light);
+  padding: var(--space-3) var(--space-5);
   border-bottom: var(--border-width) solid var(--color-border-light);
   color: var(--color-text-secondary);
   font-size: var(--font-size-sm);
@@ -174,7 +188,7 @@
 
 .columns {
   display: grid;
-  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
   border-bottom: var(--border-width) solid var(--color-border-light);
 }
 
@@ -199,14 +213,13 @@
   display: flex;
   align-items: center;
   gap: var(--space-1);
-  height: var(--size-toolbar);
-  padding: 0 var(--space-4);
-  border-bottom: var(--border-width) solid var(--color-border-light);
+  height: calc(var(--size-toolbar) + var(--space-2));
+  padding: 0 var(--space-5);
 }
 
 .sectionHeader h2 {
   margin: 0;
-  font-size: var(--font-size-base);
+  font-size: var(--font-size-lg);
   font-weight: var(--font-weight-semibold);
 }
 
@@ -257,7 +270,7 @@
   display: block;
   width: 100%;
   height: var(--size-row);
-  padding: 0 var(--space-2);
+  padding: 0 var(--space-5);
   border: 0;
   background: transparent;
   color: var(--color-accent);
@@ -277,7 +290,7 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
-  padding: var(--space-4);
+  padding: 0 var(--space-5) var(--space-5);
 }
 
 .funnelHead {
@@ -331,16 +344,43 @@
 
 .bar {
   display: flex;
-  height: 20px;
-  border: var(--border-width) solid var(--color-border);
-  border-radius: var(--radius-control);
-  background: var(--color-bg-surface);
+  height: 24px;
+  border-radius: 6px;
+  background: var(--color-bg-muted);
   overflow: hidden;
 }
 
 .segment {
   height: 100%;
   min-width: 2px;
+  transition: width var(--duration-slow) var(--easing-out);
+}
+
+/* The bars grow in, one stage after the other. */
+.stage > .bar {
+  animation: grow 700ms var(--easing-out) backwards;
+}
+
+.stage:nth-child(2) > .bar {
+  animation-delay: 70ms;
+}
+
+.stage:nth-child(3) > .bar {
+  animation-delay: 140ms;
+}
+
+.stage:nth-child(4) > .bar {
+  animation-delay: 210ms;
+}
+
+@keyframes grow {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+
+  to {
+    clip-path: inset(0);
+  }
 }
 
 .segment + .segment {
@@ -383,7 +423,101 @@
   font-variant-numeric: tabular-nums;
 }
 
-@media (max-width: 1279px) {
+/* To do today */
+
+.today {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: 0 var(--space-5) var(--space-5);
+}
+
+.todayGroup h3 {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-1);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+}
+
+.todayGroup h3 a {
+  color: var(--color-text-secondary);
+  text-decoration: none;
+}
+
+.todayGroup h3 a:hover {
+  color: var(--color-text);
+  text-decoration: underline;
+}
+
+.todayCount {
+  min-width: 20px;
+  padding: 0 6px;
+  border-radius: var(--radius-pill);
+  background: var(--color-bg-muted);
+  color: var(--color-text);
+  font-size: var(--font-size-xs);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.todayCount[data-tone='open'],
+.todayCount[data-tone='wishes'] {
+  background: var(--color-warning-bg);
+  color: var(--color-warning-text);
+}
+
+.todayGroup ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.todayRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-height: 34px;
+  margin: 0 calc(-1 * var(--space-2));
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-control);
+  color: var(--color-text);
+  text-decoration: none;
+  transition: background-color var(--duration-fast) var(--easing);
+}
+
+a.todayRow:hover {
+  background: var(--color-bg-app);
+}
+
+.todayRow:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 1px;
+}
+
+.todayName {
+  min-width: 0;
+  overflow: hidden;
+  font-weight: var(--font-weight-medium);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.todayDetail {
+  flex: none;
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.todayNote {
+  margin: 0;
+  color: var(--color-text-secondary);
+}
+
+@media (max-width: 1099px) {
   .columns {
     grid-template-columns: minmax(0, 1fr);
   }

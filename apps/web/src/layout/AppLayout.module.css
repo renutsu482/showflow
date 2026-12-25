@@ -27,6 +27,25 @@
   position: absolute;
   inset: 0;
   background: var(--color-bg-overlay);
+  animation: fade var(--duration-base) var(--easing);
+}
+
+.mobileNav[data-leaving] > * {
+  animation-duration: var(--duration-fast);
+  animation-direction: reverse;
+  animation-fill-mode: forwards;
+}
+
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes slide-in {
+  from {
+    transform: translateX(-100%);
+  }
 }
 
 .mobilePanel {
@@ -37,6 +56,7 @@
   max-width: calc(100vw - 48px);
   border-right: var(--border-width) solid var(--color-border);
   background: var(--color-bg-app);
+  animation: slide-in var(--duration-slow) var(--easing-out);
 }
 
 .mobileClose {

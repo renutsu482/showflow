@@ -22,8 +22,7 @@
 .th,
 .td {
   height: var(--size-row);
-  padding: 0 var(--space-2);
-  border-right: var(--border-width) solid var(--color-border-light);
+  padding: 0 var(--space-3);
   border-bottom: var(--border-width) solid var(--color-border-light);
   text-align: left;
   white-space: nowrap;
@@ -32,9 +31,14 @@
   max-width: 320px;
 }
 
+.th:first-child,
+.td:first-child {
+  padding-left: var(--space-5);
+}
+
 .th:last-child,
 .td:last-child {
-  border-right: 0;
+  padding-right: var(--space-5);
 }
 
 .th {
@@ -68,6 +72,7 @@
 
 .row {
   background: var(--color-bg-surface);
+  transition: background-color var(--duration-fast) var(--easing);
 }
 
 .clickable {

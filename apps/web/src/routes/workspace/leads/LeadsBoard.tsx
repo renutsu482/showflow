@@ -10,7 +10,7 @@ import {
   type DragEndEvent,
 } from '@dnd-kit/core';
 import type { LeadStatus } from '@showflow/shared';
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Alert, cx } from '@showflow/ui';
 
@@ -18,6 +18,7 @@ import { useMoveLead } from '../../../api/hooks';
 import type { LeadBoard, LeadListItem } from '../../../api/types';
 import { errorMessage } from '../../../components/errors';
 import { formatDateTime, formatNumber } from '../../../i18n/format';
+import { Glide } from './Glide';
 import { AckBadge, ChannelLabel, LeadName, LeadStatusChip } from './LeadBits';
 import styles from './leads.module.css';
 
@@ -30,28 +31,37 @@ interface Props {
   onShowAll: (status: LeadStatus) => void;
 }
 
+interface Offset {
+  x: number;
+  y: number;
+}
+
 function Card({
   lead,
   editable,
   selected,
+  heldAt,
   onOpen,
 }: {
   lead: LeadListItem;
   editable: boolean;
   selected: boolean;
+  heldAt: Offset | null;
   onOpen: () => void;
 }) {
   const { t } = useTranslation();
-  const { attributes, listeners, setNodeRef, transform, isDragging } = useDraggable({
+  const { attributes, listeners, setNodeRef, transform } = useDraggable({
     id: lead.id,
     data: { status: lead.status, name: lead.name },
     disabled: !editable,
   });
+  const offset = transform ?? heldAt;
   return (
     <div
       ref={setNodeRef}
-      className={cx(styles.card, selected && styles.cardSelected, isDragging && styles.dragging)}
-      style={transform ? { transform: `translate(${transform.x}px, ${transform.y}px)` } : undefined}
+      data-lead={lead.id}
+      className={cx(styles.card, selected && styles.cardSelected, offset && styles.dragging)}
+      style={offset ? { transform: `translate(${offset.x}px, ${offset.y}px)` } : undefined}
       {...attributes}
       {...listeners}
       // Enter opens the record; space picks the card up (dnd-kit keyboard sensor).
@@ -112,6 +122,8 @@ function Column({
 export function LeadsBoard({ board, editable, selectedId, onOpen, onShowAll }: Props) {
   const { t } = useTranslation();
   const move = useMoveLead();
+  // A dropped card stays where it was let go until the board with its new place is there.
+  const [landing, setLanding] = useState<{ id: string; at: Offset; board: LeadBoard } | null>(null);
   const sensors = useSensors(
     // A small distance keeps a click a click.
     useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
@@ -138,11 +150,13 @@ export function LeadsBoard({ board, editable, selectedId, onOpen, onShowAll }: P
     [t],
   );
 
-  const onDragEnd = ({ active, over }: DragEndEvent) => {
+  const onDragEnd = ({ active, over, delta }: DragEndEvent) => {
     const from = (active.data.current as { status?: LeadStatus } | undefined)?.status;
     const to = over?.id as LeadStatus | undefined;
     if (!to || to === from) return;
-    move.mutate({ id: String(active.id), status: to });
+    const id = String(active.id);
+    setLanding({ id, at: delta, board });
+    move.mutate({ id, status: to }, { onSettled: () => setLanding(null) });
   };
 
   return (
@@ -160,7 +174,7 @@ export function LeadsBoard({ board, editable, selectedId, onOpen, onShowAll }: P
           screenReaderInstructions: { draggable: t('leads.board.instructions') },
         }}
       >
-        <div className={styles.board}>
+        <Glide board={board} className={styles.board}>
           {board.columns.map((column) => (
             <Column key={column.status} column={column} onShowAll={() => onShowAll(column.status)}>
               {column.leads.map((lead) => (
@@ -169,12 +183,13 @@ export function LeadsBoard({ board, editable, selectedId, onOpen, onShowAll }: P
                   lead={lead}
                   editable={editable}
                   selected={selectedId === lead.id}
+                  heldAt={landing?.id === lead.id && landing.board === board ? landing.at : null}
                   onOpen={() => onOpen(lead)}
                 />
               ))}
             </Column>
           ))}
-        </div>
+        </Glide>
       </DndContext>
     </>
   );

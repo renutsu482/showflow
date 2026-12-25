@@ -12,7 +12,7 @@ export interface PageHeaderProps {
   className?: string;
 }
 
-/** 44px header bar at the top of the content panel. */
+/** Header bar at the top of the content panel. */
 export function PageHeader({ title, icon, start, actions, className }: PageHeaderProps) {
   return (
     <header className={cx(styles.header, className)}>

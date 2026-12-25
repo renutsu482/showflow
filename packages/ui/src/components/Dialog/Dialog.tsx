@@ -2,6 +2,7 @@ import { useId, useRef, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 
 import styles from './Dialog.module.css';
+import { useLeave } from '../../lib/useLeave';
 import { useOverlay } from '../../lib/useOverlay';
 
 export interface DialogProps {
@@ -30,14 +31,16 @@ export function Dialog({
   placement = 'center',
   size = 'default',
 }: DialogProps) {
+  const rootRef = useRef<HTMLDivElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const titleId = useId();
   const descriptionId = useId();
   useOverlay(open, panelRef, onClose);
+  useLeave(open, rootRef);
 
   if (!open) return null;
   return createPortal(
-    <div className={styles.root} data-placement={placement}>
+    <div ref={rootRef} className={styles.root} data-placement={placement}>
       {/* No focus change on press: when closing is refused, the field keeps the focus. */}
       <div
         className={styles.overlay}

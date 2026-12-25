@@ -7,7 +7,19 @@
 
 .page {
   gap: var(--space-6);
-  padding: var(--space-4);
+  padding: var(--space-4) var(--space-5) var(--space-5);
+}
+
+.page input[type='file']::file-selector-button {
+  height: var(--size-control);
+  margin-right: var(--space-3);
+  padding: 0 var(--space-3);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-control);
+  background: var(--color-bg-surface);
+  color: var(--color-text);
+  font: inherit;
+  cursor: pointer;
 }
 
 .section {

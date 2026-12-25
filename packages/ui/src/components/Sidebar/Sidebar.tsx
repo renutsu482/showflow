@@ -11,15 +11,17 @@ export interface SidebarProps {
   children: ReactNode;
   label: string;
   className?: string;
+  /** Icons only, from 768px up. */
+  collapsed?: boolean;
 }
 
 /**
- * App sidebar. Between 768px and 1023px it collapses to icons; labels stay
- * available to screen readers. Below 768px the app shows it in a drawer.
+ * App sidebar. Between 768px and 1023px it always collapses to icons; labels
+ * stay available to screen readers. Below 768px the app shows it in a drawer.
  */
-export function Sidebar({ header, footer, children, label, className }: SidebarProps) {
+export function Sidebar({ header, footer, children, label, className, collapsed }: SidebarProps) {
   return (
-    <aside className={cx(styles.sidebar, className)}>
+    <aside className={cx(styles.sidebar, collapsed && styles.collapsed, className)}>
       {header && <div className={styles.header}>{header}</div>}
       <nav className={styles.nav} aria-label={label}>
         {children}

@@ -2,7 +2,7 @@
  * Form page inside the iframe. The URL is /widget/f/<key>?origin=<page>&lang=<de|en>;
  * config and submission use paths relative to it.
  */
-import '@showflow/ui/tokens.css';
+import './tokens.css';
 import './frame.css';
 
 import { WIDGET_MESSAGE, type Attribution } from '@showflow/shared/constants';
