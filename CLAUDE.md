@@ -147,7 +147,7 @@ Approved by the user on 2026-12-25 with the recommended answers: customer data f
   - Part 3, incoming webhook (task 6): `POST /hooks/sales` (`modules/sales-webhook.ts`) with a key in the `Authorization` header, same body and rules as the import. The key is created on the sales page, shown once and stored as a hash; a new one ends the old one. `sale_imports.source` tells CSV from webhook (migration `0017_sales_webhook.sql`).
   - Part 4, revenue (task 7): net revenue on the KPIs, channels and branches (`overview/compute.ts`), null without any sale. A request whose sales are all cancelled counts at most as "visited". The request drawer lists its sales; roles without personal data see no order numbers (`leads/service.ts`).
   - Independent review of the whole phase, fixed: "Ja", "x" or "1" in a column headed "Storno" cancel a sale; a row without status or contact data keeps what is known; undo keeps a user's later decision; erasing takes the sales lock first; an erased request cannot be chosen in review; NUL characters are dropped; webhook calls without changes leave no history entry.
-- **Left as designed:** phone numbers in sales files are read as German ones, so local Austrian and Swiss numbers do not match.
+- A local phone number in a sales file is read as a German one and in every other country the business has a branch in (decided by the user on 2026-12-25).
 - **Not tested yet:** the webhook settings, the revenue numbers and the sales in the request drawer were not looked at in a browser.
 - Deploy note: run `pnpm db:migrate` (`0016` and `0017` only add tables, columns and a function).
 - **Open for the user:** a lawyer should check the DSGVO basis for comparing buyers' contact data with requests.

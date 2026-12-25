@@ -3,7 +3,15 @@ import request from 'supertest';
 import { expect, it } from 'vitest';
 
 import { withContext } from '../src/db/client.js';
-import { leadEvents, leads, roles, saleImports, sales, salesKeys } from '../src/db/schema.js';
+import {
+  leadEvents,
+  leads,
+  locations,
+  roles,
+  saleImports,
+  sales,
+  salesKeys,
+} from '../src/db/schema.js';
 import {
   api,
   createLocation,
@@ -361,6 +369,22 @@ describeDb('sales import', () => {
     expect(again.body.import).toMatchObject({ id: null, created: 0, updated: 0 });
     expect((await s.all()).map((x) => x.orderRef)).toEqual(['W-1']);
     expect((await s.manager.get('/sales/imports')).body.imports).toHaveLength(1);
+  });
+
+  it('reads a local phone number in every country the business has a branch in', async () => {
+    const s = await setup();
+    const wien = await createLocation(ctx, s.weber.tenant.id, 'Wien');
+    const eva = await s.request(
+      { email: 'eva@kunde.example', phone: '+436641234567' },
+      '2026-06-01',
+    );
+    const local = { phone: '0664 1234567' };
+
+    // Without a branch in Austria the number is read as a German one.
+    expect(await s.send(row('A-1', local))).toMatchObject({ matched: 0 });
+    await ctx.owner.db.update(locations).set({ country: 'AT' }).where(eq(locations.id, wien.id));
+    expect(await s.send(row('A-1', local))).toMatchObject({ matched: 1 });
+    expect((await s.all())[0]).toMatchObject({ leadId: eva.id, matchedBy: 'phone' });
   });
 
   it('takes 5,000 rows at once', async () => {

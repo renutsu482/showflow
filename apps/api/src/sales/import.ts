@@ -8,6 +8,7 @@ import type { Transaction } from '../db/client.js';
 import {
   leadEvents,
   leads,
+  locations,
   saleImports,
   sales,
   salesKeys,
@@ -70,11 +71,22 @@ export async function lockSales(tx: Transaction, tenantId: string): Promise<stri
 
 /** Finds the requests of a buyer; loads those of all rows at once. */
 async function candidateFinder(tx: Transaction, tenantId: string, rows: SaleRow[]) {
+  // A local number does not say its country: read it in every country the business has a
+  // branch in. A number with "+" comes out the same each time.
+  const branches = await tx
+    .selectDistinct({ country: locations.country })
+    .from(locations)
+    .where(eq(locations.tenantId, tenantId));
+  const countries = new Set(['DE', ...branches.map((b) => b.country)]);
   const phones = new Map(
-    rows.flatMap((r) => (r.phone ? [[r.phone, toE164(r.phone, 'DE')] as const] : [])),
+    rows.flatMap((r) => {
+      if (!r.phone) return [];
+      const numbers = [...countries].map((country) => toE164(r.phone!, country));
+      return [[r.phone, [...new Set(numbers.filter((n) => n !== null))]] as const];
+    }),
   );
   const emailList = [...new Set(rows.flatMap((r) => (r.email ? [r.email] : [])))];
-  const phoneList = [...new Set([...phones.values()].filter((p) => p !== null))];
+  const phoneList = [...new Set([...phones.values()].flat())];
   const byEmail = new Map<string, Candidate[]>();
   const byPhone = new Map<string, Candidate[]>();
 
@@ -114,10 +126,10 @@ async function candidateFinder(tx: Transaction, tenantId: string, rows: SaleRow[
     const { from, until } = matchWindow(row.soldOn);
     const inTime = (list: Candidate[] | undefined) =>
       (list ?? []).filter((c) => c.createdAt >= from && c.createdAt < until);
-    const phone = row.phone && phones.get(row.phone);
+    const numbers = (row.phone && phones.get(row.phone)) || [];
     return matchSale(
       inTime(row.email ? byEmail.get(row.email) : undefined),
-      inTime(phone ? byPhone.get(phone) : undefined),
+      inTime(numbers.flatMap((n) => byPhone.get(n) ?? [])),
     );
   };
 }

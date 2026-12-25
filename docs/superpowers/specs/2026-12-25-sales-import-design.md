@@ -29,7 +29,7 @@ The overview counts requests that were set to "sale" by hand, but shows no money
 
 ## Matching
 
-1. Email is lower-cased, phone parsed to E.164 (default country DE). Both must be exactly equal; a row with neither is unmatched.
+1. Email is lower-cased, phone parsed to E.164 (a local number is read in DE and in every other country of the branches). Both must be exactly equal; a row with neither is unmatched.
 2. A request counts if it was received on or before the day of the sale and at most 12 months earlier (Europe/Berlin), and is not anonymized.
 3. A repeated request stands for its original one, because the overview counts only originals.
 4. If email and phone each find requests and have none in common, the sale goes to "Prüfen". Otherwise the oldest request wins (first touch).
