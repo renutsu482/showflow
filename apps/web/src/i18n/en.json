@@ -29,7 +29,7 @@
     "passwordLength": "At least {{min}} characters.",
     "passwordMismatch": "The passwords do not match.",
     "range": "Please enter a value between {{min}} and {{max}}.",
-    "phone": "Enter a valid phone number."
+    "phone": "Please enter a valid phone number."
   },
   "app": {
     "openNavigation": "Open navigation",
@@ -163,7 +163,7 @@
     },
     "leads": {
       "title": "No requests yet",
-      "description": "Appointment requests from the website widget appear here once it is embedded."
+      "description": "Appointment requests appear here: from the website widget once it is embedded, and those your team enters."
     },
     "appointments": {
       "title": "No appointments yet",
@@ -848,7 +848,7 @@
     "previous": "Previous",
     "next": "Next",
     "emptyTitle": "No requests yet",
-    "emptyDescription": "Requests from the website widget show up here.",
+    "emptyDescription": "Requests from the website widget and those your team enters show up here.",
     "emptyFilteredTitle": "No matches",
     "emptyFilteredDescription": "Adjust the filters.",
     "drawerTitle": "Request",
@@ -941,7 +941,7 @@
     "hintFor": "Note: {{title}}",
     "ofPreviousStage": "of the previous stage",
     "cohortHint": "Numbers are grouped by the day a request was received. Requests from the last few days have had little time to reach an appointment or a sale – their rate will still rise.",
-    "responseNote": "Response time: time until the acknowledgement, counted only in business hours ({{from}}:00–{{to}}:00, branch time zone). Repeat requests are not counted in the key figures.",
+    "responseNote": "Response time: time until the acknowledgement, counted only in business hours ({{from}}:00–{{to}}:00, branch time zone). Repeat requests are not counted in the key figures. Requests entered by staff do not count towards the response time.",
     "kpi": {
       "requests": "Requests",
       "appointments": "Appointments",

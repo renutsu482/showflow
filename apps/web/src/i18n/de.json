@@ -163,7 +163,7 @@
     },
     "leads": {
       "title": "Noch keine Anfragen",
-      "description": "Terminanfragen aus dem Website-Widget erscheinen hier, sobald es eingebunden ist."
+      "description": "Hier erscheinen Terminanfragen aus dem Website-Widget, sobald es eingebunden ist, und Anfragen, die Ihr Team selbst erfasst."
     },
     "appointments": {
       "title": "Noch keine Termine",
@@ -848,7 +848,7 @@
     "previous": "Zurück",
     "next": "Weiter",
     "emptyTitle": "Noch keine Anfragen",
-    "emptyDescription": "Anfragen aus dem Website-Widget erscheinen hier.",
+    "emptyDescription": "Hier erscheinen Anfragen aus dem Website-Widget und Anfragen, die Ihr Team selbst erfasst.",
     "emptyFilteredTitle": "Keine Treffer",
     "emptyFilteredDescription": "Passen Sie die Filter an.",
     "drawerTitle": "Anfrage",
@@ -941,7 +941,7 @@
     "hintFor": "Hinweis: {{title}}",
     "ofPreviousStage": "der vorherigen Stufe",
     "cohortHint": "Gezählt wird nach dem Eingangsdatum der Anfrage. Anfragen der letzten Tage hatten noch wenig Zeit für Termin und Verkauf – ihre Quote steigt später noch.",
-    "responseNote": "Reaktionszeit: Zeit bis zur Bestätigung, gezählt nur in den Geschäftszeiten ({{from}}–{{to}} Uhr, Zeitzone der Filiale). Wiederholte Anfragen zählen in den Kennzahlen nicht mit.",
+    "responseNote": "Reaktionszeit: Zeit bis zur Bestätigung, gezählt nur in den Geschäftszeiten ({{from}}–{{to}} Uhr, Zeitzone der Filiale). Wiederholte Anfragen zählen in den Kennzahlen nicht mit. Von Mitarbeitenden erfasste Anfragen zählen bei der Reaktionszeit nicht mit.",
     "kpi": {
       "requests": "Anfragen",
       "appointments": "Termine",

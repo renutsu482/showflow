@@ -509,6 +509,8 @@ export function leadsRouter(deps: AppDeps): Router {
           name: '',
           email: '',
           phone: '',
+          // Staff type it freely.
+          interest: null,
           answers: [],
           referrer: null,
           landingPage: null,

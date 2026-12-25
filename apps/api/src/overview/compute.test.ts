@@ -47,7 +47,7 @@ describe('overview numbers', () => {
   });
 
   it('leaves requests entered by staff out of the share acknowledged in time', () => {
-    const acknowledged = { acknowledgedAt: at('2026-12-21T09:30:00Z') };
+    const acknowledged = { acknowledgedAt: at('2026-12-21T09:10:00Z') };
     const staff = { enteredByStaff: true, acknowledgedAt: at('2026-12-21T09:00:00Z') };
     const { branches } = computeOverview(
       [lead(acknowledged), lead(staff), lead({ ...staff, locationId: 'berlin' })],
@@ -55,7 +55,7 @@ describe('overview numbers', () => {
       hours,
     );
     expect(branches.map((b) => [b.locationId, b.requests, b.acknowledgedInTimeRate])).toEqual([
-      ['hamburg', 2, 0],
+      ['hamburg', 2, 1],
       ['berlin', 1, null],
     ]);
   });

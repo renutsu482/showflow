@@ -160,8 +160,10 @@ Approved by the user on 2026-12-25: one server in Germany with Docker Compose (H
 - **Done:** `Dockerfile`, `deploy/` (compose, Caddy, backup, restore, check and update scripts, guide in `deploy/README.md`), seven.io provider (`SMS_PROVIDER=seven`), a CI job that starts the production images and restores a backup.
 - **Left for the user:** server, domain and provider accounts; Impressum, privacy policy, processing agreements; the acceptance test on the server.
 
-### Phase 11: requests entered by staff (in progress)
+### Phase 11: requests entered by staff (done)
 Approved by the user on 2026-12-25. Design and plan: `docs/superpowers/specs/2026-12-25-manual-leads-design.md` and `docs/superpowers/plans/2026-12-25-manual-leads.md`. Branch `phase-11-manual-leads`.
 
-- **Done:** the dialog "Neue Anfrage" on the requests page (`workspace/leads/NewLeadDialog.tsx`, roles with requests: edit and personal data access), translated staff channel names (`channelName` in `LeadBits.tsx`), "Erfasst von" in the timeline; and `POST /leads` (`apps/api/src/modules/leads.ts`, body in `packages/shared/src/intake.ts`), column `leads.source` (`widget` | `staff`, migration `0018_staff_leads.sql`). Staff requests notify nobody, have no consents or webhooks and are left out of the response-time figures.
+- **Done:** the dialog "Neue Anfrage" on the requests page (`workspace/leads/NewLeadDialog.tsx`, roles with requests: edit and personal data access), translated staff channel names (`channelName` in `LeadBits.tsx`), "Erfasst von" in the timeline; and `POST /leads` (`apps/api/src/modules/leads.ts`, body in `packages/shared/src/intake.ts`), column `leads.source` (`widget` | `staff`, migration `0018_staff_leads.sql`). Staff requests notify nobody, have no consents or webhooks and are left out of the response-time figures. Erasing a request also clears its interest.
+- The dialog was looked at in a desktop browser with the real API on 2026-12-25. Not tested: a real phone, Safari, Firefox.
+- **Open for the user:** a lawyer should say how the privacy information (Art. 13 DSGVO) reaches customers who phone or walk in, unless it is already there.
 - Deploy note: run `pnpm db:migrate` (`0018` only adds a column).

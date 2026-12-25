@@ -444,6 +444,22 @@ describeDb('leads workspace', () => {
       .from(auditLogs)
       .where(eq(auditLogs.action, 'lead.anonymized'));
     expect(audit).toMatchObject({ entityId: s.anna.id, metadata: {} });
+
+    // Staff type the interest and the note freely.
+    const entered = await api(ctx, owner).post('/leads').send({
+      locationId: s.hamburg.id,
+      name: 'Eva Kurz',
+      phone: '040 555111',
+      source: 'phone',
+      interest: 'Küche für Eva Kurz, Elbchaussee 1',
+      note: 'Ruft abends an',
+    });
+    const id = entered.body.lead.id as string;
+    expect((await api(ctx, owner).delete(`/leads/${id}`)).status).toBe(204);
+    const [erased] = await ctx.owner.db.select().from(leads).where(eq(leads.id, id));
+    expect(erased!.interest).toBeNull();
+    const events = await ctx.owner.db.select().from(leadEvents).where(eq(leadEvents.leadId, id));
+    expect(JSON.stringify(events)).not.toContain('Ruft abends an');
   });
 
   it('keeps appointments inside their tenant', async () => {
