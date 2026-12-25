@@ -247,6 +247,10 @@ describe('new request by staff', () => {
       ),
     );
     expect(within(dialog).queryByRole('alert')).toBeNull();
+    // Correcting the number brings back neither a banner nor the old complaint.
+    await user.type(within(dialog).getByLabelText(/Telefon/), '1');
+    expect(within(dialog).queryByRole('alert')).toBeNull();
+    expect(within(dialog).getByLabelText(/Telefon/)).not.toHaveAccessibleDescription();
     await user.click(button);
     await waitFor(() => expect(posts(calls)).toHaveLength(2));
   });

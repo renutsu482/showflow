@@ -51,11 +51,12 @@ export function NewLeadDialog({ locations, onClose, onCreated }: Props) {
     interest: form.interest.trim() || null,
     note: form.note.trim() || null,
   };
-  const phoneRefused =
+  const refused =
     isApiError(create.error, 400) &&
     Array.isArray(create.error.details) &&
-    create.error.details.some((d: { path?: unknown }) => d.path === 'phone') &&
-    create.variables?.phone === body.phone;
+    create.error.details.some((d: { path?: unknown }) => d.path === 'phone');
+  // The field complains only about the number that was sent; no banner while it is corrected.
+  const phoneRefused = refused && create.variables?.phone === body.phone;
   const errors = {
     name: body.name ? undefined : t('validation.required'),
     locationId: body.locationId ? undefined : t('validation.required'),
@@ -100,7 +101,7 @@ export function NewLeadDialog({ locations, onClose, onCreated }: Props) {
     >
       <form id={formId} onSubmit={onSubmit} noValidate>
         <FormStack>
-          {create.isError && !phoneRefused && (
+          {create.isError && !refused && (
             <Alert tone="error">{errorMessage(t, create.error)}</Alert>
           )}
           <Field label={t('leads.columns.name')} required error={shown('name')}>
