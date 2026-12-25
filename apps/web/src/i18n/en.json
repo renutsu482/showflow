@@ -1086,6 +1086,7 @@
     "referral": "Recommendation"
   },
   "followUps": {
+    "everyone": "Everyone",
     "due": "Due",
     "day": "Day",
     "time": "Time",

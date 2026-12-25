@@ -753,7 +753,7 @@ function useSalesMutation<TInput, TResult>(mutationFn: (input: TInput) => Promis
     mutationFn,
     onSuccess: () =>
       Promise.all(
-        [keys.sales, keys.leads, keys.overview].map((queryKey) =>
+        [keys.sales, keys.leads, keys.overview, keys.followUps].map((queryKey) =>
           client.invalidateQueries({ queryKey }),
         ),
       ),

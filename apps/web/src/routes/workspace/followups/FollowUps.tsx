@@ -20,12 +20,13 @@ import styles from './followups.module.css';
 /** Open follow-ups by day: overdue, today, upcoming. */
 export function FollowUps() {
   const { t } = useTranslation();
-  const editable = can(useSession(), ['followups', 'edit']);
+  const me = useSession();
+  const editable = can(me, ['followups', 'edit']);
   const [params, setParams] = useSearchParams();
-  const mine = params.get('assignee') === 'me';
+  const assignee = params.get('assignee') ?? undefined;
   const locationId = params.get('location') ?? undefined;
   const locations = useLocations().data ?? [];
-  const query = useFollowUps(leadsSearch({ locationId, assignee: mine ? 'me' : undefined }));
+  const query = useFollowUps(leadsSearch({ locationId, assignee }));
   const [editing, setEditing] = useState<FollowUp | null>(null);
   const [error, setError] = useState<unknown>(null);
 
@@ -94,6 +95,11 @@ export function FollowUps() {
   ];
 
   const location = locations.find((l) => l.id === locationId);
+  const people = [
+    { id: 'me', name: t('followUps.mine') },
+    { id: 'none', name: t('followUps.nobody') },
+    ...(query.data?.assignees ?? []).filter((p) => p.id !== me.user.id),
+  ];
 
   return (
     <Page
@@ -101,14 +107,20 @@ export function FollowUps() {
       icon={<IconBellRinging size={16} stroke={1.75} />}
       toolbar={
         <>
-          <Chip
-            icon={<IconUser size={14} />}
-            active={mine}
-            aria-pressed={mine}
-            onClick={() => set('assignee', mine ? undefined : 'me')}
-          >
-            {t('followUps.mine')}
-          </Chip>
+          <Menu
+            label={t('followUps.assignee')}
+            trigger={(props) => (
+              <Chip {...props} icon={<IconUser size={14} />} active={Boolean(assignee)}>
+                {people.find((p) => p.id === assignee)?.name ?? t('followUps.assignee')}
+              </Chip>
+            )}
+            items={[{ id: 'all', name: t('followUps.everyone') }, ...people].map((p) => ({
+              id: p.id,
+              label: p.name,
+              checked: p.id === (assignee ?? 'all'),
+              onSelect: () => set('assignee', p.id === 'all' ? undefined : p.id),
+            }))}
+          />
           {locations.length > 1 && (
             <Menu
               label={t('leads.columns.location')}
@@ -165,7 +177,9 @@ export function FollowUps() {
                   icon={<IconBellRinging size={18} stroke={1.75} />}
                   title={t('empty.followups.title')}
                   description={t(
-                    mine || location ? 'followUps.emptyFiltered' : 'empty.followups.description',
+                    assignee || location
+                      ? 'followUps.emptyFiltered'
+                      : 'empty.followups.description',
                   )}
                 />
               )}

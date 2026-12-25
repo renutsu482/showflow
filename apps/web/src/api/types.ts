@@ -294,6 +294,8 @@ export interface FollowUpList {
   /** Today in Europe/Berlin, as the API counts it. */
   today: string;
   total: number;
+  /** People with open follow-ups, for the filter. */
+  assignees: Array<{ id: string; name: string }>;
   followUps: FollowUp[];
 }
 

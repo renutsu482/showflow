@@ -22,6 +22,7 @@ import {
 } from '../db/schema.js';
 import { forbidden, notFound } from '../lib/errors.js';
 import type { TenantContext } from '../types.js';
+import { assigneeActive } from './follow-ups.js';
 
 /**
  * Location scope in the API layer. Row level security enforces the same rule
@@ -216,8 +217,10 @@ export async function leadDetail(tx: Transaction, ctx: TenantContext, id: string
           status: followUps.status,
           assigneeUserId: followUps.assigneeUserId,
           assigneeName: users.name,
+          active: assigneeActive,
         })
         .from(followUps)
+        .innerJoin(leads, eq(leads.id, followUps.leadId))
         .leftJoin(users, eq(users.id, followUps.assigneeUserId))
         .where(eq(followUps.leadId, lead.id))
         .orderBy(desc(followUps.createdAt))
@@ -288,7 +291,11 @@ export async function leadDetail(tx: Transaction, ctx: TenantContext, id: string
       recipient: CUSTOMER_NOTIFICATION_KINDS.includes(n.kind) ? 'customer' : 'staff',
     })),
     appointments: leadAppointments,
-    followUps: ctx.role.piiAccess ? planned : planned.map((f) => ({ ...f, note: null })),
+    followUps: planned.map(({ active, ...f }) => ({
+      ...f,
+      ...(f.status === 'open' && !active ? { assigneeUserId: null, assigneeName: null } : {}),
+      note: ctx.role.piiAccess ? f.note : null,
+    })),
     // Amounts are business numbers; an order number leads to the customer.
     sales: bought.map(({ erased, orderNo, ...sale }) => ({
       ...sale,

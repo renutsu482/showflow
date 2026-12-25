@@ -34,5 +34,6 @@ export type UpdateFollowUpBody = z.input<typeof updateFollowUpBodySchema>;
 
 export const followUpsQuerySchema = z.object({
   locationId: uuidSchema.optional(),
-  assignee: z.literal('me').optional(),
+  /** `none`: nobody is responsible, or the person may no longer see the request. */
+  assignee: z.union([z.enum(['me', 'none']), uuidSchema]).optional(),
 });

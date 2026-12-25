@@ -157,7 +157,7 @@ export const memberships = pgTable(
     roleId: uuid()
       .notNull()
       .references(() => roles.id, { onDelete: 'restrict' }),
-    /** Last day the morning email about due follow-ups was handled. */
+    /** Last day the morning email about due follow-ups was queued. */
     followUpDigestOn: date(),
     createdAt: createdAt(),
     updatedAt: updatedAt(),

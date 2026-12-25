@@ -17,19 +17,25 @@ export async function queueFollowUpDigests(deps: WorkerDeps): Promise<void> {
     sql`select tenant_id, user_id from due_follow_up_digests(${at.toISOString()}::timestamptz, 200)`,
   );
   for (const row of result.rows) {
+    // Queued once a day; failed sends are retried by the queue, not by the next sweep.
     await deps.jobs.send(
       QUEUES.followUpDigest,
       { tenantId: row.tenant_id, userId: row.user_id },
       { singletonKey: `${row.tenant_id}:${row.user_id}` },
     );
+    await withContext(deps.db, { tenantId: row.tenant_id }, (tx) =>
+      tx
+        .update(memberships)
+        .set({ followUpDigestOn: today(at) })
+        .where(and(eq(memberships.tenantId, row.tenant_id), eq(memberships.userId, row.user_id))),
+    );
   }
 }
 
-/** One email a day per member, with numbers only. Throws on delivery errors so it is retried. */
+/** Email with numbers only. Throws on delivery errors so it is retried. */
 export async function sendFollowUpDigest(deps: WorkerDeps, job: FollowUpDigestJob): Promise<void> {
   const day = today(deps.now ? deps.now() : new Date());
   const { tenantId, userId } = job;
-  const membership = and(eq(memberships.tenantId, tenantId), eq(memberships.userId, userId));
 
   const message = await withContext(deps.db, { tenantId }, async (tx) => {
     const member = await loadTenantContext(tx, tenantId, userId);
@@ -39,14 +45,13 @@ export async function sendFollowUpDigest(deps: WorkerDeps, job: FollowUpDigestJo
         email: users.email,
         locale: users.locale,
         tenantName: tenants.name,
-        handledOn: memberships.followUpDigestOn,
       })
       .from(memberships)
       .innerJoin(users, eq(users.id, memberships.userId))
       .innerJoin(tenants, eq(tenants.id, memberships.tenantId))
-      .where(membership)
+      .where(and(eq(memberships.tenantId, tenantId), eq(memberships.userId, userId)))
       .limit(1);
-    if (!person || (person.handledOn && person.handledOn >= day)) return null;
+    if (!person) return null;
     // The role or branches may have changed since the follow-up was planned.
     const due = canSeeFollowUps(member.role)
       ? await tx
@@ -74,7 +79,4 @@ export async function sendFollowUpDigest(deps: WorkerDeps, job: FollowUpDigestJo
     });
   });
   if (message) await deps.mailer.send(message);
-  await withContext(deps.db, { tenantId }, (tx) =>
-    tx.update(memberships).set({ followUpDigestOn: day }).where(membership),
-  );
 }

@@ -72,11 +72,17 @@ export function FollowUpDialog({ lead, followUp, onClose }: Props) {
       dueOn: form.dueOn,
       dueTime: form.dueTime || null,
       assigneeUserId: form.assigneeUserId || null,
-      // Only when typed: without access to personal data the stored note is not shown here.
-      ...(changed('note') ? { note: form.note.trim() || null } : {}),
+      note: form.note.trim() || null,
     };
-    if (followUp) update.mutate({ id: followUp.id, ...values }, done);
-    else create.mutate(values, done);
+    // Only what was changed here, so a dialog that was open for long undoes nothing.
+    if (followUp) {
+      const changes = Object.fromEntries(
+        (Object.keys(values) as (keyof typeof values)[])
+          .filter(changed)
+          .map((key) => [key, values[key]]),
+      );
+      update.mutate({ id: followUp.id, ...changes }, done);
+    } else create.mutate(values, done);
   };
 
   // The current person stays selectable while the list loads.
@@ -162,14 +168,17 @@ export function FollowUpDialog({ lead, followUp, onClose }: Props) {
                 onChange={(e) => setForm({ ...form, assigneeUserId: e.target.value })}
               />
             </Field>
-            <Field label={t('followUps.note')} hint={t('followUps.noteHint')}>
-              <Textarea
-                rows={3}
-                maxLength={2000}
-                value={form.note}
-                onChange={(e) => setForm({ ...form, note: e.target.value })}
-              />
-            </Field>
+            {/* Without access to personal data an existing note is not shown, nor replaced. */}
+            {(!followUp || me.role?.piiAccess) && (
+              <Field label={t('followUps.note')} hint={t('followUps.noteHint')}>
+                <Textarea
+                  rows={3}
+                  maxLength={2000}
+                  value={form.note}
+                  onChange={(e) => setForm({ ...form, note: e.target.value })}
+                />
+              </Field>
+            )}
           </FormStack>
         </form>
       </Dialog>

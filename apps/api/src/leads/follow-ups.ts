@@ -1,8 +1,8 @@
 import { canSeeFollowUps } from '@showflow/shared';
-import { and, asc, eq, inArray } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm';
 
 import type { Transaction } from '../db/client.js';
-import { followUps, memberships, roles, userLocationScopes, users } from '../db/schema.js';
+import { followUps, leads, memberships, roles, userLocationScopes, users } from '../db/schema.js';
 
 const berlinDay = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Berlin' });
 
@@ -64,26 +64,40 @@ export async function closeFollowUps(
     );
 }
 
-/** After a move to another branch: a person who may not see it is no longer responsible. */
-export async function releaseFollowUp(
+/**
+ * The request is no longer sold or cancelled: the follow-up that was closed with it is open
+ * again. Only the newest one can have been closed by that; one that was done stays done.
+ */
+export async function reopenFollowUp(
   tx: Transaction,
   tenantId: string,
   leadId: string,
-  locationId: string,
 ): Promise<void> {
-  const [open] = await tx
-    .select({ id: followUps.id, assigneeUserId: followUps.assigneeUserId })
+  const [latest] = await tx
+    .select({ id: followUps.id, status: followUps.status })
     .from(followUps)
-    .where(
-      and(
-        eq(followUps.tenantId, tenantId),
-        eq(followUps.leadId, leadId),
-        eq(followUps.status, 'open'),
-      ),
-    )
+    .where(and(eq(followUps.tenantId, tenantId), eq(followUps.leadId, leadId)))
+    .orderBy(desc(followUps.createdAt))
     .limit(1);
-  if (!open?.assigneeUserId) return;
-  const allowed = await assigneesFor(tx, tenantId, locationId);
-  if (allowed.some((a) => a.id === open.assigneeUserId)) return;
-  await tx.update(followUps).set({ assigneeUserId: null }).where(eq(followUps.id, open.id));
+  if (latest?.status !== 'cancelled') return;
+  await tx
+    .update(followUps)
+    .set({ status: 'open', closedAt: null })
+    .where(eq(followUps.id, latest.id));
 }
+
+/**
+ * True while the responsible person is a member who may see the request (the query must join
+ * leads). Roles, branches and members change any time, so this is decided when reading;
+ * otherwise a follow-up could stay with a person who never sees it. Same rule as assigneesFor.
+ */
+export const assigneeActive = sql<boolean>`exists (
+  select 1 from ${memberships} m join ${roles} r on r.id = m.role_id
+  where m.tenant_id = ${followUps.tenantId} and m.user_id = ${followUps.assigneeUserId}
+    and r.permissions ->> 'followups' in ('view', 'edit')
+    and r.permissions ->> 'leads' in ('view', 'edit')
+    and (not r.location_scoped or exists (
+      select 1 from ${userLocationScopes} s
+      where s.membership_id = m.id and s.location_id = ${leads.locationId}
+    ))
+)`;

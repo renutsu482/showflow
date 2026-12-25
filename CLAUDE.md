@@ -174,7 +174,7 @@ Approved by the user on 2026-12-25 with the recommended answers (one morning ema
 
 - **Done:**
   - Table `follow_ups` (migration `0019_follow_ups.sql`), at most one open per request. Routes in `apps/api/src/modules/follow-ups.ts` (`/follow-ups`, `/follow-ups/due`, `/follow-ups/assignees`), rules in `leads/follow-ups.ts`, body in `packages/shared/src/follow-ups.ts`. Roles need follow-ups and requests (`canSeeFollowUps`).
-  - A sale, a cancelled request or erasure closes the open follow-up; erasure also clears the note. A follow-up whose person left, or may not see the new branch, has nobody responsible and counts for everyone who may see it.
+  - A sale, a cancelled request or erasure closes the open follow-up; when that is undone (also by undoing an import) it is open again (`reopenFollowUp`). Erasure also clears the note. A person who may no longer see the request counts as nobody, decided when reading (`assigneeActive`); such follow-ups count for everyone who may see them.
   - Morning email with numbers only (`jobs/follow-up-digest.ts`), between 7 and 9 o'clock Berlin time, once per member and day (`memberships.follow_up_digest_on`), found by the sweep.
   - Page "Wiedervorlagen" (`apps/web/src/routes/workspace/followups/`), a section in the request drawer, and the number of due follow-ups in the navigation.
 - Deploy note: run `pnpm db:migrate` (`0019` adds a table, a column, a function and a job queue), then restart API and worker.

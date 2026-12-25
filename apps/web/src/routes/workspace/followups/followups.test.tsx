@@ -35,7 +35,12 @@ const ROWS = [
 const handlers = {
   'GET /auth/me': ok(makeMe('owner')),
   'GET /locations': ok({ locations: LOCATIONS }),
-  'GET /follow-ups': ok({ today: TODAY, total: 3, followUps: ROWS }),
+  'GET /follow-ups': ok({
+    today: TODAY,
+    total: 3,
+    assignees: [{ id: 'u-lars', name: 'Lars Petersen' }],
+    followUps: ROWS,
+  }),
   'GET /follow-ups/due': ok({ due: 2 }),
   'GET /follow-ups/assignees': ok({
     assignees: [
@@ -64,7 +69,9 @@ describe('follow-ups', () => {
     ).toBeInTheDocument();
     expect(await screen.findByRole('link', { name: /Wiedervorlagen.*2 fällig/ })).toBeVisible();
 
-    await user.click(screen.getByRole('button', { name: 'Nur meine' }));
+    await user.click(screen.getByRole('button', { name: 'Zuständig' }));
+    expect(screen.getByRole('menuitemradio', { name: 'Lars Petersen' })).toBeInTheDocument();
+    await user.click(screen.getByRole('menuitemradio', { name: 'Nur meine' }));
     expect(router.state.location.search).toBe('?assignee=me');
     await waitFor(() => expect(calls.some((c) => c.path.endsWith('?assignee=me'))).toBe(true));
   });
@@ -83,7 +90,7 @@ describe('follow-ups', () => {
     expect(calls.find((c) => c.method === 'PATCH')?.body).toEqual({ status: 'done' });
   });
 
-  it('postpones without touching the note and asks before changes are dropped', async () => {
+  it('postpones without sending what was not changed and asks before changes are dropped', async () => {
     const { calls } = mockApi({ ...handlers, 'PATCH /follow-ups/f-Anna': fail(500, 'x') });
     const user = userEvent.setup();
     renderApp('/followups');
@@ -98,8 +105,6 @@ describe('follow-ups', () => {
     await waitFor(() =>
       expect(calls.find((c) => c.method === 'PATCH')?.body).toEqual({
         dueOn: addDays(TODAY, 3),
-        dueTime: null,
-        assigneeUserId: 'u-jonas',
       }),
     );
   });

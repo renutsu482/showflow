@@ -1086,6 +1086,7 @@
     "referral": "Empfehlung"
   },
   "followUps": {
+    "everyone": "Alle",
     "due": "Fällig",
     "day": "Tag",
     "time": "Uhrzeit",

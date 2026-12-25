@@ -4,7 +4,7 @@ import {
   updateFollowUpBodySchema,
   uuidSchema,
 } from '@showflow/shared';
-import { and, asc, count, eq, isNull, lte, or, type SQL, sql } from 'drizzle-orm';
+import { and, asc, count, eq, isNull, lte, not, or, type SQL, sql } from 'drizzle-orm';
 import { Router } from 'express';
 import { z } from 'zod';
 
@@ -12,9 +12,9 @@ import { writeAudit } from '../audit/audit.js';
 import type { Transaction } from '../db/client.js';
 import { withContext } from '../db/client.js';
 import { followUps, leadEvents, leads, locations, users } from '../db/schema.js';
-import { assigneesFor, today } from '../leads/follow-ups.js';
+import { assigneeActive, assigneesFor, today } from '../leads/follow-ups.js';
 import { findLead, leadDetail, locationScope, personFor } from '../leads/service.js';
-import { badRequest, conflict, notFound } from '../lib/errors.js';
+import { badRequest, conflict, forbidden, notFound } from '../lib/errors.js';
 import { parseId } from '../lib/http.js';
 import { dbContext, requireAuth, requirePermission, tenantContext } from '../middleware/auth.js';
 import type { AppDeps, TenantContext } from '../types.js';
@@ -62,11 +62,18 @@ export function followUpsRouter(deps: AppDeps): Router {
   router.get('/follow-ups', ...view, async (req, res) => {
     const ctx = tenantContext(req);
     const q = followUpsQuerySchema.parse(req.query);
-    const { rows, total } = await withContext(db, dbContext(ctx), async (tx) => {
+    const { rows, total, assignees } = await withContext(db, dbContext(ctx), async (tx) => {
       const where = open(
         ctx,
         q.locationId ? eq(leads.locationId, q.locationId) : undefined,
-        q.assignee === 'me' ? eq(followUps.assigneeUserId, ctx.userId) : undefined,
+        q.assignee === 'none'
+          ? not(assigneeActive)
+          : q.assignee
+            ? and(
+                eq(followUps.assigneeUserId, q.assignee === 'me' ? ctx.userId : q.assignee),
+                assigneeActive,
+              )
+            : undefined,
       );
       const rows = await tx
         .select({
@@ -77,6 +84,7 @@ export function followUpsRouter(deps: AppDeps): Router {
           note: followUps.note,
           assigneeUserId: followUps.assigneeUserId,
           assigneeName: users.name,
+          active: assigneeActive,
           name: leads.name,
           email: leads.email,
           phone: leads.phone,
@@ -96,13 +104,23 @@ export function followUpsRouter(deps: AppDeps): Router {
         .from(followUps)
         .innerJoin(leads, eq(leads.id, followUps.leadId))
         .where(where);
-      return { rows, total: all?.value ?? 0 };
+      // Choices for the person filter: everyone with an open follow-up the user may see.
+      const assignees = await tx
+        .selectDistinct({ id: users.id, name: users.name })
+        .from(followUps)
+        .innerJoin(leads, eq(leads.id, followUps.leadId))
+        .innerJoin(users, eq(users.id, followUps.assigneeUserId))
+        .where(open(ctx, assigneeActive))
+        .orderBy(asc(users.name));
+      return { rows, total: all?.value ?? 0, assignees };
     });
     res.json({
       today: today(),
       total,
-      followUps: rows.map((row) => ({
+      assignees,
+      followUps: rows.map(({ active, ...row }) => ({
         ...personFor(ctx, row),
+        ...(active ? {} : { assigneeUserId: null, assigneeName: null }),
         note: ctx.role.piiAccess ? row.note : null,
       })),
     });
@@ -120,7 +138,7 @@ export function followUpsRouter(deps: AppDeps): Router {
           open(
             ctx,
             lte(followUps.dueOn, today()),
-            or(eq(followUps.assigneeUserId, ctx.userId), isNull(followUps.assigneeUserId)),
+            or(eq(followUps.assigneeUserId, ctx.userId), not(assigneeActive)),
           ),
         ),
     );
@@ -202,6 +220,9 @@ export function followUpsRouter(deps: AppDeps): Router {
       const [current] = await tx.select().from(followUps).where(byId).limit(1);
       if (!current || current.status !== 'open') {
         throw conflict('follow_up_closed', 'The follow-up is already closed');
+      }
+      if (body.note !== undefined && current.note && !ctx.role.piiAccess) {
+        throw forbidden('You cannot see the note that this would replace');
       }
       if (body.dueOn && body.dueOn !== current.dueOn) assertDay(body.dueOn);
       if (body.assigneeUserId !== current.assigneeUserId) {

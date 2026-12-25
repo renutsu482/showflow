@@ -16,7 +16,7 @@ import {
   type SaleImportCounts,
   type SaleValues,
 } from '../db/schema.js';
-import { closeFollowUps } from '../leads/follow-ups.js';
+import { closeFollowUps, reopenFollowUp } from '../leads/follow-ups.js';
 import { conflict, notFound } from '../lib/errors.js';
 import { toE164 } from '../widget/intake.js';
 import { matchSale, matchWindow, type Candidate } from './match.js';
@@ -203,6 +203,7 @@ async function settleLeads(
     const back = last.data.from as typeof lead.status;
     move(lead.id, 'sale', back);
     await tx.update(leads).set({ status: back }).where(eq(leads.id, lead.id));
+    if (back !== 'cancelled') await reopenFollowUp(tx, actor.tenantId, lead.id);
   }
   for (const part of chunks(events)) await tx.insert(leadEvents).values(part);
 }

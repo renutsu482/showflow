@@ -39,7 +39,7 @@ import {
   webhookDeliveries,
 } from '../db/schema.js';
 import { QUEUES } from '../jobs/queue.js';
-import { closeFollowUps, releaseFollowUp } from '../leads/follow-ups.js';
+import { closeFollowUps, reopenFollowUp } from '../leads/follow-ups.js';
 import {
   assertLocation,
   findLead,
@@ -303,6 +303,8 @@ export function leadsRouter(deps: AppDeps): Router {
         changes.status = body.status;
         if (body.status === 'sale' || body.status === 'cancelled') {
           await closeFollowUps(tx, ctx.tenantId, [lead.id]);
+        } else if (lead.status === 'sale' || lead.status === 'cancelled') {
+          await reopenFollowUp(tx, ctx.tenantId, lead.id);
         }
         audit.status = { from: lead.status, to: body.status };
         await tx.insert(leadEvents).values({
@@ -322,7 +324,6 @@ export function leadsRouter(deps: AppDeps): Router {
         assertLocation(ctx, body.locationId);
         await findLocation(tx, ctx, body.locationId);
         changes.locationId = body.locationId;
-        await releaseFollowUp(tx, ctx.tenantId, lead.id, body.locationId);
         audit.locationId = { from: lead.locationId, to: body.locationId };
         await tx.insert(leadEvents).values({
           tenantId: ctx.tenantId,

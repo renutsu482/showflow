@@ -2,7 +2,7 @@ import { eq } from 'drizzle-orm';
 import { expect, it } from 'vitest';
 
 import { withContext } from '../src/db/client.js';
-import { followUps, leads } from '../src/db/schema.js';
+import { followUps, leads, roles } from '../src/db/schema.js';
 import { queueFollowUpDigests, sendFollowUpDigest } from '../src/jobs/follow-up-digest.js';
 import type { WorkerDeps } from '../src/jobs/handlers.js';
 import { createMemoryQueue } from '../src/jobs/queue.js';
@@ -41,7 +41,7 @@ describeDb('follow-ups', () => {
           tenantId: weber.tenant.id,
           locationId,
           name,
-          email: 'kunde@example.com',
+          email: `${name.split(' ')[0]!.toLowerCase()}@example.com`,
           phone: '+4940123456',
           channel: 'google',
           channelType: 'paid',
@@ -151,20 +151,85 @@ describeDb('follow-ups', () => {
     expect(await rows(boss.user.id, other.tenant.id)).toHaveLength(0);
   });
 
-  it('has nobody responsible after a move or when the member leaves', async () => {
+  it('counts as nobody when the person may no longer see it', async () => {
     const s = await setup();
     const owner = await s.as('jonas@weber.example');
     const plan = (leadId: string, assigneeUserId: string) =>
       owner.post('/follow-ups').send({ leadId, dueOn: today(), assigneeUserId }).expect(201);
     await plan(s.anna.id, s.lars.user.id);
     await plan(s.ben.id, s.greta.user.id);
+    expect((await owner.get('/follow-ups/due')).body.due).toBe(0);
+    const list = await owner.get('/follow-ups');
+    expect(list.body.assignees.map((a: { name: string }) => a.name)).toEqual(['greta', 'lars']);
 
-    await owner.patch(`/leads/${s.anna.id}`).send({ locationId: s.berlin.id }).expect(200);
+    // Lars moves to Berlin, Greta leaves.
+    await owner
+      .patch(`/members/${s.lars.membership.id}`)
+      .send({ locationIds: [s.berlin.id] })
+      .expect(204);
     await owner.delete(`/members/${s.greta.membership.id}`).expect(204);
-    expect((await stored(s.anna.id))[0]).toMatchObject({ assigneeUserId: null, status: 'open' });
-    expect((await stored(s.ben.id))[0]).toMatchObject({ assigneeUserId: null, status: 'open' });
-    // Nobody is responsible, so it counts for everyone who may see it.
     expect((await owner.get('/follow-ups/due')).body.due).toBe(2);
+    const nobody = await owner.get('/follow-ups?assignee=none');
+    expect(nobody.body.followUps).toMatchObject([
+      { assigneeUserId: null, assigneeName: null },
+      { assigneeUserId: null, assigneeName: null },
+    ]);
+    expect(nobody.body.assignees).toEqual([]);
+    const detail = await owner.get(`/leads/${s.anna.id}`);
+    expect(detail.body.followUps[0]).toMatchObject({ assigneeName: null, status: 'open' });
+
+    // The request follows Lars: he is responsible again.
+    await owner.patch(`/leads/${s.anna.id}`).send({ locationId: s.berlin.id }).expect(200);
+    const his = await owner.get(`/follow-ups?assignee=${s.lars.user.id}`);
+    expect(his.body.followUps).toMatchObject([{ name: 'Anna Schmidt', assigneeName: 'lars' }]);
+  });
+
+  it('comes back when a sale is undone, but not once it was done', async () => {
+    const s = await setup();
+    const owner = await s.as('jonas@weber.example');
+    const planned = await owner
+      .post('/follow-ups')
+      .send({ leadId: s.anna.id, dueOn: inDays(2) })
+      .expect(201);
+    const imported = await owner.post('/sales/imports').send({
+      fileName: 'falsch.csv',
+      rows: [{ orderNo: 'A-1', email: 'anna@example.com', amountCents: 100000, soldOn: today() }],
+    });
+    expect(imported.status).toBe(201);
+    expect((await stored(s.anna.id))[0]!.status).toBe('cancelled');
+    await owner.post(`/sales/imports/${imported.body.import.id}/undo`).expect((r) => {
+      if (r.status >= 300) throw new Error(JSON.stringify(r.body));
+    });
+    expect((await stored(s.anna.id))[0]).toMatchObject({ status: 'open', closedAt: null });
+
+    await owner
+      .patch(`/follow-ups/${planned.body.followUps[0].id}`)
+      .send({ status: 'done' })
+      .expect(200);
+    await owner.patch(`/leads/${s.anna.id}`).send({ status: 'cancelled' }).expect(200);
+    await owner.patch(`/leads/${s.anna.id}`).send({ status: 'contacted' }).expect(200);
+    expect((await stored(s.anna.id))[0]!.status).toBe('done');
+  });
+
+  it('does not let a role without personal data replace a note it cannot see', async () => {
+    const s = await setup();
+    const owner = await s.as('jonas@weber.example');
+    const created = await owner
+      .post('/follow-ups')
+      .send({ leadId: s.anna.id, dueOn: inDays(1), note: 'Angebot' });
+    const id = created.body.followUps[0].id as string;
+    await ctx.owner.db
+      .update(roles)
+      .set({ piiAccess: false })
+      .where(eq(roles.id, s.weber.roles.store_lead.id));
+    const lars = await s.as('lars@weber.example');
+    expect((await lars.get(`/leads/${s.anna.id}`)).body.followUps[0].note).toBeNull();
+    await lars.patch(`/follow-ups/${id}`).send({ note: 'Neu' }).expect(403);
+    await lars
+      .patch(`/follow-ups/${id}`)
+      .send({ dueOn: inDays(2) })
+      .expect(200);
+    expect((await stored(s.anna.id))[0]!.note).toBe('Angebot');
   });
 
   it('closes with the request and is exported and erased with it', async () => {
@@ -214,7 +279,10 @@ describeDb('follow-ups', () => {
     const job = { tenantId: s.weber.tenant.id, userId: s.lars.user.id };
     expect(jobs.jobs).toMatchObject([{ name: 'follow-up-digest', data: job }]);
 
-    await sendFollowUpDigest(deps, job);
+    // Once a day, even while the mail server refuses it: the queue retries.
+    await queueFollowUpDigests(deps);
+    expect(jobs.jobs).toHaveLength(1);
+
     await sendFollowUpDigest(deps, job);
     expect(mailer.messages).toHaveLength(1);
     expect(mailer.messages[0]).toMatchObject({
