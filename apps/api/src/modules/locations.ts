@@ -4,7 +4,7 @@ import { Router } from 'express';
 
 import { writeAudit } from '../audit/audit.js';
 import { withContext, type Transaction } from '../db/client.js';
-import { locations, memberships } from '../db/schema.js';
+import { appointments, locations, memberships } from '../db/schema.js';
 import { badRequest, conflict, notFound } from '../lib/errors.js';
 import { isForeignKeyViolation, isUniqueViolation, parseId } from '../lib/http.js';
 import { dbContext, requireAuth, requirePermission, tenantContext } from '../middleware/auth.js';
@@ -123,6 +123,20 @@ export function locationsRouter(deps: AppDeps): Router {
             body.leadContactMembershipId,
             body.backupContactMembershipId,
           ]);
+          if (body.reminderHours) {
+            // A new time that is already over for an appointment is skipped, not sent late.
+            await tx
+              .update(appointments)
+              .set({ remindersFrom: new Date() })
+              .where(
+                and(
+                  eq(appointments.tenantId, ctx.tenantId),
+                  eq(appointments.locationId, id),
+                  eq(appointments.status, 'scheduled'),
+                  sql`exists (select 1 from ${locations} where ${locations.id} = ${id} and ${locations.reminderHours} <> ${sql.param(body.reminderHours, locations.reminderHours)})`,
+                ),
+              );
+          }
           const [updated] = await tx
             .update(locations)
             .set(body)

@@ -97,6 +97,7 @@ describe('customer appointment page', () => {
     expect(await screen.findByText(/01\.02\.2099, Vormittag/)).toBeInTheDocument();
     expect(calls.at(-1)?.body).toEqual({
       token: TOKEN,
+      startsAt: LINK.startsAt,
       day: '2099-02-01',
       timeWindow: 'morning',
       message: null,

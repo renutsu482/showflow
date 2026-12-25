@@ -15,9 +15,11 @@ Approved by the user on 2026-12-25, with the recommended answers. Reminder times
 ## Rules
 
 - Reminded are scheduled appointments whose customer got an email about them. Not reminded: requests without email, erased or cancelled requests.
-- Moving an appointment starts its reminders again. A reminder whose time was over when the appointment was booked, moved or the setting changed is skipped; after an outage a reminder is at most an hour late.
+- Moving an appointment starts its reminders again, also when the customer was not told about the move: the reminder then carries the right time. A reminder whose time was over when the appointment was booked, moved or the setting changed is skipped; after an outage a reminder is at most an hour late.
 - Opening the link does nothing by itself; mail scanners open links. Only the token's hash is stored. The link ends when the appointment starts, and with the erasure of the request.
 - Acknowledge links and customer links share the token column, but each only works for its own kinds of messages.
+- An answer counts only for the time the customer saw; if the branch moved the appointment meanwhile, the page shows the new time first. An appointment the customer cancelled cannot be moved or completed from an open dialog.
+- At most 10 wishes per appointment; one that comes while the branch's email is still waiting sends no second email.
 - The message is personal data: masked, exported and erased with the request.
 
 ## Approaches

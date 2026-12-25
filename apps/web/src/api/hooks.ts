@@ -476,13 +476,22 @@ export function useAppointmentLink(token: string) {
 /** Cancels the appointment, or asks for another time when there is a wish. */
 export function useAnswerAppointment(token: string) {
   const client = useQueryClient();
+  const key = ['appointment-link', token];
   return useMutation({
-    mutationFn: (wish: Omit<RescheduleBody, 'token'> | null) =>
+    mutationFn: ({
+      startsAt,
+      wish,
+    }: {
+      startsAt: string;
+      wish?: Omit<RescheduleBody, 'token' | 'startsAt'>;
+    }) =>
       api<AppointmentLink>(`/appointment-link/${wish ? 'reschedule' : 'cancel'}`, {
         method: 'POST',
-        body: { token, ...wish },
+        body: { token, startsAt, ...wish },
       }),
-    onSuccess: (link) => client.setQueryData(['appointment-link', token], link),
+    onSuccess: (link) => client.setQueryData(key, link),
+    // The branch moved or cancelled the appointment meanwhile, or it is over.
+    onError: () => client.invalidateQueries({ queryKey: key }),
   });
 }
 
@@ -666,7 +675,8 @@ function useAppointmentMutation<V>(fn: (vars: V) => Promise<unknown>) {
   const client = useQueryClient();
   return useMutation({
     mutationFn: fn,
-    onSuccess: () => {
+    // After a refusal too: somebody else changed the appointment.
+    onSettled: () => {
       void client.invalidateQueries({ queryKey: keys.appointments });
       void client.invalidateQueries({ queryKey: keys.leads });
     },

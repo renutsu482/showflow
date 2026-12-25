@@ -20,6 +20,10 @@
 }
 
 .week,
+.eventWish {
+  font-size: var(--font-size-xs);
+}
+
 .agenda {
   transition: opacity var(--duration-fast) var(--easing);
 }
@@ -140,11 +144,17 @@
   font-size: var(--font-size-xs);
 }
 
-.eventName {
+.eventName,
+.eventWish {
+  flex-shrink: 0;
   max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.eventWish {
+  font-size: var(--font-size-xs);
 }
 
 .agenda {

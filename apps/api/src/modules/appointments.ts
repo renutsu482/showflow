@@ -22,7 +22,7 @@ import {
   rescheduleWish,
   withoutMessage,
 } from '../leads/service.js';
-import { notFound } from '../lib/errors.js';
+import { AppError, notFound } from '../lib/errors.js';
 import { parseId } from '../lib/http.js';
 import { dbContext, requireAuth, requirePermission, tenantContext } from '../middleware/auth.js';
 import { queueCustomerMessage, sendQueued } from '../notify/appointments.js';
@@ -163,20 +163,20 @@ export function appointmentsRouter(deps: AppDeps): Router {
     const id = parseId(req.params.id);
     const body = updateAppointmentBodySchema.parse(req.body);
     const { appointment, notificationId } = await withContext(db, dbContext(ctx), async (tx) => {
-      const [current] = await tx
-        .select()
+      const mine = and(
+        eq(appointments.tenantId, ctx.tenantId),
+        eq(appointments.id, id),
+        locationScope(ctx, appointments.locationId),
+      );
+      const [found] = await tx
+        .select({ leadId: appointments.leadId })
         .from(appointments)
-        .where(
-          and(
-            eq(appointments.tenantId, ctx.tenantId),
-            eq(appointments.id, id),
-            locationScope(ctx, appointments.locationId),
-          ),
-        )
-        .for('update')
-        .limit(1);
+        .where(mine);
+      if (!found) throw notFound();
+      // Request before appointment, like erasure and the customer's link.
+      const lead = await findLead(tx, ctx, found.leadId, { lock: true });
+      const [current] = await tx.select().from(appointments).where(mine).for('update');
       if (!current) throw notFound();
-      const lead = await findLead(tx, ctx, current.leadId, { lock: true });
       if (body.locationId && body.locationId !== current.locationId) {
         assertLocation(ctx, body.locationId);
         await findLocation(tx, ctx, body.locationId);
@@ -199,6 +199,10 @@ export function appointmentsRouter(deps: AppDeps): Router {
           : null;
 
       const changed = moved || status !== current.status;
+      // The customer may have cancelled while the dialog was open.
+      if (changed && current.status === 'cancelled' && body.status !== 'scheduled') {
+        throw new AppError(409, 'appointment_cancelled', 'This appointment is cancelled');
+      }
 
       const [updated] = await tx
         .update(appointments)
@@ -248,7 +252,7 @@ export function appointmentsRouter(deps: AppDeps): Router {
       return { appointment: updated, notificationId: message?.id };
     });
     await sendQueued(deps, ctx.tenantId, [notificationId]);
-    res.json({ appointment });
+    res.json({ appointment: withoutMessage(ctx, appointment) });
   });
 
   return router;

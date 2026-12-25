@@ -23,7 +23,7 @@ import {
   formTextsSchema,
   formThanksSchema,
 } from './form-fields.js';
-import { ackBodySchema, emailSchema, localeSchema, uuidSchema } from './schemas.js';
+import { appointmentAnswerSchema, emailSchema, localeSchema, uuidSchema } from './schemas.js';
 
 // --- Origins ------------------------------------------------------------------
 
@@ -233,7 +233,7 @@ export const staffLeadBodySchema = z
 export type StaffLeadBody = z.infer<typeof staffLeadBodySchema>;
 
 /** The customer asks for another time, with the token from the appointment email. */
-export const rescheduleBodySchema = ackBodySchema.extend({
+export const rescheduleBodySchema = appointmentAnswerSchema.extend({
   day: z.iso.date(),
   timeWindow: z.enum(TIME_WINDOWS).nullable().default(null),
   message: z

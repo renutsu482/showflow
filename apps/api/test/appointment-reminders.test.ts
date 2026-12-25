@@ -1,8 +1,8 @@
-import { and, eq } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import request from 'supertest';
 import { expect, it } from 'vitest';
 
-import { appointments, leads, locations, notifications } from '../src/db/schema.js';
+import { appointments, leads, locations, notifications, roles } from '../src/db/schema.js';
 import { queueReminders, sendNotification, type WorkerDeps } from '../src/jobs/handlers.js';
 import { createMemoryQueue } from '../src/jobs/queue.js';
 import { today } from '../src/leads/follow-ups.js';
@@ -96,7 +96,10 @@ describeDb('appointment reminders and customer links', () => {
       return res.body.appointment.id as string;
     };
     const link = (path: string, body: object) =>
-      request(ctx.app).post(`/appointment-link/${path}`).set('Origin', ORIGIN).send(body);
+      request(ctx.app)
+        .post(`/appointment-link/${path}`)
+        .set('Origin', ORIGIN)
+        .send({ startsAt: new Date(START).toISOString(), ...body });
     return { weber, hamburg, lead: lead!, owner, deliver, sweepAt, book, link };
   }
 
@@ -140,17 +143,23 @@ describeDb('appointment reminders and customer links', () => {
     expect(await s.sweepAt(48)).toEqual([]);
 
     await s.owner.patch(`/appointments/${id}`).send({ status: 'cancelled', notifyCustomer: false });
-    await s.book();
+    const latest = await s.book();
     await s.deliver();
     // The worker was down: two hours late is too late.
     expect(await s.sweepAt(46)).toEqual([]);
     await s.owner.patch(`/locations/${s.hamburg.id}`).send({ reminderHours: [] }).expect(200);
     expect(await s.sweepAt(2)).toEqual([]);
     // A new setting applies to appointments that are already booked.
+    // A new time counts from now on; saving the same one changes nothing.
+    const from = async () => (await stored(latest)).remindersFrom.getTime();
+    const before = await from();
+    await s.owner.patch(`/locations/${s.hamburg.id}`).send({ reminderHours: [] }).expect(200);
+    expect(await from()).toBe(before);
     await s.owner
       .patch(`/locations/${s.hamburg.id}`)
       .send({ reminderHours: [1] })
       .expect(200);
+    expect(await from()).toBeGreaterThan(before);
     expect(await s.sweepAt(1)).toHaveLength(1);
   });
 
@@ -202,6 +211,16 @@ describeDb('appointment reminders and customer links', () => {
       }),
     );
     await s.link('reschedule', { token, day: today() }).expect(409);
+
+    // A dialog that was still open must not move or complete it.
+    const late = {
+      startsAt: new Date(START + HOUR).toISOString(),
+      endsAt: new Date(START + 2 * HOUR).toISOString(),
+    };
+    for (const body of [late, { status: 'completed' }]) {
+      const res = await s.owner.patch(`/appointments/${id}`).send(body).expect(409);
+      expect(res.body.error.code).toBe('appointment_cancelled');
+    }
   });
 
   it('passes on the wish for another time until the branch moves the appointment', async () => {
@@ -217,6 +236,18 @@ describeDb('appointment reminders and customer links', () => {
     const sent = await s.deliver();
     expect(sent.map((m) => m.to)).toEqual(['lars@weber.example']);
     expect(sent[0]!.text).toContain('Bitte früh');
+
+    // Without access to personal data the message stays hidden, also in answers to changes.
+    await ctx.owner.db
+      .update(roles)
+      .set({ piiAccess: false })
+      .where(eq(roles.id, s.weber.roles.store_lead.id));
+    const lars = api(ctx, await login(ctx, 'lars@weber.example'));
+    const noted = await lars.patch(`/appointments/${id}`).send({ note: 'Ruft an' }).expect(200);
+    expect(noted.body.appointment).toMatchObject({
+      rescheduleDay: '2099-03-01',
+      rescheduleMessage: null,
+    });
 
     const lead = async () => (await s.owner.get(`/leads/${s.lead.id}`)).body.appointments[0];
     expect(await lead()).toMatchObject({
@@ -238,8 +269,53 @@ describeDb('appointment reminders and customer links', () => {
     expect((await lead()).rescheduleRequestedAt).toBeNull();
     // Only the customer hears about the move; the branch's message is outdated.
     expect((await s.deliver()).map((m) => m.to)).toEqual(['anna@example.com']);
-    // The first link still works.
+    // The first link still works, but only for the time that is shown now.
     await s.link('lookup', { token }).expect(200);
+    expect((await s.link('cancel', { token }).expect(409)).body.error.code).toBe(
+      'appointment_moved',
+    );
+  });
+
+  it('sends one email for wishes in a row and stops a flood', async () => {
+    const s = await setup();
+    await s.book();
+    const token = tokenIn((await s.deliver())[0]!);
+    for (let i = 1; i <= 10; i += 1) {
+      await s.link('reschedule', { token, day: `2099-03-${10 + i}` }).expect(200);
+    }
+    await s.link('reschedule', { token, day: '2099-04-01' }).expect(429);
+    const sent = await s.deliver();
+    expect(sent).toHaveLength(1);
+    expect(sent[0]!.text).toContain('20.03.2099');
+  });
+
+  it('leaves nothing behind when the request is erased while the customer answers', async () => {
+    const s = await setup();
+    const id = await s.book();
+    const token = tokenIn((await s.deliver())[0]!);
+    const [erased, answered] = await Promise.all([
+      s.owner.delete(`/leads/${s.lead.id}`),
+      s.link('reschedule', { token, day: '2099-03-01', message: 'geheim' }),
+    ]);
+    expect(erased.status).toBe(204);
+    expect([200, 404]).toContain(answered.status);
+    expect(await stored(id)).toMatchObject({
+      rescheduleRequestedAt: null,
+      rescheduleMessage: null,
+    });
+  });
+
+  it('creates a reminder once when two workers look at the same time', async () => {
+    const s = await setup();
+    await s.book();
+    await s.deliver();
+    const due = new Date(START - 48 * HOUR + 60_000).toISOString();
+    const claim = () =>
+      ctx.appDb.db.execute(
+        sql`select id from queue_appointment_reminders(${due}::timestamptz, 200)`,
+      );
+    const results = await Promise.all([claim(), claim(), claim()]);
+    expect(results.flatMap((r) => r.rows)).toHaveLength(1);
   });
 
   it('ends the link with the appointment and with the erasure of the request', async () => {

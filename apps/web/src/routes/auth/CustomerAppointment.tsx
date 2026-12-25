@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { TIME_WINDOWS, type TimeWindow } from '@showflow/shared';
@@ -25,6 +25,12 @@ export function CustomerAppointment() {
   const link = useAppointmentLink(token);
   const answer = useAnswerAppointment(token);
   const [step, setStep] = useState<'cancel' | 'reschedule' | null>(null);
+  const content = useRef<HTMLDivElement>(null);
+  /** The pressed button disappears; keep the keyboard and screen readers in place. */
+  const go = (next: typeof step) => {
+    setStep(next);
+    content.current?.focus();
+  };
   const [day, setDay] = useState('');
   const [timeWindow, setTimeWindow] = useState<TimeWindow | ''>('');
   const [message, setMessage] = useState('');
@@ -53,12 +59,18 @@ export function CustomerAppointment() {
 
   const start = new Date(data.startsAt);
   const today = isoDay(new Date(), data.timezone);
-  const onDone = { onSuccess: () => setStep(null) };
+  const onDone = { onSettled: () => go(null) };
   const onSubmit = (event: FormEvent) => {
     event.preventDefault();
     setSubmitted(true);
     if (!day || day < today) return;
-    answer.mutate({ day, timeWindow: timeWindow || null, message: message.trim() || null }, onDone);
+    answer.mutate(
+      {
+        startsAt: data.startsAt,
+        wish: { day, timeWindow: timeWindow || null, message: message.trim() || null },
+      },
+      onDone,
+    );
   };
   const back = (
     <Button
@@ -66,7 +78,7 @@ export function CustomerAppointment() {
       disabled={answer.isPending}
       onClick={() => {
         answer.reset();
-        setStep(null);
+        go(null);
       }}
     >
       {t('customerAppointment.back')}
@@ -75,111 +87,122 @@ export function CustomerAppointment() {
 
   return (
     <AuthLayout brand={data.tenantName} title={t('customerAppointment.title')}>
-      <FormStack>
-        <dl className={styles.facts}>
-          <dt>{t('customerAppointment.time')}</dt>
-          <dd>
-            {formatDate(`${isoDay(start, data.timezone)}T12:00:00Z`)},{' '}
-            {isoTime(start, data.timezone)}–{isoTime(new Date(data.endsAt), data.timezone)}
-          </dd>
-          <dt>{t('ack.branch')}</dt>
-          <dd>
-            {data.locationName}
-            {data.address && <br />}
-            {data.address}
-          </dd>
-        </dl>
-        {data.cancelled ? (
-          <Alert tone="success">{t('customerAppointment.cancelled')}</Alert>
-        ) : (
-          <>
-            {data.wish && step !== 'reschedule' && (
-              <Alert tone="success">
-                {t('customerAppointment.requested', {
-                  time: [
-                    formatDate(data.wish.day),
-                    data.wish.timeWindow && t(`timeWindow.${data.wish.timeWindow}`),
-                  ]
-                    .filter(Boolean)
-                    .join(', '),
-                })}
-              </Alert>
-            )}
-            {answer.isError && <Alert tone="error">{errorMessage(t, answer.error)}</Alert>}
-            {step === null && (
-              <>
-                <Button variant="primary" fullWidth onClick={() => setStep('reschedule')}>
-                  {t('customerAppointment.reschedule')}
-                </Button>
-                <Button fullWidth onClick={() => setStep('cancel')}>
-                  {t('customerAppointment.cancel')}
-                </Button>
-              </>
-            )}
-            {step === 'cancel' && (
-              <>
-                <p className={styles.text}>{t('customerAppointment.cancelExplain')}</p>
-                <Button
-                  variant="danger"
-                  fullWidth
-                  loading={answer.isPending}
-                  onClick={() => answer.mutate(null, onDone)}
-                >
-                  {t('customerAppointment.cancelConfirm')}
-                </Button>
-                {back}
-              </>
-            )}
-            {step === 'reschedule' && (
-              <form onSubmit={onSubmit} noValidate>
-                <FormStack>
-                  <p className={styles.text}>{t('customerAppointment.rescheduleExplain')}</p>
-                  <Field
-                    label={t('customerAppointment.day')}
-                    required
-                    error={
-                      !submitted
-                        ? undefined
-                        : !day
-                          ? t('validation.required')
-                          : day < today
-                            ? t('customerAppointment.dayInPast')
-                            : undefined
-                    }
+      <div ref={content} tabIndex={-1} className={styles.content}>
+        <FormStack>
+          <dl className={styles.facts}>
+            <dt>{t('customerAppointment.time')}</dt>
+            <dd>
+              {formatDate(`${isoDay(start, data.timezone)}T12:00:00Z`)},{' '}
+              {isoTime(start, data.timezone)}–{isoTime(new Date(data.endsAt), data.timezone)}
+            </dd>
+            <dt>{t('ack.branch')}</dt>
+            <dd>
+              {data.locationName}
+              {data.address && <br />}
+              {data.address}
+            </dd>
+          </dl>
+          {data.cancelled ? (
+            <Alert tone="success">{t('customerAppointment.cancelled')}</Alert>
+          ) : (
+            <>
+              {data.wish && step !== 'reschedule' && (
+                <Alert tone="success">
+                  {t('customerAppointment.requested', {
+                    time: [
+                      formatDate(data.wish.day),
+                      data.wish.timeWindow && t(`timeWindow.${data.wish.timeWindow}`),
+                    ]
+                      .filter(Boolean)
+                      .join(', '),
+                  })}
+                </Alert>
+              )}
+              {answer.isError && (
+                <Alert tone="error">
+                  {errorMessage(t, answer.error, {
+                    appointment_moved: t('customerAppointment.moved'),
+                  })}
+                </Alert>
+              )}
+              {step === null && (
+                <>
+                  <Button variant="primary" fullWidth onClick={() => go('reschedule')}>
+                    {t('customerAppointment.reschedule')}
+                  </Button>
+                  <Button fullWidth onClick={() => go('cancel')}>
+                    {t('customerAppointment.cancel')}
+                  </Button>
+                </>
+              )}
+              {step === 'cancel' && (
+                <>
+                  <p className={styles.text}>{t('customerAppointment.cancelExplain')}</p>
+                  <Button
+                    variant="danger"
+                    fullWidth
+                    loading={answer.isPending}
+                    onClick={() => answer.mutate({ startsAt: data.startsAt }, onDone)}
                   >
-                    <Input
-                      type="date"
-                      min={today}
-                      value={day}
-                      onChange={(e) => setDay(e.target.value)}
-                    />
-                  </Field>
-                  <Field label={t('customerAppointment.timeWindow')}>
-                    <Select
-                      value={timeWindow}
-                      placeholder={t('customerAppointment.anyTime')}
-                      options={TIME_WINDOWS.map((w) => ({ value: w, label: t(`timeWindow.${w}`) }))}
-                      onChange={(e) => setTimeWindow(e.target.value as TimeWindow | '')}
-                    />
-                  </Field>
-                  <Field label={t('customerAppointment.message')}>
-                    <Textarea
-                      rows={3}
-                      maxLength={1000}
-                      value={message}
-                      onChange={(e) => setMessage(e.target.value)}
-                    />
-                  </Field>
-                  <Button type="submit" variant="primary" fullWidth loading={answer.isPending}>
-                    {t('customerAppointment.send')}
+                    {t('customerAppointment.cancelConfirm')}
                   </Button>
                   {back}
-                </FormStack>
-              </form>
-            )}
-          </>
-        )}
-      </FormStack>
+                </>
+              )}
+              {step === 'reschedule' && (
+                <form onSubmit={onSubmit} noValidate>
+                  <FormStack>
+                    <p className={styles.text}>{t('customerAppointment.rescheduleExplain')}</p>
+                    <Field
+                      label={t('customerAppointment.day')}
+                      required
+                      error={
+                        !submitted
+                          ? undefined
+                          : !day
+                            ? t('validation.required')
+                            : day < today
+                              ? t('customerAppointment.dayInPast')
+                              : undefined
+                      }
+                    >
+                      <Input
+                        type="date"
+                        min={today}
+                        value={day}
+                        onChange={(e) => setDay(e.target.value)}
+                      />
+                    </Field>
+                    <Field label={t('customerAppointment.timeWindow')}>
+                      <Select
+                        value={timeWindow}
+                        placeholder={t('customerAppointment.anyTime')}
+                        options={TIME_WINDOWS.map((w) => ({
+                          value: w,
+                          label: t(`timeWindow.${w}`),
+                        }))}
+                        onChange={(e) => setTimeWindow(e.target.value as TimeWindow | '')}
+                      />
+                    </Field>
+                    <Field label={t('customerAppointment.message')}>
+                      <Textarea
+                        rows={3}
+                        maxLength={1000}
+                        value={message}
+                        onChange={(e) => setMessage(e.target.value)}
+                      />
+                    </Field>
+                    <Button type="submit" variant="primary" fullWidth loading={answer.isPending}>
+                      {t('customerAppointment.send')}
+                    </Button>
+                    {back}
+                  </FormStack>
+                </form>
+              )}
+            </>
+          )}
+        </FormStack>
+      </div>
     </AuthLayout>
   );
 }

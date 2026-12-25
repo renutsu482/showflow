@@ -258,7 +258,9 @@ export function Appointments() {
                                     {a.name || t('common.notSet')}
                                   </span>
                                   {a.rescheduleRequestedAt && (
-                                    <span>{t('appointments.wishShort')}</span>
+                                    <span className={styles.eventWish}>
+                                      {t('appointments.wishShort')}
+                                    </span>
                                   )}
                                 </button>
                               );

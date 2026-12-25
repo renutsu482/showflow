@@ -71,7 +71,8 @@ CREATE FUNCTION queue_appointment_reminders(p_now timestamptz, p_limit integer)
         )
       ORDER BY a.starts_at
       LIMIT p_limit
-      FOR UPDATE OF a SKIP LOCKED
+      -- The request too: the message refers to it, and it may be about to be erased.
+      FOR UPDATE OF a SKIP LOCKED FOR KEY SHARE OF l SKIP LOCKED
     ), claimed AS (
       UPDATE appointments a SET reminders_from = p_now
       FROM due WHERE a.id = due.id

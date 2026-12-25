@@ -10,6 +10,7 @@ export function errorMessage(t: TFunction, err: unknown, byCode: Record<string, 
   if (err instanceof ApiError) {
     const specific = byCode[err.code];
     if (specific) return specific;
+    if (err.code === 'appointment_cancelled') return t('errors.appointmentCancelled');
     if (err.status === 429) return t('errors.rateLimited');
     if (err.status === 403) return t('errors.forbidden');
     if (err.status === 404) return t('errors.notFound');

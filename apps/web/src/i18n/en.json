@@ -21,7 +21,8 @@
     "rateLimited": "Too many attempts. Please wait a few minutes.",
     "forbidden": "You do not have permission to do this.",
     "notFound": "The record was not found.",
-    "loadFailed": "The data could not be loaded."
+    "loadFailed": "The data could not be loaded.",
+    "appointmentCancelled": "This appointment has been cancelled in the meantime. Book a new one if needed."
   },
   "validation": {
     "required": "Required.",
@@ -960,7 +961,7 @@
     "hours_other": "{{count}} hours",
     "days_one": "{{count}} day",
     "days_other": "{{count}} days",
-    "reminders": "Reminder before the appointment: {{times}}. Only if the customer was notified.",
+    "reminders": "Reminder before the appointment: {{times}}. Only if the customer has been emailed about the appointment before.",
     "remindersOff": "Reminders are switched off for this branch.",
     "noEmail": "Without an email address there is no notification and no reminder.",
     "wish": "Another time requested: {{time}}.",
@@ -1177,6 +1178,7 @@
     "cancelled": "The appointment is cancelled.",
     "requested": "The branch has your request: {{time}}. Your current appointment stands until it is confirmed.",
     "over": "This appointment is over. Please contact the branch.",
-    "invalid": "This link is not valid. Use the link in the latest email about your appointment."
+    "invalid": "This link is not valid. Use the link in the latest email about your appointment.",
+    "moved": "The branch has moved the appointment in the meantime. Please check the new time."
   }
 }

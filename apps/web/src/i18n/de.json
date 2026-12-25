@@ -21,7 +21,8 @@
     "rateLimited": "Zu viele Versuche. Bitte warten Sie einige Minuten.",
     "forbidden": "Dafür fehlt Ihnen die Berechtigung.",
     "notFound": "Der Eintrag wurde nicht gefunden.",
-    "loadFailed": "Die Daten konnten nicht geladen werden."
+    "loadFailed": "Die Daten konnten nicht geladen werden.",
+    "appointmentCancelled": "Dieser Termin wurde inzwischen abgesagt. Buchen Sie bei Bedarf einen neuen."
   },
   "validation": {
     "required": "Pflichtfeld.",
@@ -960,7 +961,7 @@
     "hours_other": "{{count}} Stunden",
     "days_one": "{{count}} Tag",
     "days_other": "{{count}} Tage",
-    "reminders": "Erinnerung vor dem Termin: {{times}}. Nur, wenn benachrichtigt wurde.",
+    "reminders": "Erinnerung vor dem Termin: {{times}}. Nur, wenn der Termin schon einmal per E-Mail mitgeteilt wurde.",
     "remindersOff": "Für diese Filiale sind Erinnerungen ausgeschaltet.",
     "noEmail": "Ohne E-Mail-Adresse gibt es keine Benachrichtigung und keine Erinnerung.",
     "wish": "Andere Zeit gewünscht: {{time}}.",
@@ -1177,6 +1178,7 @@
     "cancelled": "Der Termin ist abgesagt.",
     "requested": "Ihr Wunsch ist bei der Filiale: {{time}}. Bis zur Bestätigung gilt der bisherige Termin.",
     "over": "Dieser Termin ist vorbei. Bitte wenden Sie sich an die Filiale.",
-    "invalid": "Dieser Link ist ungültig. Nutzen Sie den Link aus der neuesten E-Mail zu Ihrem Termin."
+    "invalid": "Dieser Link ist ungültig. Nutzen Sie den Link aus der neuesten E-Mail zu Ihrem Termin.",
+    "moved": "Die Filiale hat den Termin inzwischen verschoben. Bitte prüfen Sie die neue Zeit."
   }
 }

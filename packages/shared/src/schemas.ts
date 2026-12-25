@@ -181,6 +181,9 @@ export const ackBodySchema = z.object({
   token: z.string().min(20).max(100),
 });
 
+/** An answer to an appointment email; the time is the one the customer saw on the page. */
+export const appointmentAnswerSchema = ackBodySchema.extend({ startsAt: z.iso.datetime() });
+
 // --- Leads workspace --------------------------------------------------------------
 
 export const leadsQuerySchema = z.object({

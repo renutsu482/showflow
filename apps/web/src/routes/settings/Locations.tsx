@@ -18,6 +18,7 @@ import {
   Drawer,
   EmptyState,
   Field,
+  Fieldset,
   FormRow,
   FormStack,
   IconButton,
@@ -416,10 +417,11 @@ function LocationDrawer({
                 onChange={(e) => set('escalationMinutes', e.target.valueAsNumber)}
               />
             </Field>
-            <div role="group" aria-labelledby="reminders-label" className={styles.reminders}>
-              <span id="reminders-label" className={styles.remindersLabel}>
-                {t('locations.reminders')}
-              </span>
+            <Fieldset
+              legend={t('locations.reminders')}
+              hint={t(form.reminders.length ? 'locations.reminderHint' : 'locations.reminderOff')}
+              error={submitted ? errors.reminders : undefined}
+            >
               {form.reminders.map((reminder, index) => (
                 // The rows have no identity of their own.
                 <div key={index} className={styles.reminder}>
@@ -467,14 +469,7 @@ function LocationDrawer({
                   </Button>
                 </div>
               )}
-              {submitted && errors.reminders ? (
-                <Alert tone="error">{errors.reminders}</Alert>
-              ) : (
-                <span className={styles.remindersHint}>
-                  {t(form.reminders.length ? 'locations.reminderHint' : 'locations.reminderOff')}
-                </span>
-              )}
-            </div>
+            </Fieldset>
           </FormStack>
         </fieldset>
       </form>

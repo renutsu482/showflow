@@ -54,6 +54,7 @@ import { dbContext, requireAuth, requirePermission, tenantContext } from '../mid
 import { zonedTime } from '../notify/time.js';
 import { eraseSales, lockSales } from '../sales/import.js';
 import type { AppDeps, TenantContext } from '../types.js';
+import { NO_WISH } from './appointments.js';
 import { findOriginalLead, toE164 } from '../widget/intake.js';
 
 /** Day boundaries for date filters; the dashboard and lists use German time. */
@@ -547,7 +548,7 @@ export function leadsRouter(deps: AppDeps): Router {
       await eraseSales(tx, ctx.tenantId, id);
       await tx
         .update(appointments)
-        .set({ note: null, rescheduleMessage: null })
+        .set({ note: null, ...NO_WISH })
         .where(eq(appointments.leadId, id));
       await closeFollowUps(tx, ctx.tenantId, [id]);
       await tx.update(followUps).set({ note: null }).where(eq(followUps.leadId, id));

@@ -3,8 +3,8 @@
  * acknowledge link it opens a page in the web app, and only a click there (POST) changes
  * something. Returns the appointment, never the customer's name or contact data.
  */
-import { ackBodySchema, rescheduleBodySchema } from '@showflow/shared';
-import { eq, sql } from 'drizzle-orm';
+import { ackBodySchema, appointmentAnswerSchema, rescheduleBodySchema } from '@showflow/shared';
+import { and, eq, inArray, sql } from 'drizzle-orm';
 import { Router } from 'express';
 
 import { withContext, type Transaction } from '../db/client.js';
@@ -28,8 +28,25 @@ import { NO_WISH } from './appointments.js';
 
 const invalid = () => new AppError(404, 'invalid_token', 'This link is not valid');
 
+/** More wishes for one appointment than this are a nuisance, not a customer. */
+const MAX_WISHES = 10;
+
 /** The appointment behind the link; locked, so two clicks cannot both count. */
-async function load(tx: Transaction, appointmentId: string) {
+async function load(tx: Transaction, appointmentId: string, seen?: string) {
+  // Request before appointment, like staff changes and erasure; read again once locked.
+  await tx
+    .select({ id: leads.id })
+    .from(leads)
+    .where(
+      inArray(
+        leads.id,
+        tx
+          .select({ id: appointments.leadId })
+          .from(appointments)
+          .where(eq(appointments.id, appointmentId)),
+      ),
+    )
+    .for('update');
   const [row] = await tx
     .select({
       appointment: appointments,
@@ -54,6 +71,9 @@ async function load(tx: Transaction, appointmentId: string) {
   const { status, startsAt } = row.appointment;
   if (startsAt <= new Date() || status === 'completed' || status === 'no_show') {
     throw new AppError(410, 'expired', 'This appointment is over');
+  }
+  if (seen && startsAt.getTime() !== new Date(seen).getTime()) {
+    throw new AppError(409, 'appointment_moved', 'The appointment has another time now');
   }
   return row;
 }
@@ -107,7 +127,7 @@ export function appointmentLinkRouter(deps: AppDeps): Router {
   const limit = limiter({ windowMinutes: 15, limit: 60 });
 
   const withAppointment = async <T>(
-    token: string,
+    { token, startsAt }: { token: string; startsAt?: string },
     run: (tx: Transaction, row: Loaded) => Promise<T>,
   ): Promise<T> => {
     const found = await db.execute<{ tenant_id: string; appointment_id: string }>(
@@ -116,18 +136,18 @@ export function appointmentLinkRouter(deps: AppDeps): Router {
     const target = found.rows[0];
     if (!target) throw invalid();
     return withContext(db, { tenantId: target.tenant_id }, async (tx) =>
-      run(tx, await load(tx, target.appointment_id)),
+      run(tx, await load(tx, target.appointment_id, startsAt)),
     );
   };
 
   router.post('/appointment-link/lookup', limit, async (req, res) => {
     const { token } = ackBodySchema.parse(req.body);
-    res.json(await withAppointment(token, async (_tx, row) => summary(row)));
+    res.json(await withAppointment({ token }, async (_tx, row) => summary(row)));
   });
 
   router.post('/appointment-link/cancel', limit, async (req, res) => {
-    const { token } = ackBodySchema.parse(req.body);
-    const { row, queued } = await withAppointment(token, async (tx, current) => {
+    const body = appointmentAnswerSchema.parse(req.body);
+    const { row, queued } = await withAppointment(body, async (tx, current) => {
       const { appointment, lead } = current;
       if (appointment.status === 'cancelled') return { row: current, queued: [] };
       const [updated] = await tx
@@ -155,8 +175,9 @@ export function appointmentLinkRouter(deps: AppDeps): Router {
   });
 
   router.post('/appointment-link/reschedule', limit, async (req, res) => {
-    const { token, day, timeWindow, message } = rescheduleBodySchema.parse(req.body);
-    const { row, queued } = await withAppointment(token, async (tx, current) => {
+    const body = rescheduleBodySchema.parse(req.body);
+    const { day, timeWindow, message } = body;
+    const { row, queued } = await withAppointment(body, async (tx, current) => {
       const { appointment, lead } = current;
       if (appointment.status === 'cancelled') {
         throw new AppError(409, 'appointment_cancelled', 'This appointment is cancelled');
@@ -172,6 +193,25 @@ export function appointmentLinkRouter(deps: AppDeps): Router {
       ) {
         return { row: current, queued: [] };
       }
+      const wishes = await tx.$count(
+        leadEvents,
+        and(
+          eq(leadEvents.leadId, lead.id),
+          eq(leadEvents.type, 'appointment_reschedule_requested'),
+          sql`${leadEvents.data}->>'appointmentId' = ${appointment.id}`,
+        ),
+      );
+      if (wishes >= MAX_WISHES) throw new AppError(429, 'too_many_requests', 'Too many requests');
+      // A message that is still waiting will carry the new wish.
+      const waiting = await tx.$count(
+        notifications,
+        and(
+          eq(notifications.appointmentId, appointment.id),
+          eq(notifications.kind, 'customer_reschedule'),
+          eq(notifications.status, 'queued'),
+          eq(notifications.attempts, 0),
+        ),
+      );
       const [updated] = await tx
         .update(appointments)
         .set({
@@ -190,7 +230,7 @@ export function appointmentLinkRouter(deps: AppDeps): Router {
       });
       return {
         row: { ...current, appointment: updated! },
-        queued: await queueStaffMessages(tx, current, 'customer_reschedule'),
+        queued: waiting ? [] : await queueStaffMessages(tx, current, 'customer_reschedule'),
       };
     });
     await sendQueued(deps, row.lead.tenantId, queued);
