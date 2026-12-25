@@ -9,6 +9,7 @@ import {
 import type {
   AppointmentBody,
   CreateInvitationBody,
+  FollowUpBody,
   FormBody,
   LeadStatus,
   Locale,
@@ -17,6 +18,7 @@ import type {
   SaleImportBody,
   StaffLeadBody,
   UpdateAppointmentBody,
+  UpdateFollowUpBody,
   UpdateLeadBody,
   UpdateProfileBody,
   WebhookBody,
@@ -27,6 +29,7 @@ import { meKey } from './queryClient';
 import type {
   AckSummary,
   CalendarAppointment,
+  FollowUpList,
   LeadBoard,
   LeadDetail,
   LeadsPage,
@@ -67,6 +70,7 @@ export const keys = {
   leads: ['leads'] as const,
   lead: (id: string) => ['leads', 'detail', id] as const,
   appointments: ['appointments'] as const,
+  followUps: ['follow-ups'] as const,
 };
 
 // --- Session -------------------------------------------------------------------
@@ -514,6 +518,7 @@ function useLeadMutation<V>(id: string, fn: (vars: V) => Promise<LeadDetail>) {
         predicate: (q) => q.queryKey[1] !== 'detail',
       });
       void client.invalidateQueries({ queryKey: keys.appointments });
+      void client.invalidateQueries({ queryKey: keys.followUps });
     },
   });
 }
@@ -585,6 +590,7 @@ export function useMoveLead() {
     onSettled: (detail, _err, { id }) => {
       if (detail) client.setQueryData(keys.lead(id), detail);
       void client.invalidateQueries({ queryKey: keys.leads });
+      void client.invalidateQueries({ queryKey: keys.followUps });
     },
   });
 }
@@ -597,6 +603,7 @@ export function useDeleteLead() {
       client.removeQueries({ queryKey: keys.lead(id) });
       void client.invalidateQueries({ queryKey: keys.leads });
       void client.invalidateQueries({ queryKey: keys.appointments });
+      void client.invalidateQueries({ queryKey: keys.followUps });
     },
   });
 }
@@ -649,6 +656,52 @@ export function useCreateAppointment() {
 export function useUpdateAppointment() {
   return useAppointmentMutation(({ id, ...body }: UpdateAppointmentBody & { id: string }) =>
     api(`/appointments/${id}`, { method: 'PATCH', body }),
+  );
+}
+
+// --- Follow-ups --------------------------------------------------------------------------
+
+export function useFollowUps(search: string) {
+  return useQuery({
+    queryKey: [...keys.followUps, 'list', search],
+    queryFn: ({ signal }) => api<FollowUpList>(`/follow-ups?${search}`, { signal }),
+    placeholderData: keepPreviousData,
+    refetchInterval: 60_000,
+  });
+}
+
+/** Due for the signed-in user or for nobody in particular; shown in the navigation. */
+export function useDueFollowUps(enabled: boolean) {
+  return useQuery({
+    queryKey: [...keys.followUps, 'due'],
+    queryFn: async () => (await api<{ due: number }>('/follow-ups/due')).due,
+    refetchInterval: 60_000,
+    enabled,
+  });
+}
+
+/** Members who may be responsible for this request's follow-up. */
+export function useFollowUpAssignees(leadId: string) {
+  return useQuery({
+    queryKey: [...keys.followUps, 'assignees', leadId],
+    queryFn: async () =>
+      (
+        await api<{ assignees: Array<{ id: string; name: string }> }>(
+          `/follow-ups/assignees?leadId=${leadId}`,
+        )
+      ).assignees,
+  });
+}
+
+export function useCreateFollowUp(leadId: string) {
+  return useLeadMutation(leadId, (body: Omit<FollowUpBody, 'leadId'>) =>
+    api<LeadDetail>('/follow-ups', { method: 'POST', body: { leadId, ...body } }),
+  );
+}
+
+export function useUpdateFollowUp(leadId: string) {
+  return useLeadMutation(leadId, ({ id, ...body }: UpdateFollowUpBody & { id: string }) =>
+    api<LeadDetail>(`/follow-ups/${id}`, { method: 'PATCH', body }),
   );
 }
 

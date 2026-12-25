@@ -17,6 +17,7 @@ import { Roles } from './routes/settings/Roles';
 import { Users } from './routes/settings/Users';
 import { NotFound } from './routes/status';
 import { Appointments } from './routes/workspace/appointments/Appointments';
+import { FollowUps } from './routes/workspace/followups/FollowUps';
 import { Home } from './routes/workspace/Home';
 import { Leads } from './routes/workspace/leads/Leads';
 import { Overview } from './routes/workspace/overview/Overview';
@@ -59,7 +60,7 @@ export const routes: RouteObject[] = [
           guarded('leads', <Leads />),
           guarded('appointments', <Appointments />),
           guarded('sales', <Sales />),
-          guarded('followups', <ModulePlaceholder id="followups" />),
+          guarded('followups', <FollowUps />),
           guarded('reports', <ModulePlaceholder id="reports" />),
           guarded('locations', <Locations />),
           guarded('users', <Users />),

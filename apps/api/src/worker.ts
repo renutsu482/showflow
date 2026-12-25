@@ -4,6 +4,7 @@
  */
 import { createDb } from './db/client.js';
 import { parseEnv, warnAboutInsecureKey } from './env.js';
+import { queueFollowUpDigests, sendFollowUpDigest } from './jobs/follow-up-digest.js';
 import {
   dispatchLead,
   escalateLead,
@@ -70,9 +71,11 @@ await work(QUEUES.dispatch, (data) => dispatchLead(deps, data));
 await work(QUEUES.escalate, (data) => escalateLead(deps, data));
 await work(QUEUES.send, (data) => sendNotification(deps, data));
 await work(QUEUES.webhook, (data) => deliverWebhook(deps, data));
+await work(QUEUES.followUpDigest, (data) => sendFollowUpDigest(deps, data));
 await work(QUEUES.sweep, async () => {
   const queued = await sweep(deps);
   if (queued > 0) logger.warn({ queued }, 'sweep queued overdue jobs');
+  await queueFollowUpDigests(deps);
 });
 await boss.schedule(QUEUES.sweep, '* * * * *');
 

@@ -334,7 +334,9 @@
       "sales.imported": "Verkäufe importiert",
       "sales.import_undone": "Verkaufsimport rückgängig gemacht",
       "sale.reviewed": "Verkauf geprüft",
-      "sales.webhook_key_created": "Webhook-Schlüssel für Verkäufe erstellt"
+      "sales.webhook_key_created": "Webhook-Schlüssel für Verkäufe erstellt",
+      "follow_up.created": "Wiedervorlage geplant",
+      "follow_up.updated": "Wiedervorlage geändert"
     },
     "entities": {
       "invitation": "Einladung",
@@ -347,7 +349,8 @@
       "appointment": "Termin",
       "webhook": "Webhook",
       "sale_import": "Verkaufsimport",
-      "sale": "Verkauf"
+      "sale": "Verkauf",
+      "follow_up": "Wiedervorlage"
     },
     "noMatchTitle": "Keine passenden Einträge",
     "noMatchDescription": "Für diese Filter gibt es keine Einträge.",
@@ -783,7 +786,10 @@
     "message": "{{kind}} per {{channel}} an {{who}}",
     "customer": "Kundin/Kunde",
     "noteHidden": "Notiz (ausgeblendet)",
-    "createdStaff": "Erfasst von {{who}}"
+    "createdStaff": "Erfasst von {{who}}",
+    "follow_up_created": "Wiedervorlage geplant für {{day}}",
+    "follow_up_updated": "Wiedervorlage geändert: {{day}}",
+    "follow_up_done": "Wiedervorlage erledigt (fällig am {{day}})"
   },
   "leads": {
     "table": "Anfragen",
@@ -863,7 +869,8 @@
       "timeline": "Verlauf",
       "privacy": "Datenschutz",
       "answers": "Angaben aus dem Formular",
-      "sales": "Verkäufe"
+      "sales": "Verkäufe",
+      "followUps": "Wiedervorlage"
     },
     "consentGiven": "Erteilt",
     "consentNotGiven": "Nicht erteilt",
@@ -1077,5 +1084,49 @@
     "phone": "Telefon",
     "showroom": "Showroom",
     "referral": "Empfehlung"
+  },
+  "followUps": {
+    "due": "Fällig",
+    "day": "Tag",
+    "time": "Uhrzeit",
+    "assignee": "Zuständig",
+    "nobody": "Niemand",
+    "note": "Notiz",
+    "noteHint": "Nur intern sichtbar.",
+    "plan": "Wiedervorlage planen",
+    "newTitle": "Wiedervorlage planen",
+    "editTitle": "Wiedervorlage ändern",
+    "edit": "Ändern",
+    "editFor": "Wiedervorlage für {{name}} ändern",
+    "done": "Erledigt",
+    "doneFor": "Wiedervorlage für {{name}} erledigt",
+    "actions": "Aktionen",
+    "mine": "Nur meine",
+    "allLocations": "Alle Filialen",
+    "shortcuts": "Schnellauswahl",
+    "in": {
+      "tomorrow": "Morgen",
+      "threeDays": "In 3 Tagen",
+      "week": "In 1 Woche"
+    },
+    "groups": {
+      "overdue": "Überfällig",
+      "today": "Heute",
+      "upcoming": "Demnächst"
+    },
+    "status": {
+      "done": "Erledigt",
+      "cancelled": "Geschlossen"
+    },
+    "none": "Keine Wiedervorlage geplant.",
+    "suggest": "Der Besuch hat stattgefunden. Planen Sie, wann Sie sich wieder melden.",
+    "emptyFiltered": "Für diese Filter gibt es keine Wiedervorlagen.",
+    "truncated": "Es werden die nächsten {{shown}} von {{total}} Wiedervorlagen angezeigt. Grenzen Sie die Liste mit den Filtern ein.",
+    "inPast": "Der Tag liegt in der Vergangenheit.",
+    "exists": "Für diese Anfrage gibt es bereits eine offene Wiedervorlage. Bitte laden Sie die Seite neu.",
+    "closed": "Diese Wiedervorlage wurde bereits geschlossen. Bitte laden Sie die Seite neu.",
+    "invalidAssignee": "Diese Person hat keinen Zugriff auf die Anfrage.",
+    "dueCount_one": "{{count}} fällig",
+    "dueCount_other": "{{count}} fällig"
   }
 }

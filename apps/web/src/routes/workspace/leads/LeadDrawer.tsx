@@ -1,8 +1,16 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
-import { IconCalendarPlus, IconDots, IconDownload, IconTrash } from '@tabler/icons-react';
 import {
+  IconBellPlus,
+  IconCalendarPlus,
+  IconCheck,
+  IconDots,
+  IconDownload,
+  IconTrash,
+} from '@tabler/icons-react';
+import {
+  canSeeFollowUps,
   LEAD_STATUSES,
   type AppointmentStatus,
   type LeadAnswer,
@@ -28,6 +36,7 @@ import {
   useDeleteLead,
   useLead,
   useUpdateAppointment,
+  useUpdateFollowUp,
   useUpdateLead,
 } from '../../../api/hooks';
 import type {
@@ -37,10 +46,13 @@ import type {
   LeadNotification,
   Location,
 } from '../../../api/types';
+import { can } from '../../../auth/access';
+import { useSession } from '../../../auth/guards';
 import { ConfirmDialog } from '../../../components/ConfirmDialog';
 import { errorMessage } from '../../../components/errors';
 import { formatCurrency, formatDate, formatDateTime, formatNumber } from '../../../i18n/format';
 import { isoTime } from '../../../lib/zoned';
+import { FollowUpDialog } from '../followups/FollowUpDialog';
 import { AppointmentDialog } from './AppointmentDialog';
 import { AckBadge, ChannelLabel, LeadStatusChip, PreferredTime } from './LeadBits';
 import styles from './leads.module.css';
@@ -116,6 +128,12 @@ function eventText(t: TFunction, event: LeadEvent, locations: Location[]): strin
     case 'appointment_cancelled':
       return t(`timeline.${event.type}`, {
         time: typeof d.startsAt === 'string' ? formatDateTime(d.startsAt) : '',
+      });
+    case 'follow_up_created':
+    case 'follow_up_updated':
+    case 'follow_up_done':
+      return t(`timeline.${event.type}`, {
+        day: typeof d.dueOn === 'string' ? formatDate(d.dueOn) : '',
       });
     default:
       return t(`timeline.${event.type}`, { defaultValue: event.type });
@@ -468,6 +486,8 @@ function LeadBody({
         )}
       </Section>
 
+      <FollowUpSection detail={detail} />
+
       {detail.sales.length > 0 && (
         <Section title={t('leads.sections.sales')}>
           <ul className={styles.list}>
@@ -672,6 +692,91 @@ function LeadBody({
         }
       />
     </div>
+  );
+}
+
+/** The open follow-up with its actions, then the finished ones. */
+function FollowUpSection({ detail }: { detail: LeadDetail }) {
+  const { t } = useTranslation();
+  const me = useSession();
+  const { lead, followUps } = detail;
+  const update = useUpdateFollowUp(lead.id);
+  const [dialog, setDialog] = useState<'new' | 'edit' | null>(null);
+  if (!me.role || !canSeeFollowUps(me.role)) return null;
+  const editable = can(me, ['followups', 'edit']);
+  const open = followUps.find((f) => f.status === 'open');
+
+  return (
+    <Section
+      title={t('leads.sections.followUps')}
+      action={
+        editable &&
+        !open && (
+          <Button size="sm" icon={<IconBellPlus size={14} />} onClick={() => setDialog('new')}>
+            {t('followUps.plan')}
+          </Button>
+        )
+      }
+    >
+      {update.isError && (
+        <Alert tone="error">
+          {errorMessage(t, update.error, { follow_up_closed: t('followUps.closed') })}
+        </Alert>
+      )}
+      {!open && lead.status === 'visited' ? (
+        <p className={styles.hint}>{t('followUps.suggest')}</p>
+      ) : (
+        followUps.length === 0 && <p className={styles.muted}>{t('followUps.none')}</p>
+      )}
+      {followUps.length > 0 && (
+        <ul className={styles.list}>
+          {followUps.map((f) => (
+            <li key={f.id} className={styles.listItem}>
+              <div>
+                <div>
+                  {formatDate(f.dueOn)}
+                  {f.dueTime ? `, ${f.dueTime}` : ''}
+                </div>
+                <div className={styles.muted}>
+                  {f.assigneeName ?? t('followUps.nobody')}
+                  {f.note ? ` · ${f.note}` : ''}
+                </div>
+              </div>
+              <span className={styles.listEnd}>
+                {f.status !== 'open' ? (
+                  <Badge tone={f.status === 'done' ? 'accent' : 'neutral'}>
+                    {t(`followUps.status.${f.status}`)}
+                  </Badge>
+                ) : (
+                  editable && (
+                    <>
+                      <Button size="sm" onClick={() => setDialog('edit')}>
+                        {t('followUps.edit')}
+                      </Button>
+                      <Button
+                        size="sm"
+                        icon={<IconCheck size={14} />}
+                        loading={update.isPending}
+                        onClick={() => update.mutate({ id: f.id, status: 'done' })}
+                      >
+                        {t('followUps.done')}
+                      </Button>
+                    </>
+                  )
+                )}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {dialog && (
+        <FollowUpDialog
+          lead={lead}
+          followUp={dialog === 'edit' ? open : undefined}
+          onClose={() => setDialog(null)}
+        />
+      )}
+    </Section>
   );
 }
 

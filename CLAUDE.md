@@ -63,7 +63,8 @@ There is no "first to respond wins" mechanism.
 - Phase 9 – Sales import: sales from CSV or webhook, matched to requests, revenue in the overview.
 - Phase 10 – Going live (approved 2026-12-25): production images, real SMS, backups, monitoring, setup guide.
 - Phase 11 – Requests entered by staff (approved 2026-12-25): customers who phone or walk in are recorded as requests.
-- Later (do NOT start): follow-up alerts, reminders, reports, simple form builder, Google Ads offline conversions, Meta Conversions API, OAuth ad-account linking, billing.
+- Phase 12 – Follow-ups (approved 2026-12-25): reminders to get back to a customer, with a morning email.
+- Later (do NOT start): reminders to customers, reports, simple form builder, Google Ads offline conversions, Meta Conversions API, OAuth ad-account linking, billing.
 
 ## Change log
 What was changed after phase 6, by area. The commit messages have the full detail.
@@ -167,3 +168,13 @@ Approved by the user on 2026-12-25. Design and plan: `docs/superpowers/specs/202
 - The dialog was looked at in a desktop browser with the real API on 2026-12-25. Not tested: a real phone, Safari, Firefox.
 - **Open for the user:** a lawyer should say how the privacy information (Art. 13 DSGVO) reaches customers who phone or walk in.
 - Deploy note: run `pnpm db:migrate` (`0018` only adds a column).
+
+### Phase 12: follow-ups (done)
+Approved by the user on 2026-12-25 with the recommended answers (one morning email, no SMS; only suggested after a visit; managers see all). Design: `docs/superpowers/specs/2026-12-25-follow-ups-design.md`. Branch `phase-12-followups`.
+
+- **Done:**
+  - Table `follow_ups` (migration `0019_follow_ups.sql`), at most one open per request. Routes in `apps/api/src/modules/follow-ups.ts` (`/follow-ups`, `/follow-ups/due`, `/follow-ups/assignees`), rules in `leads/follow-ups.ts`, body in `packages/shared/src/follow-ups.ts`. Roles need follow-ups and requests (`canSeeFollowUps`).
+  - A sale, a cancelled request or erasure closes the open follow-up; erasure also clears the note. A follow-up whose person left, or may not see the new branch, has nobody responsible and counts for everyone who may see it.
+  - Morning email with numbers only (`jobs/follow-up-digest.ts`), between 7 and 9 o'clock Berlin time, once per member and day (`memberships.follow_up_digest_on`), found by the sweep.
+  - Page "Wiedervorlagen" (`apps/web/src/routes/workspace/followups/`), a section in the request drawer, and the number of due follow-ups in the navigation.
+- Deploy note: run `pnpm db:migrate` (`0019` adds a table, a column, a function and a job queue), then restart API and worker.

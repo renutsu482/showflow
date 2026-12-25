@@ -10,6 +10,7 @@ import type {
   AppointmentStatus,
   ChannelType,
   ConsentKind,
+  FollowUpStatus,
   FormDesign,
   FormField,
   FormMail,
@@ -156,6 +157,8 @@ export const memberships = pgTable(
     roleId: uuid()
       .notNull()
       .references(() => roles.id, { onDelete: 'restrict' }),
+    /** Last day the morning email about due follow-ups was handled. */
+    followUpDigestOn: date(),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
@@ -568,6 +571,41 @@ export const notifications = pgTable(
     ),
     check('notifications_channel', sql`${t.channel} in ('email', 'sms')`),
     check('notifications_status', sql`${t.status} in ('queued', 'sent', 'failed', 'cancelled')`),
+  ],
+);
+
+/** A reminder to get back to the customer of a request; at most one is open per request. */
+export const followUps = pgTable(
+  'follow_ups',
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    tenantId: uuid()
+      .notNull()
+      .references(() => tenants.id, { onDelete: 'cascade' }),
+    leadId: uuid()
+      .notNull()
+      .references(() => leads.id, { onDelete: 'cascade' }),
+    dueOn: date().notNull(),
+    /** Local time of the branch, HH:mm. */
+    dueTime: text(),
+    note: text(),
+    /** Null: the person left or may no longer see the request. */
+    assigneeUserId: uuid().references(() => users.id, { onDelete: 'set null' }),
+    status: text().$type<FollowUpStatus>().notNull().default('open'),
+    closedAt: timestamp({ withTimezone: true }),
+    createdByUserId: uuid().references(() => users.id, { onDelete: 'set null' }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    uniqueIndex('follow_ups_one_open')
+      .on(t.leadId)
+      .where(sql`${t.status} = 'open'`),
+    index('follow_ups_due')
+      .on(t.tenantId, t.assigneeUserId, t.dueOn)
+      .where(sql`${t.status} = 'open'`),
+    index().on(t.leadId),
+    check('follow_ups_status', sql`${t.status} in ('open', 'done', 'cancelled')`),
   ],
 );
 

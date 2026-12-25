@@ -1,4 +1,9 @@
-import { CUSTOMER_NOTIFICATION_KINDS, LEAD_STATUS_RANK, type LeadStatus } from '@showflow/shared';
+import {
+  canSeeFollowUps,
+  CUSTOMER_NOTIFICATION_KINDS,
+  LEAD_STATUS_RANK,
+  type LeadStatus,
+} from '@showflow/shared';
 import { and, asc, desc, eq, inArray, isNull, type SQL, sql } from 'drizzle-orm';
 
 import type { AnyPgColumn } from 'drizzle-orm/pg-core';
@@ -6,6 +11,7 @@ import type { AnyPgColumn } from 'drizzle-orm/pg-core';
 import type { Transaction } from '../db/client.js';
 import {
   appointments,
+  followUps,
   leadConsents,
   leadEvents,
   leads,
@@ -200,6 +206,23 @@ export async function leadDetail(tx: Transaction, ctx: TenantContext, id: string
     .where(eq(appointments.leadId, lead.id))
     .orderBy(desc(appointments.startsAt));
 
+  const planned = canSeeFollowUps(ctx.role)
+    ? await tx
+        .select({
+          id: followUps.id,
+          dueOn: followUps.dueOn,
+          dueTime: followUps.dueTime,
+          note: followUps.note,
+          status: followUps.status,
+          assigneeUserId: followUps.assigneeUserId,
+          assigneeName: users.name,
+        })
+        .from(followUps)
+        .leftJoin(users, eq(users.id, followUps.assigneeUserId))
+        .where(eq(followUps.leadId, lead.id))
+        .orderBy(desc(followUps.createdAt))
+    : [];
+
   const bought = await tx
     .select({
       id: sales.id,
@@ -265,6 +288,7 @@ export async function leadDetail(tx: Transaction, ctx: TenantContext, id: string
       recipient: CUSTOMER_NOTIFICATION_KINDS.includes(n.kind) ? 'customer' : 'staff',
     })),
     appointments: leadAppointments,
+    followUps: ctx.role.piiAccess ? planned : planned.map((f) => ({ ...f, note: null })),
     // Amounts are business numbers; an order number leads to the customer.
     sales: bought.map(({ erased, orderNo, ...sale }) => ({
       ...sale,

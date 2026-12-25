@@ -55,6 +55,7 @@ const DETAIL: LeadDetail = {
   ],
   notifications: [],
   appointments: [],
+  followUps: [],
 };
 
 const page = (leads: LeadListItem[]) => ({ leads, total: leads.length, page: 1, pageSize: 50 });

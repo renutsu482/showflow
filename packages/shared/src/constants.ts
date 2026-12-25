@@ -338,6 +338,8 @@ export const AUDIT_ACTIONS = [
   'lead.anonymized',
   'appointment.created',
   'appointment.updated',
+  'follow_up.created',
+  'follow_up.updated',
   'sales.imported',
   'sales.import_undone',
   'sale.reviewed',
@@ -385,6 +387,10 @@ export const TIME_WINDOW_HOURS: Record<TimeWindow, readonly [number, number]> = 
   afternoon: [14, 17],
   evening: [17, 20],
 };
+
+/** `cancelled`: closed without being done, e.g. because the request was sold or cancelled. */
+export const FOLLOW_UP_STATUSES = ['open', 'done', 'cancelled'] as const;
+export type FollowUpStatus = (typeof FOLLOW_UP_STATUSES)[number];
 
 export const APPOINTMENT_STATUSES = ['scheduled', 'completed', 'no_show', 'cancelled'] as const;
 export type AppointmentStatus = (typeof APPOINTMENT_STATUSES)[number];

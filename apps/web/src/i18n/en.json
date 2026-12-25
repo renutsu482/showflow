@@ -334,7 +334,9 @@
       "sales.imported": "Sales imported",
       "sales.import_undone": "Sales import undone",
       "sale.reviewed": "Sale reviewed",
-      "sales.webhook_key_created": "Sales webhook key created"
+      "sales.webhook_key_created": "Sales webhook key created",
+      "follow_up.created": "Follow-up planned",
+      "follow_up.updated": "Follow-up changed"
     },
     "entities": {
       "invitation": "Invitation",
@@ -347,7 +349,8 @@
       "appointment": "Appointment",
       "webhook": "Webhook",
       "sale_import": "Sales import",
-      "sale": "Sale"
+      "sale": "Sale",
+      "follow_up": "Follow-up"
     },
     "noMatchTitle": "No matching entries",
     "noMatchDescription": "There are no entries for these filters.",
@@ -783,7 +786,10 @@
     "message": "{{kind}} by {{channel}} to {{who}}",
     "customer": "customer",
     "noteHidden": "Note (hidden)",
-    "createdStaff": "Entered by {{who}}"
+    "createdStaff": "Entered by {{who}}",
+    "follow_up_created": "Follow-up planned for {{day}}",
+    "follow_up_updated": "Follow-up changed: {{day}}",
+    "follow_up_done": "Follow-up done (due on {{day}})"
   },
   "leads": {
     "table": "Requests",
@@ -863,7 +869,8 @@
       "timeline": "History",
       "privacy": "Privacy",
       "answers": "Answers from the form",
-      "sales": "Sales"
+      "sales": "Sales",
+      "followUps": "Follow-up"
     },
     "consentGiven": "Given",
     "consentNotGiven": "Not given",
@@ -1077,5 +1084,49 @@
     "phone": "Phone",
     "showroom": "Showroom",
     "referral": "Recommendation"
+  },
+  "followUps": {
+    "due": "Due",
+    "day": "Day",
+    "time": "Time",
+    "assignee": "Responsible",
+    "nobody": "Nobody",
+    "note": "Note",
+    "noteHint": "Internal only.",
+    "plan": "Plan follow-up",
+    "newTitle": "Plan follow-up",
+    "editTitle": "Change follow-up",
+    "edit": "Change",
+    "editFor": "Change follow-up for {{name}}",
+    "done": "Done",
+    "doneFor": "Follow-up for {{name}} done",
+    "actions": "Actions",
+    "mine": "Only mine",
+    "allLocations": "All branches",
+    "shortcuts": "Quick choice",
+    "in": {
+      "tomorrow": "Tomorrow",
+      "threeDays": "In 3 days",
+      "week": "In 1 week"
+    },
+    "groups": {
+      "overdue": "Overdue",
+      "today": "Today",
+      "upcoming": "Upcoming"
+    },
+    "status": {
+      "done": "Done",
+      "cancelled": "Closed"
+    },
+    "none": "No follow-up planned.",
+    "suggest": "The visit took place. Plan when to get back to the customer.",
+    "emptyFiltered": "There are no follow-ups for these filters.",
+    "truncated": "Showing the next {{shown}} of {{total}} follow-ups. Use the filters to narrow the list.",
+    "inPast": "The day is in the past.",
+    "exists": "This request already has an open follow-up. Please reload the page.",
+    "closed": "This follow-up is already closed. Please reload the page.",
+    "invalidAssignee": "This person has no access to the request.",
+    "dueCount_one": "{{count}} due",
+    "dueCount_other": "{{count}} due"
   }
 }

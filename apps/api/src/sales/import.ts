@@ -16,6 +16,7 @@ import {
   type SaleImportCounts,
   type SaleValues,
 } from '../db/schema.js';
+import { closeFollowUps } from '../leads/follow-ups.js';
 import { conflict, notFound } from '../lib/errors.js';
 import { toE164 } from '../widget/intake.js';
 import { matchSale, matchWindow, type Candidate } from './match.js';
@@ -187,6 +188,7 @@ async function settleLeads(
   const toSale = rows.filter((r) => stillSold.has(r.id) && gained.has(r.id) && r.status !== 'sale');
   for (const lead of toSale) move(lead.id, lead.status, 'sale');
   for (const part of chunks(toSale.map((r) => r.id))) {
+    await closeFollowUps(tx, actor.tenantId, part);
     await tx.update(leads).set({ status: 'sale' }).where(inArray(leads.id, part));
   }
 

@@ -99,6 +99,7 @@ const DETAIL: LeadDetail = {
     },
   ],
   appointments: [],
+  followUps: [],
 };
 
 const page = (leads: LeadListItem[]) => ({ leads, total: leads.length, page: 1, pageSize: 50 });
@@ -234,6 +235,48 @@ describe('leads workspace', () => {
         notifyCustomer: true,
       }),
     );
+  });
+
+  it('suggests a follow-up after the visit and plans it', async () => {
+    const visited = { ...DETAIL, lead: { ...DETAIL.lead, status: 'visited' as const } };
+    const { calls } = mockApi({
+      'GET /auth/me': ok(makeMe('owner')),
+      'GET /locations': ok({ locations: LOCATIONS }),
+      'GET /leads': ok(page([ANNA])),
+      'GET /leads/lead-anna': ok(visited),
+      'GET /follow-ups/assignees': ok({ assignees: [{ id: 'u-jonas', name: 'Jonas Weber' }] }),
+      'POST /follow-ups': (body) => ({
+        status: 201,
+        body: {
+          ...visited,
+          followUps: [
+            {
+              id: 'f1',
+              dueTime: null,
+              assigneeName: 'Jonas Weber',
+              status: 'open',
+              ...(body as object),
+            },
+          ],
+        },
+      }),
+    });
+    const user = userEvent.setup();
+    renderApp('/leads?lead=lead-anna');
+    const drawer = await screen.findByRole('dialog', { name: /Anna Schmidt/ });
+    expect(within(drawer).getByText(/Der Besuch hat stattgefunden/)).toBeInTheDocument();
+    await user.click(within(drawer).getByRole('button', { name: 'Wiedervorlage planen' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Wiedervorlage planen' });
+    await user.type(within(dialog).getByLabelText(/Notiz/), 'Angebot nachfassen');
+    await user.click(within(dialog).getByRole('button', { name: 'Wiedervorlage planen' }));
+
+    expect(await within(drawer).findByText(/Jonas Weber · Angebot nachfassen/)).toBeInTheDocument();
+    expect(within(drawer).queryByText(/Der Besuch hat stattgefunden/)).toBeNull();
+    expect(calls.find((c) => c.method === 'POST')?.body).toMatchObject({
+      leadId: 'lead-anna',
+      note: 'Angebot nachfassen',
+      assigneeUserId: 'u-jonas',
+    });
   });
 
   it('shows the board by status', async () => {

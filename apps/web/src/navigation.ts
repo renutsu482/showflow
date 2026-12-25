@@ -16,7 +16,7 @@ import {
 
 import type { Me } from './api/types';
 import { can, type AccessRule } from './auth/access';
-import { canImportSales } from '@showflow/shared';
+import { canImportSales, canSeeFollowUps } from '@showflow/shared';
 
 export interface NavItem {
   id: string;
@@ -72,6 +72,7 @@ export const NAV_ITEMS: NavItem[] = [
     icon: IconBellRinging,
     section: 'workspace',
     access: [['followups', 'view']],
+    allow: canSeeFollowUps,
   },
   {
     id: 'reports',

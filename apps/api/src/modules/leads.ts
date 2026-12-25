@@ -29,6 +29,7 @@ import { writeAudit } from '../audit/audit.js';
 import { withContext } from '../db/client.js';
 import {
   appointments,
+  followUps,
   leadConsents,
   leadEvents,
   leads,
@@ -38,6 +39,7 @@ import {
   webhookDeliveries,
 } from '../db/schema.js';
 import { QUEUES } from '../jobs/queue.js';
+import { closeFollowUps, releaseFollowUp } from '../leads/follow-ups.js';
 import {
   assertLocation,
   findLead,
@@ -299,6 +301,9 @@ export function leadsRouter(deps: AppDeps): Router {
 
       if (body.status && body.status !== lead.status) {
         changes.status = body.status;
+        if (body.status === 'sale' || body.status === 'cancelled') {
+          await closeFollowUps(tx, ctx.tenantId, [lead.id]);
+        }
         audit.status = { from: lead.status, to: body.status };
         await tx.insert(leadEvents).values({
           tenantId: ctx.tenantId,
@@ -317,6 +322,7 @@ export function leadsRouter(deps: AppDeps): Router {
         assertLocation(ctx, body.locationId);
         await findLocation(tx, ctx, body.locationId);
         changes.locationId = body.locationId;
+        await releaseFollowUp(tx, ctx.tenantId, lead.id, body.locationId);
         audit.locationId = { from: lead.locationId, to: body.locationId };
         await tx.insert(leadEvents).values({
           tenantId: ctx.tenantId,
@@ -459,6 +465,11 @@ export function leadsRouter(deps: AppDeps): Router {
         .from(appointments)
         .where(eq(appointments.leadId, id))
         .orderBy(asc(appointments.startsAt));
+      const planned = await tx
+        .select()
+        .from(followUps)
+        .where(eq(followUps.leadId, id))
+        .orderBy(asc(followUps.createdAt));
       const bought = await tx
         .select({
           orderNo: sales.orderRef,
@@ -485,6 +496,7 @@ export function leadsRouter(deps: AppDeps): Router {
         events: events.map(({ tenantId: _e, ...e }) => e),
         messagesToCustomer: sent,
         appointments: booked.map(({ tenantId: _a, ...a }) => a),
+        followUps: planned.map(({ tenantId: _f, ...f }) => f),
         sales: bought,
       };
     });
@@ -533,6 +545,8 @@ export function leadsRouter(deps: AppDeps): Router {
         .where(eq(leadConsents.leadId, id));
       await eraseSales(tx, ctx.tenantId, id);
       await tx.update(appointments).set({ note: null }).where(eq(appointments.leadId, id));
+      await closeFollowUps(tx, ctx.tenantId, [id]);
+      await tx.update(followUps).set({ note: null }).where(eq(followUps.leadId, id));
       await tx
         .update(notifications)
         .set({ recipientAddress: '', lastError: null })

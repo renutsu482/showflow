@@ -1,0 +1,41 @@
+.shortcuts,
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.shortcuts [aria-pressed='true'] {
+  border-color: var(--color-accent);
+  background: var(--color-accent-tint);
+  color: var(--color-accent);
+}
+
+.actions {
+  flex-wrap: nowrap;
+  justify-content: flex-end;
+}
+
+.page {
+  display: flex;
+  flex-direction: column;
+}
+
+.notice {
+  padding: var(--space-3) var(--space-4) 0;
+}
+
+.group h2 {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  padding: var(--space-4) var(--space-3) var(--space-2);
+  font-size: var(--font-size-md);
+  font-weight: var(--font-weight-semibold);
+}
+
+.link {
+  color: var(--color-text);
+  font-weight: var(--font-weight-medium);
+}

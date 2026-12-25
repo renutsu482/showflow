@@ -102,6 +102,36 @@ export function webhookFailedEmail(params: {
   );
 }
 
+/** Numbers only: names of customers do not belong into an unencrypted email. */
+export function followUpDigestEmail(params: {
+  to: string;
+  locale: Locale;
+  tenantName: string;
+  dueToday: number;
+  overdue: number;
+  url: string;
+}): MailMessage | null {
+  const { dueToday, overdue } = params;
+  const total = dueToday + overdue;
+  if (total === 0) return null;
+  if (params.locale === 'en') {
+    return render(
+      params.to,
+      total === 1 ? '1 follow-up is due' : `${total} follow-ups are due`,
+      [`Due today: ${dueToday}`, ...(overdue > 0 ? [`Overdue: ${overdue}`] : [])],
+      { label: 'Open follow-ups', url: params.url },
+      `You receive this message because you are responsible for follow-ups at ${params.tenantName}.`,
+    );
+  }
+  return render(
+    params.to,
+    total === 1 ? '1 Wiedervorlage ist fällig' : `${total} Wiedervorlagen sind fällig`,
+    [`Heute fällig: ${dueToday}`, ...(overdue > 0 ? [`Überfällig: ${overdue}`] : [])],
+    { label: 'Wiedervorlagen öffnen', url: params.url },
+    `Sie erhalten diese Nachricht, weil Sie bei ${params.tenantName} für Wiedervorlagen zuständig sind.`,
+  );
+}
+
 export function passwordResetEmail(params: {
   to: string;
   locale: Locale;

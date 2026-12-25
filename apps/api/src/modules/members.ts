@@ -4,7 +4,7 @@ import { Router } from 'express';
 
 import { writeAudit } from '../audit/audit.js';
 import { withContext, type Transaction } from '../db/client.js';
-import { memberships, roles, userLocationScopes, users } from '../db/schema.js';
+import { followUps, memberships, roles, userLocationScopes, users } from '../db/schema.js';
 import { conflict, forbidden, notFound } from '../lib/errors.js';
 import { parseId } from '../lib/http.js';
 import { dbContext, requireAuth, requirePermission, tenantContext } from '../middleware/auth.js';
@@ -190,6 +190,16 @@ export function membersRouter(deps: AppDeps): Router {
           throw conflict('last_owner', 'A tenant needs at least one owner');
         }
       }
+      await tx
+        .update(followUps)
+        .set({ assigneeUserId: null })
+        .where(
+          and(
+            eq(followUps.tenantId, ctx.tenantId),
+            eq(followUps.assigneeUserId, current.membership.userId),
+            eq(followUps.status, 'open'),
+          ),
+        );
       await tx
         .delete(memberships)
         .where(and(eq(memberships.tenantId, ctx.tenantId), eq(memberships.id, id)));

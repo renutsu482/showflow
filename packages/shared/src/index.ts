@@ -8,3 +8,4 @@ export * from './schemas.js';
 export * from './overview.js';
 export * from './webhooks.js';
 export * from './sales.js';
+export * from './follow-ups.js';

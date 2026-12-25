@@ -1,5 +1,6 @@
 import type {
   AppointmentStatus,
+  FollowUpStatus,
   ChannelType,
   ConsentKind,
   FormDesign,
@@ -267,6 +268,35 @@ export interface LeadAppointment {
   note: string | null;
 }
 
+export interface LeadFollowUp {
+  id: string;
+  /** YYYY-MM-DD */
+  dueOn: string;
+  /** HH:mm */
+  dueTime: string | null;
+  note: string | null;
+  assigneeUserId: string | null;
+  assigneeName: string | null;
+  status: FollowUpStatus;
+}
+
+export interface FollowUp extends Omit<LeadFollowUp, 'status'> {
+  leadId: string;
+  name: string;
+  email: string;
+  phone: string;
+  leadStatus: LeadStatus;
+  locationId: string | null;
+  locationName: string | null;
+}
+
+export interface FollowUpList {
+  /** Today in Europe/Berlin, as the API counts it. */
+  today: string;
+  total: number;
+  followUps: FollowUp[];
+}
+
 export interface LeadDetail {
   lead: LeadListItem & {
     timezone: string;
@@ -307,6 +337,8 @@ export interface LeadDetail {
     cancelled: boolean;
   }>;
   appointments: LeadAppointment[];
+  /** Newest first; at most one is open. Empty without access to follow-ups. */
+  followUps: LeadFollowUp[];
 }
 
 export interface CalendarAppointment extends LeadAppointment {

@@ -1,8 +1,9 @@
 import { NavLink } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { IconSearch } from '@tabler/icons-react';
-import { Sidebar, SidebarItemContent, SidebarSection, sidebarItemClass } from '@showflow/ui';
+import { Badge, Sidebar, SidebarItemContent, SidebarSection, sidebarItemClass } from '@showflow/ui';
 
+import { useDueFollowUps } from '../api/hooks';
 import { useSession } from '../auth/guards';
 import { visibleNavItems, type NavItem } from '../navigation';
 import { useLayout } from './LayoutContext';
@@ -16,6 +17,7 @@ export function AppSidebar() {
   const me = useSession();
   const { openSearch } = useLayout();
   const items = visibleNavItems(me);
+  const due = useDueFollowUps(items.some((i) => i.id === 'followups')).data ?? 0;
 
   const section = (id: NavItem['section']) => {
     const entries = items.filter((i) => i.section === id);
@@ -32,7 +34,21 @@ export function AppSidebar() {
                 title={label}
                 className={({ isActive }) => sidebarItemClass(isActive)}
               >
-                <SidebarItemContent icon={<Icon size={16} stroke={1.75} />} label={label} />
+                <SidebarItemContent
+                  icon={<Icon size={16} stroke={1.75} />}
+                  label={label}
+                  end={
+                    item.id === 'followups' &&
+                    due > 0 && (
+                      <Badge tone="warning">
+                        <span aria-hidden>{due}</span>
+                        <span className="sf-visually-hidden">
+                          {t('followUps.dueCount', { count: due })}
+                        </span>
+                      </Badge>
+                    )
+                  }
+                />
               </NavLink>
             </li>
           );
