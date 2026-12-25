@@ -1,5 +1,8 @@
 import { z } from 'zod';
 
+import { hasAccess, type Permissions } from './permissions.js';
+import { uuidSchema } from './schemas.js';
+
 /** What the import found out about a sale: its request, none, or a case a user decides. */
 export const SALE_MATCH_STATUSES = ['matched', 'unmatched', 'review'] as const;
 export type SaleMatchStatus = (typeof SALE_MATCH_STATUSES)[number];
@@ -34,6 +37,18 @@ export const saleRowSchema = z.object({
   phone: contact(50),
 });
 export type SaleRow = z.infer<typeof saleRowSchema>;
+
+/** A user's decision about a sale in review; null: none of the requests. */
+export const reviewSaleBodySchema = z.object({ leadId: uuidSchema.nullable() });
+
+/** Importing compares contact data with the requests of all branches. */
+export function canImportSales(role: {
+  permissions: Permissions;
+  piiAccess: boolean;
+  locationScoped: boolean;
+}): boolean {
+  return hasAccess(role.permissions, 'leads', 'edit') && role.piiAccess && !role.locationScoped;
+}
 
 export const saleImportBodySchema = z.object({
   fileName: z

@@ -334,6 +334,9 @@ export const AUDIT_ACTIONS = [
   'lead.anonymized',
   'appointment.created',
   'appointment.updated',
+  'sales.imported',
+  'sales.import_undone',
+  'sale.reviewed',
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 

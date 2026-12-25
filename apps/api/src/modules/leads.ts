@@ -33,6 +33,7 @@ import {
   leads,
   locations,
   notifications,
+  sales,
   webhookDeliveries,
 } from '../db/schema.js';
 import { QUEUES } from '../jobs/queue.js';
@@ -48,6 +49,7 @@ import { forbidden } from '../lib/errors.js';
 import { parseId } from '../lib/http.js';
 import { dbContext, requireAuth, requirePermission, tenantContext } from '../middleware/auth.js';
 import { zonedTime } from '../notify/time.js';
+import { eraseSales } from '../sales/import.js';
 import type { AppDeps, TenantContext } from '../types.js';
 
 /** Day boundaries for date filters; the dashboard and lists use German time. */
@@ -375,6 +377,16 @@ export function leadsRouter(deps: AppDeps): Router {
         .from(appointments)
         .where(eq(appointments.leadId, id))
         .orderBy(asc(appointments.startsAt));
+      const bought = await tx
+        .select({
+          orderNo: sales.orderRef,
+          amountCents: sales.amountCents,
+          soldOn: sales.soldOn,
+          cancelled: sales.cancelled,
+        })
+        .from(sales)
+        .where(and(eq(sales.tenantId, ctx.tenantId), eq(sales.leadId, id)))
+        .orderBy(asc(sales.soldOn));
       await writeAudit(tx, req.auditContext, {
         tenantId: ctx.tenantId,
         actorUserId: ctx.userId,
@@ -391,6 +403,7 @@ export function leadsRouter(deps: AppDeps): Router {
         events: events.map(({ tenantId: _e, ...e }) => e),
         messagesToCustomer: sent,
         appointments: booked.map(({ tenantId: _a, ...a }) => a),
+        sales: bought,
       };
     });
     res.setHeader('Content-Disposition', `attachment; filename="anfrage-${id}.json"`).json(data);
@@ -432,6 +445,7 @@ export function leadsRouter(deps: AppDeps): Router {
         .update(leadConsents)
         .set({ ip: null, userAgent: null })
         .where(eq(leadConsents.leadId, id));
+      await eraseSales(tx, ctx.tenantId, id);
       await tx.update(appointments).set({ note: null }).where(eq(appointments.leadId, id));
       await tx
         .update(notifications)

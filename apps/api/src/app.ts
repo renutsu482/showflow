@@ -22,6 +22,7 @@ import { membersRouter } from './modules/members.js';
 import { rolesRouter } from './modules/roles.js';
 import { formNotificationsRouter } from './modules/form-notifications.js';
 import { formsRouter } from './modules/forms.js';
+import { SALES_IMPORT_PATH, salesRouter } from './modules/sales.js';
 import { webhooksRouter } from './modules/webhooks.js';
 import { widgetRouter } from './modules/widget.js';
 import { healthRouter, readyRouter } from './routes/health.js';
@@ -36,7 +37,9 @@ export function createApp(deps: AppDeps): Express {
 
   app.use(createHttpLogger(deps.logger));
   app.use(helmet());
-  app.use(express.json({ limit: '100kb' }));
+  const json = express.json({ limit: '100kb' });
+  // Sales imports are larger; their route reads the body after checking permissions.
+  app.use((req, res, next) => (req.path === SALES_IMPORT_PATH ? next() : json(req, res, next)));
   app.use(cookieParser());
   app.use(auditContextMiddleware);
 
@@ -61,6 +64,7 @@ export function createApp(deps: AppDeps): Express {
   app.use(leadsRouter(deps));
   app.use(appointmentsRouter(deps));
   app.use(overviewRouter(deps));
+  app.use(salesRouter(deps));
 
   app.use(notFoundHandler);
   app.use(errorHandler);

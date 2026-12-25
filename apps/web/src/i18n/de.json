@@ -327,7 +327,10 @@
       "webhook.created": "Webhook angelegt",
       "webhook.updated": "Webhook geändert",
       "webhook.secret_rotated": "Webhook-Schlüssel erneuert",
-      "webhook.deleted": "Webhook gelöscht"
+      "webhook.deleted": "Webhook gelöscht",
+      "sales.imported": "Verkäufe importiert",
+      "sales.import_undone": "Verkaufsimport rückgängig gemacht",
+      "sale.reviewed": "Verkauf geprüft"
     },
     "entities": {
       "invitation": "Einladung",
@@ -338,7 +341,9 @@
       "form": "Formular",
       "lead": "Anfrage",
       "appointment": "Termin",
-      "webhook": "Webhook"
+      "webhook": "Webhook",
+      "sale_import": "Verkaufsimport",
+      "sale": "Verkauf"
     },
     "noMatchTitle": "Keine passenden Einträge",
     "noMatchDescription": "Für diese Filter gibt es keine Einträge.",
@@ -760,6 +765,7 @@
     "created": "Anfrage eingegangen",
     "status": "Status: {{from}} → {{to}}",
     "statusAuto": "Status automatisch: {{from}} → {{to}}",
+    "saleImport": "Status durch Verkaufsimport: {{from}} → {{to}}",
     "location": "Filiale: {{from}} → {{to}}",
     "acknowledged": "Bestätigt über den Link",
     "acknowledgedApp": "In der App bestätigt",

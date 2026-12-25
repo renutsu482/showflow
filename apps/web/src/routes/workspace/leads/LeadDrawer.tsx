@@ -96,6 +96,11 @@ function eventText(t: TFunction, event: LeadEvent, locations: Location[]): strin
         from: t(`leadStatus.${String(d.from)}`),
         to: t(`leadStatus.${String(d.to)}`),
       });
+    case 'sale_import':
+      return t('timeline.saleImport', {
+        from: t(`leadStatus.${String(d.from)}`),
+        to: t(`leadStatus.${String(d.to)}`),
+      });
     case 'location_changed':
       return t('timeline.location', { from: locationName(d.from), to: locationName(d.to) });
     case 'acknowledged':

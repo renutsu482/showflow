@@ -138,5 +138,9 @@ Part 1 of phase 8 (tasks 1 to 4 of the plan) is on `main` (`01f46f5`). Part 2 (t
 ### Phase 9: sales import (in progress)
 Approved by the user on 2026-12-25 with the recommended answers: customer data from the sales file is not kept, a request may be at most 12 months older than the sale, revenue is net. Design and plan: `docs/superpowers/specs/2026-12-25-sales-import-design.md` and `docs/superpowers/plans/2026-12-25-sales-import.md`. Branch `phase-9-sales-import`; each part goes to `main` once CI is green.
 
-- **Done:** nothing yet. Next is part 1, task 1.
+- **Done:**
+  - Part 1, data and matching (tasks 1 to 3). Rules in `apps/api/src/sales/match.ts`, import, undo, review and erasure in `sales/import.ts`, routes in `modules/sales.ts` (`/sales/imports`, `/sales/imports/:id/undo`, `/sales/review`, `/sales/:id/match`), body in `packages/shared/src/sales.ts`, tables in migration `0016_sales.sql`. There is no screen yet.
+  - A matched request becomes "sale" (timeline entry `sale_import`) and goes back when its last valid sale is cancelled or undone. Exporting a request contains its sales; erasing it turns their order numbers into salted hashes (`modules/leads.ts`).
+- **Next:** part 2, the CSV screen (tasks 4 and 5).
+- Deploy note: run `pnpm db:migrate` (`0016` only adds tables).
 - **Open for the user:** a lawyer should check the DSGVO basis for comparing buyers' contact data with requests.

@@ -22,6 +22,8 @@ import type {
   NotificationKind,
   NotificationStatus,
   Permissions,
+  SaleMatchedBy,
+  SaleMatchStatus,
   SystemRoleKey,
   TimeWindow,
   WebhookDeliveryStatus,
@@ -599,3 +601,103 @@ export const appointments = pgTable(
     check('appointments_time', sql`${t.endsAt} > ${t.startsAt}`),
   ],
 );
+
+// --- Sales ------------------------------------------------------------------
+
+/** What an import changed on a sale; `before` is null for a new one. Never an order number. */
+export interface SaleChange {
+  saleId: string;
+  before: SaleValues | null;
+  /** The import that wrote the values in `before`. */
+  importId: string | null;
+}
+
+export interface SaleValues {
+  amountCents: number;
+  soldOn: string;
+  cancelled: boolean;
+  leadId: string | null;
+  matchStatus: SaleMatchStatus;
+  matchedBy: SaleMatchedBy | null;
+  candidateLeadIds: string[];
+}
+
+export interface SaleImportCounts {
+  total: number;
+  created: number;
+  updated: number;
+  matched: number;
+  unmatched: number;
+  review: number;
+  cancelled: number;
+}
+
+export const saleImports = pgTable(
+  'sale_imports',
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    /** Counts up: imports of one tenant never run at the same time. */
+    number: bigint({ mode: 'number' }).generatedAlwaysAsIdentity(),
+    tenantId: uuid()
+      .notNull()
+      .references(() => tenants.id, { onDelete: 'cascade' }),
+    createdByUserId: uuid().references(() => users.id, { onDelete: 'set null' }),
+    fileName: text(),
+    counts: jsonb().$type<SaleImportCounts>().notNull(),
+    changes: jsonb().$type<SaleChange[]>().notNull().default([]),
+    undoneAt: timestamp({ withTimezone: true }),
+    createdAt: createdAt(),
+  },
+  (t) => [index().on(t.tenantId, t.number)],
+);
+
+/** Orders of the store. Contact data of the buyer is used for matching and never stored. */
+export const sales = pgTable(
+  'sales',
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    tenantId: uuid()
+      .notNull()
+      .references(() => tenants.id, { onDelete: 'cascade' }),
+    /** The order number, or its salted hash once the customer was erased. */
+    orderRef: text().notNull(),
+    erased: boolean().notNull().default(false),
+    /** Net, in euro cents. */
+    amountCents: integer().notNull(),
+    soldOn: date({ mode: 'string' }).notNull(),
+    cancelled: boolean().notNull().default(false),
+    leadId: uuid(),
+    matchStatus: text().$type<SaleMatchStatus>().notNull(),
+    matchedBy: text().$type<SaleMatchedBy>(),
+    /** The requests a user chooses from while the sale is in review. */
+    candidateLeadIds: uuid()
+      .array()
+      .notNull()
+      .default(sql`'{}'::uuid[]`),
+    /** The import that wrote the current values. */
+    importId: uuid().references(() => saleImports.id, { onDelete: 'set null' }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    uniqueIndex().on(t.tenantId, t.orderRef),
+    index().on(t.tenantId, t.leadId),
+    index().on(t.importId),
+    check('sales_match_status', sql`${t.matchStatus} in ('matched', 'unmatched', 'review')`),
+    check('sales_matched_lead', sql`(${t.matchStatus} = 'matched') = (${t.leadId} is not null)`),
+    check(
+      'sales_matched_by',
+      sql`${t.matchedBy} is null or ${t.matchedBy} in ('email', 'phone', 'both', 'user')`,
+    ),
+    check('sales_amount', sql`${t.amountCents} >= 0`),
+  ],
+);
+
+/** One row per tenant; locking it lets only one import run at a time. */
+export const salesKeys = pgTable('sales_keys', {
+  tenantId: uuid()
+    .primaryKey()
+    .references(() => tenants.id, { onDelete: 'cascade' }),
+  /** Random; makes the hashes of erased order numbers useless without the database. */
+  salt: text().notNull(),
+});

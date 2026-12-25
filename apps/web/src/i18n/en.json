@@ -327,7 +327,10 @@
       "webhook.created": "Webhook created",
       "webhook.updated": "Webhook changed",
       "webhook.secret_rotated": "Webhook secret renewed",
-      "webhook.deleted": "Webhook deleted"
+      "webhook.deleted": "Webhook deleted",
+      "sales.imported": "Sales imported",
+      "sales.import_undone": "Sales import undone",
+      "sale.reviewed": "Sale reviewed"
     },
     "entities": {
       "invitation": "Invitation",
@@ -338,7 +341,9 @@
       "form": "Form",
       "lead": "Request",
       "appointment": "Appointment",
-      "webhook": "Webhook"
+      "webhook": "Webhook",
+      "sale_import": "Sales import",
+      "sale": "Sale"
     },
     "noMatchTitle": "No matching entries",
     "noMatchDescription": "There are no entries for these filters.",
@@ -760,6 +765,7 @@
     "created": "Request received",
     "status": "Status: {{from}} → {{to}}",
     "statusAuto": "Status set automatically: {{from}} → {{to}}",
+    "saleImport": "Status by sales import: {{from}} → {{to}}",
     "location": "Branch: {{from}} → {{to}}",
     "acknowledged": "Acknowledged via link",
     "acknowledgedApp": "Acknowledged in the app",
