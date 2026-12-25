@@ -135,11 +135,11 @@ Part 1 of phase 8 (tasks 1 to 4 of the plan) is on `main` (`01f46f5`). Part 2 (t
 - **Not tested yet:** the real API and database in a browser, a real phone, Safari, Firefox. The database tests run only in CI when there is no local Postgres.
 - **On another computer:** Node 26 and pnpm (see "Getting started" in the README), `git clone`, `git switch phase-8-form-builder-design`, `pnpm install`. With Docker the whole app runs locally. The fake API used for looking at the screens was a throwaway script and is not in the repository.
 
-### Phase 9: sales import (in progress)
+### Phase 9: sales import (done)
 Approved by the user on 2026-12-25 with the recommended answers: customer data from the sales file is not kept, a request may be at most 12 months older than the sale, revenue is net. Design and plan: `docs/superpowers/specs/2026-12-25-sales-import-design.md` and `docs/superpowers/plans/2026-12-25-sales-import.md`. Branch `phase-9-sales-import`; each part goes to `main` once CI is green.
 
 - **Done:**
-  - Part 1, data and matching (tasks 1 to 3). Rules in `apps/api/src/sales/match.ts`, import, undo, review and erasure in `sales/import.ts`, routes in `modules/sales.ts` (`/sales/imports`, `/sales/imports/:id/undo`, `/sales/review`, `/sales/:id/match`), body in `packages/shared/src/sales.ts`, tables in migration `0016_sales.sql`. There is no screen yet.
+  - Part 1, data and matching (tasks 1 to 3). Rules in `apps/api/src/sales/match.ts`, import, undo, review and erasure in `sales/import.ts`, routes in `modules/sales.ts` (`/sales/imports`, `/sales/imports/:id/undo`, `/sales/review`, `/sales/:id/match`), body in `packages/shared/src/sales.ts`, tables in migration `0016_sales.sql`.
   - A matched request becomes "sale" (timeline entry `sale_import`) and goes back when its last valid sale is cancelled or undone. Exporting a request contains its sales; erasing it turns their order numbers into salted hashes (`modules/leads.ts`).
   - Part 1 is on `main` (`939cc53`).
   - Part 2, CSV screen "Verkäufe" (tasks 4 and 5), on `main` (`8c4cd9e`): reader in `packages/shared/src/csv.ts`, page in `apps/web/src/routes/workspace/sales/` (columns are guessed from the headings and remembered per tenant in the browser, preview, unclear matches, history with undo). Navigation entries can have a condition on the role (`allow` in `navigation.ts`), which also guards the route.
@@ -148,5 +148,6 @@ Approved by the user on 2026-12-25 with the recommended answers: customer data f
   - Part 4, revenue (task 7): net revenue on the KPIs, channels and branches (`overview/compute.ts`), null without any sale. A request whose sales are all cancelled counts at most as "visited". The request drawer lists its sales; roles without personal data see no order numbers (`leads/service.ts`).
   - Independent review of the whole phase, fixed: "Ja", "x" or "1" in a column headed "Storno" cancel a sale; a row without status or contact data keeps what is known; undo keeps a user's later decision; erasing takes the sales lock first; an erased request cannot be chosen in review; NUL characters are dropped; webhook calls without changes leave no history entry.
 - **Left as designed:** phone numbers in sales files are read as German ones, so local Austrian and Swiss numbers do not match.
+- **Not tested yet:** the webhook settings, the revenue numbers and the sales in the request drawer were not looked at in a browser.
 - Deploy note: run `pnpm db:migrate` (`0016` and `0017` only add tables, columns and a function).
 - **Open for the user:** a lawyer should check the DSGVO basis for comparing buyers' contact data with requests.
