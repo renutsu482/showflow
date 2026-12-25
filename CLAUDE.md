@@ -130,14 +130,15 @@ Approved by the user on 2026-12-23. Design and plan: `docs/superpowers/specs/` a
     - The chosen time in the widget is readable with every accepted color (`--color-chosen` in `frame/design.ts`), and forms higher than 5000 px are no longer cut off (`loader/index.ts`).
 - Deploy note: migrations `0013` and `0014` replace the function `find_widget_form`, `0015` adds a table and a notification kind: back up the database, stop API and worker, run `pnpm db:migrate`, then start the new version.
 
-### Where we stopped (2026-12-24)
-Part 1 of phase 8 (tasks 1 to 4 of the plan) is on `main` (`01f46f5`). Part 2 (tasks 5 and 6) is done and on `main` (`9705d5c`). Part 3 (tasks 7 and 8) is on `main` (`3bdd5d3`). Part 4 (task 9) is on `main` (`b84c4f5`). The independent review is done and its findings are fixed, also on `main` (`e90ccda`). Phase 8 is complete.
+### Where we stopped (2026-12-25)
+Phases 0 to 9 and 11 to 13 are done and on `main` (phase 13: `5754e85`, CI green). Phase 10 is done in code, but nothing is live. No work is half finished.
 
-- **Next:** phase 9, sales import, see below.
-- **How:** phase 8 was built on `phase-8-form-builder-design`; the plan proposes the branch `phase-9-sales-import` for phase 9. When CI is green, fast-forward `main` to the branch (the user approved this instead of a PR for phase 8; the plan proposes the same for phase 9). Commits have the author `renutsu482`.
-- **Decisions made during part 1:** tasks 1 and 2 are one commit; copies are called "(Kopie)" in every language; a theme keeps the form's width.
-- **Not tested yet:** the real API and database in a browser, a real phone, Safari, Firefox. The database tests run only in CI when there is no local Postgres.
-- **On another computer:** Node 26 and pnpm (see "Getting started" in the README), `git clone`, `git switch phase-8-form-builder-design`, `pnpm install`. With Docker the whole app runs locally. The fake API used for looking at the screens was a throwaway script and is not in the repository.
+- **Next:** nothing is approved. Proposed is phase 14, reports (the page "Berichte" is still empty); plan it first and wait for the user's go-ahead. The page "Werbekonten" is empty too (ad accounts, "Later").
+- **Parked by the user:** going live. Needed from the user: domain, server, Brevo and seven.io accounts, and a lawyer for the open points (Impressum, privacy policy, processing agreements, and the points under phases 9 and 11). Then follow `deploy/README.md`.
+- **How:** one branch per phase (`phase-<n>-<slug>`), an independent review at the end, then fast-forward `main` when CI is green (the user approved this instead of a PR). Push only as `renutsu482`.
+- **Not tested yet:** sending real emails and SMS, a real server, a CSV upload against the real API, a real phone, Safari, Firefox.
+- **Known and left as it is:** emails to the branch contact contain the customer's contact data even when that member's role has no personal data access.
+- **On another computer:** Node 26 and pnpm (see "Getting started" in the README), `git clone`, `pnpm install`. With Docker the whole app runs locally; the database tests need Postgres and otherwise run only in CI.
 
 ### Phase 9: sales import (done)
 Approved by the user on 2026-12-25 with the recommended answers: customer data from the sales file is not kept, a request may be at most 12 months older than the sale, revenue is net. Design and plan: `docs/superpowers/specs/2026-12-25-sales-import-design.md` and `docs/superpowers/plans/2026-12-25-sales-import.md`. Branch `phase-9-sales-import`; each part goes to `main` once CI is green.
@@ -187,4 +188,6 @@ Approved by the user on 2026-12-25; the reminder times had to be configurable. D
   - Up to 3 reminder times per branch (`locations.reminder_hours`, 1 hour to 14 days, default one day; empty: off), set in the branch drawer (`settings/Locations.tsx`). The database function `queue_appointment_reminders` (migration `0020_appointment_reminders.sql`) finds due appointments and stores the message in one statement; it runs with the sweep (`queueReminders` in `jobs/handlers.ts`). `appointments.reminders_from` marks what is still to be sent; moving an appointment resets it.
   - Emails about an appointment have a link to `/termin` (`routes/auth/CustomerAppointment.tsx`, API in `modules/appointment-link.ts`): the customer cancels or asks for another time. The token's hash is in `notifications.ack_token_hash`; `find_ack_notification` and `find_appointment_link` each accept only their own kinds.
   - The branch lead (else backup contact and owners) gets an email about both. A wish for another time is on the appointment (`reschedule_*`), shown in the calendar, dialog and request drawer until the appointment is moved or closed or the wish is marked as handled. The message is masked, exported and erased with the request.
+  - Independent review, all findings fixed: request and appointment are always locked in that order, so erasure and the customer's link cannot cross; an appointment the customer cancelled cannot be moved or completed from an open dialog (409); an answer counts only for the time the customer saw; at most 10 wishes per appointment.
+- The screens were looked at in a desktop browser and at 375 px with the real API on 2026-12-25. A security review of the phase found nothing of high or medium severity.
 - Deploy note: run `pnpm db:migrate` (`0020` adds columns, an index and functions), then restart API and worker.
