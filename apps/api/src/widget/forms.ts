@@ -10,7 +10,7 @@ import { CONSENT_KINDS, MAX_PREFERRED_DATE_DAYS, TIME_WINDOWS } from '@showflow/
 import { asc, desc, eq, inArray, sql } from 'drizzle-orm';
 
 import type { Database, Executor } from '../db/client.js';
-import { consentTexts, locations } from '../db/schema.js';
+import { consentTexts, forms, locations } from '../db/schema.js';
 import { addDays, todayIn } from './dates.js';
 
 export interface WidgetForm {
@@ -25,6 +25,8 @@ export interface WidgetForm {
   accentColor: string;
   design: FormDesign;
   thanks: FormThanks;
+  /** Drawn by its own code, see formCode. */
+  custom: boolean;
 }
 
 /** Looks up a form by its public key, across tenants (security definer function). */
@@ -42,6 +44,7 @@ export async function findWidgetForm(db: Database, publicKey: string): Promise<W
     accent_color: string;
     design: FormDesign;
     thanks: FormThanks;
+    custom: boolean;
   }>(sql`select * from find_widget_form(${publicKey})`);
   const row = result.rows[0];
   if (!row) return null;
@@ -57,6 +60,7 @@ export async function findWidgetForm(db: Database, publicKey: string): Promise<W
     accentColor: row.accent_color,
     design: row.design,
     thanks: row.thanks,
+    custom: row.custom,
   };
 }
 
@@ -101,6 +105,8 @@ export async function formSurroundings(
   tx: Executor,
   tenant: { id: string; name: string },
   locale: Locale,
+  /** Address, phone, photo and wish times, which only custom forms can show. */
+  details = false,
 ) {
   const branches = await tx
     .select({
@@ -109,6 +115,14 @@ export async function formSurroundings(
       city: locations.city,
       country: locations.country,
       timezone: locations.timezone,
+      ...(details && {
+        street: locations.street,
+        postalCode: locations.postalCode,
+        phone: locations.phone,
+        photoUrl: locations.photoUrl,
+        wishDays: locations.wishDays,
+        wishTimes: locations.wishTimes,
+      }),
     })
     .from(locations)
     .where(eq(locations.tenantId, tenant.id))
@@ -128,6 +142,27 @@ export async function formSurroundings(
       ]),
     ),
   };
+}
+
+/** The code of a custom form. */
+export async function formCode(tx: Executor, formId: string): Promise<string> {
+  const [form] = await tx
+    .select({ code: forms.customCode })
+    .from(forms)
+    .where(eq(forms.id, formId))
+    .limit(1);
+  return form?.code ?? '';
+}
+
+/** Origins of the branch photos, for the Content Security Policy. */
+export async function photoOrigins(tx: Executor, tenantId: string): Promise<string[]> {
+  const rows = await tx
+    .select({ url: locations.photoUrl })
+    .from(locations)
+    .where(eq(locations.tenantId, tenantId));
+  const origins = rows.filter((r) => r.url).map((r) => new URL(r.url).origin);
+  // A valid address may contain ";" or ",", which would start something new in the header.
+  return [...new Set(origins)].filter((o) => /^https:\/\/[a-z0-9.-]+(:\d+)?$/.test(o)).sort();
 }
 
 /** Consent texts by id; only ids whose kind matches are returned. */

@@ -1,4 +1,4 @@
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 
 import { leadIntakeBodySchema, localeSchema, normalizeOrigin } from '@showflow/shared';
 import express, { Router, type Request, type Response } from 'express';
@@ -9,9 +9,15 @@ import { AppError, notFound } from '../lib/errors.js';
 import { limiter } from '../lib/http.js';
 import { truncateIp } from '../lib/ip.js';
 import type { AppDeps } from '../types.js';
-import { findWidgetForm, formSurroundings, type WidgetForm } from '../widget/forms.js';
+import {
+  findWidgetForm,
+  formCode,
+  formSurroundings,
+  photoOrigins,
+  type WidgetForm,
+} from '../widget/forms.js';
 import { createLeadFromWidget } from '../widget/intake.js';
-import { assetVersion, frameCsp, framePage } from '../widget/page.js';
+import { assetVersion, customCsp, customPage, frameCsp, framePage } from '../widget/page.js';
 import { checkFormToken, renewFormToken } from '../widget/token.js';
 
 const originNotAllowed = () =>
@@ -59,7 +65,16 @@ export function widgetRouter(deps: AppDeps): Router {
 
   router.use(
     '/widget/assets',
-    express.static(join(assetsDir, 'assets'), { maxAge: '5m', index: false }),
+    express.static(join(assetsDir, 'assets'), {
+      maxAge: '5m',
+      index: false,
+      setHeaders: (res, path) => {
+        // The page that loads it has an opaque origin, see customCsp.
+        if (basename(path) === 'bridge.js') {
+          res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
+        }
+      },
+    }),
   );
 
   // Form page, shown in the iframe. frame-ancestors limits where it may be embedded.
@@ -80,17 +95,43 @@ export function widgetRouter(deps: AppDeps): Router {
     sendFrame(req, res, 'Preview', env.ALLOWED_ORIGINS);
   });
 
+  /** The page inside the form page that runs the code of a custom form. */
+  const sendCustom = (req: Request, res: Response, ancestors: string[], images: string[]) => {
+    const apiOrigin = new URL(env.PUBLIC_API_URL).origin;
+    res.removeHeader('X-Frame-Options');
+    res.setHeader('Content-Security-Policy', customCsp({ ancestors, apiOrigin, images }));
+    res.setHeader('Cache-Control', 'no-store');
+    const scriptUrl = `${env.PUBLIC_API_URL}/widget/assets/bridge.js?v=${version}`;
+    res.type('html').send(customPage({ locale: localeOf(req.query.lang), scriptUrl }));
+  };
+
+  router.get('/widget/f/:key/custom', async (req, res) => {
+    const form = await activeForm(req.params.key);
+    if (!form.custom) throw notFound();
+    const images = await withContext(db, { tenantId: form.tenantId }, (tx) =>
+      photoOrigins(tx, form.tenantId),
+    );
+    sendCustom(req, res, form.allowedOrigins, images);
+  });
+
+  // The editor's branches can have any photo, and nothing here belongs to a tenant.
+  router.get('/widget/preview/custom', (req, res) => {
+    sendCustom(req, res, env.ALLOWED_ORIGINS, ['https:']);
+  });
+
   router.get('/widget/f/:key/config', async (req, res) => {
     const form = await activeForm(req.params.key);
     if (!isAllowed(form, req.query.origin)) throw originNotAllowed();
     const locale = localeOf(req.query.lang);
-    const surroundings = await withContext(db, { tenantId: form.tenantId }, (tx) =>
-      formSurroundings(tx, { id: form.tenantId, name: form.tenantName }, locale),
-    );
+    const tenant = { id: form.tenantId, name: form.tenantName };
+    const content = await withContext(db, { tenantId: form.tenantId }, async (tx) => ({
+      ...(await formSurroundings(tx, tenant, locale, form.custom)),
+      ...(form.custom && { code: await formCode(tx, form.id) }),
+    }));
     res.setHeader('Cache-Control', 'no-store');
     res.json({
       token: renewFormToken(env.FORM_TOKEN_SECRET, req.params.key, req.query.token, tokenLimits),
-      ...surroundings,
+      ...content,
       fields: form.fields,
       texts: form.texts,
       accentColor: form.accentColor,

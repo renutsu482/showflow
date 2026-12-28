@@ -335,6 +335,8 @@ export const forms = pgTable(
       .default(
         sql`'{"responseTime":{"de":"","en":""},"showSummary":false,"redirectUrl":""}'::jsonb`,
       ),
+    /** Code of a custom form; null for a standard form. Can be 1 MB: select it only on purpose. */
+    customCode: text(),
     /** Texts of the customer's email. Not part of the public config. DEFAULT_MAIL. */
     mail: jsonb()
       .$type<FormMail>()

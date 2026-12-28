@@ -435,6 +435,7 @@
       "mail": "Email to customers",
       "recipientMembershipIds": "Extra recipients",
       "copiedFrom": "Copy of",
+      "code": "Code",
       "reminderHours": "Appointment reminders (hours before)"
     }
   },

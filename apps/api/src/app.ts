@@ -24,6 +24,7 @@ import { locationsRouter } from './modules/locations.js';
 import { membersRouter } from './modules/members.js';
 import { rolesRouter } from './modules/roles.js';
 import { formNotificationsRouter } from './modules/form-notifications.js';
+import { FORM_CODE_PATH, formCodeRouter } from './modules/form-code.js';
 import { formsRouter } from './modules/forms.js';
 import { SALES_IMPORT_PATH, salesRouter } from './modules/sales.js';
 import { SALES_HOOK_PATH, salesWebhookRouter } from './modules/sales-webhook.js';
@@ -42,9 +43,11 @@ export function createApp(deps: AppDeps): Express {
   app.use(createHttpLogger(deps.logger));
   app.use(helmet());
   const json = express.json({ limit: '100kb' });
-  // Sales imports are larger; their route reads the body after checking permissions.
+  // Sales imports and form code are larger; their routes read the body after checking permissions.
   const large = new Set([SALES_IMPORT_PATH, SALES_HOOK_PATH]);
-  app.use((req, res, next) => (large.has(req.path) ? next() : json(req, res, next)));
+  app.use((req, res, next) =>
+    large.has(req.path) || FORM_CODE_PATH.test(req.path) ? next() : json(req, res, next),
+  );
   app.use(cookieParser());
   app.use(auditContextMiddleware);
 
@@ -66,6 +69,7 @@ export function createApp(deps: AppDeps): Express {
   app.use(rolesRouter(deps));
   app.use(locationsRouter(deps));
   app.use(formsRouter(deps));
+  app.use(formCodeRouter(deps));
   app.use(formNotificationsRouter(deps));
   app.use(webhooksRouter(deps));
   app.use(auditLogRouter(deps));

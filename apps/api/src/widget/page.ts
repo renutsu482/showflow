@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import type { Locale } from '@showflow/shared';
+import { CODE_SANDBOX, type Locale } from '@showflow/shared';
 
 const escapeHtml = (value: string) => value.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
@@ -13,7 +13,7 @@ const escapeHtml = (value: string) => value.replace(/[&<>"']/g, (c) => `&#${c.ch
 export function assetVersion(assetsDir: string): string {
   const hash = createHash('sha256');
   try {
-    for (const file of ['frame.js', 'frame.css']) {
+    for (const file of ['frame.js', 'frame.css', 'bridge.js']) {
       hash.update(readFileSync(join(assetsDir, 'assets', file)));
     }
   } catch {
@@ -60,3 +60,41 @@ export function frameCsp(allowedOrigins: string[]): string {
     `frame-ancestors ${ancestors}`,
   ].join('; ');
 }
+
+/**
+ * The page that runs a custom form's code. It comes without the code: the form page around it
+ * sends that by message, for the live form as for the editor's preview.
+ */
+export const customPage = (params: { locale: Locale; scriptUrl: string }): string =>
+  `<!doctype html>
+<html lang="${params.locale}">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<script src="${escapeHtml(params.scriptUrl)}"></script>
+</head>
+<body></body>
+</html>
+`;
+
+/**
+ * The sandbox is part of the header too, so the page is just as isolated when someone opens its
+ * address directly. The code can show images and run, but not reach the network.
+ */
+export const customCsp = (params: {
+  ancestors: string[];
+  apiOrigin: string;
+  images: string[];
+}): string =>
+  [
+    `sandbox ${CODE_SANDBOX}`,
+    "default-src 'none'",
+    `script-src 'unsafe-inline' ${params.apiOrigin}`,
+    "style-src 'unsafe-inline'",
+    ['img-src data:', ...params.images].join(' '),
+    'font-src data:',
+    "connect-src 'none'",
+    "form-action 'none'",
+    "base-uri 'none'",
+    ['frame-ancestors', params.apiOrigin, ...params.ancestors].join(' '),
+  ].join('; ');

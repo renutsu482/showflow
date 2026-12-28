@@ -123,10 +123,15 @@ export async function addMember(
   return membership!;
 }
 
-export async function createLocation(ctx: TestContext, tenantId: string, name: string) {
+export async function createLocation(
+  ctx: TestContext,
+  tenantId: string,
+  name: string,
+  settings: Partial<typeof locations.$inferInsert> = {},
+) {
   const [location] = await ctx.owner.db
     .insert(locations)
-    .values({ tenantId, name, city: name })
+    .values({ tenantId, name, city: name, ...settings })
     .returning();
   return location!;
 }

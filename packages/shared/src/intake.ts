@@ -89,8 +89,11 @@ export const formBodySchema = z.object({
   design: formDesignSchema.default(DEFAULT_DESIGN),
   thanks: formThanksSchema.default(DEFAULT_THANKS),
   mail: formMailSchema.default(DEFAULT_MAIL),
+  /** Drawn by the business's own code (see custom-form.ts); cannot be changed later. */
+  custom: z.boolean().default(false),
 });
-export type FormBody = z.infer<typeof formBodySchema>;
+/** The settings people edit; `custom` is decided when the form is created. */
+export type FormBody = Omit<z.infer<typeof formBodySchema>, 'custom'>;
 
 export const updateFormBodySchema = z.object({
   name: z.string().trim().min(1).max(100).optional(),

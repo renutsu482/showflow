@@ -11,11 +11,14 @@ it('links the assets with a version that follows their content', () => {
   mkdirSync(join(dir, 'assets'));
   writeFileSync(join(dir, 'assets/frame.css'), 'a{}');
   writeFileSync(join(dir, 'assets/frame.js'), '1');
+  writeFileSync(join(dir, 'assets/bridge.js'), '1');
   const first = assetVersion(dir);
   writeFileSync(join(dir, 'assets/frame.js'), '2');
   const second = assetVersion(dir);
   expect(first).toMatch(/^[0-9a-f]{10}$/);
   expect(second).not.toBe(first);
+  writeFileSync(join(dir, 'assets/bridge.js'), '2');
+  expect(assetVersion(dir)).not.toBe(second);
 
   const page = framePage({ locale: 'de', title: 'Weber', version: second });
   expect(page).toContain(`src="../assets/frame.js?v=${second}"`);

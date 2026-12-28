@@ -307,6 +307,12 @@ export const WIDGET_MESSAGE = {
   preview: 'showflow:preview',
 } as const;
 
+/**
+ * Rights of the page that runs a custom form's code. Never allow-same-origin: without it the
+ * code has no cookies, no storage and no access to the page around it.
+ */
+export const CODE_SANDBOX = 'allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox';
+
 /** Actions a tenant can find in its audit log (failed sign-ins and resets have no tenant). */
 export const AUDIT_ACTIONS = [
   'auth.login',

@@ -140,6 +140,7 @@ Approved by the user on 2026-12-28: own HTML, CSS and JavaScript becomes a Showf
 - **Done:**
   - Branches can also be in the USA, Canada, the UK and Spain, and have a phone number, a photo and the days and times customers can wish for (`packages/shared/src/branch.ts`, `settings/Locations.tsx`, migration `0021_branch_wish_times.sql`).
   - A request can have an exact wished time (`leads.preferred_time`, migration `0022_lead_preferred_time.sql`), checked against the branch in `apps/api/src/widget/intake.ts`. Its confirmation email has no calendar file and says that the branch still has to confirm.
+  - Custom forms store their code in `forms.custom_code` (migration `0023_custom_forms.sql`). It has its own route (`apps/api/src/modules/form-code.ts`) with the rights of webhooks; other answers and the audit log only say `custom`. Such a form can only be active when its code sends requests and has a place for the consents (`packages/shared/src/custom-form.ts`). The code runs in the page `/widget/f/:key/custom`, which is sandboxed without an origin and without network (`customCsp` in `widget/page.ts`).
   - Appointments are shown in the time zone of their branch everywhere in the app. Emails, the page `/termin` and the forms also use the date and time format of the branch's country. The date field of a form follows the chosen branch.
 
 ### Where we stopped (2026-12-28)

@@ -1,17 +1,30 @@
 import { randomBytes } from 'node:crypto';
 
-import { formBodySchema, localeSchema, updateFormBodySchema } from '@showflow/shared';
-import { and, asc, eq } from 'drizzle-orm';
+import {
+  canManageWebhooks,
+  formBodySchema,
+  localeSchema,
+  updateFormBodySchema,
+} from '@showflow/shared';
+import { and, asc, eq, getTableColumns, sql } from 'drizzle-orm';
 import { Router } from 'express';
 
 import { writeAudit } from '../audit/audit.js';
 import { withContext } from '../db/client.js';
 import { formRecipients, forms, tenants } from '../db/schema.js';
-import { conflict, notFound } from '../lib/errors.js';
+import { conflict, forbidden, notFound } from '../lib/errors.js';
 import { isForeignKeyViolation, isUniqueViolation, parseId } from '../lib/http.js';
 import { dbContext, requireAuth, requirePermission, tenantContext } from '../middleware/auth.js';
 import type { AppDeps } from '../types.js';
 import { formSurroundings } from '../widget/forms.js';
+import { assertComplete, lockForm } from './form-code.js';
+
+/** Everything but the code, which has its own route and rights. */
+const { customCode: _code, ...settingColumns } = getTableColumns(forms);
+const formColumns = {
+  ...settingColumns,
+  custom: sql<boolean>`${forms.customCode} is not null`,
+};
 
 const nameTaken = () => conflict('name_taken', 'A form with this name already exists');
 
@@ -42,7 +55,11 @@ export function formsRouter(deps: AppDeps): Router {
   router.get('/forms', auth, requirePermission(['forms', 'view']), async (req, res) => {
     const ctx = tenantContext(req);
     const rows = await withContext(db, dbContext(ctx), (tx) =>
-      tx.select().from(forms).where(eq(forms.tenantId, ctx.tenantId)).orderBy(asc(forms.name)),
+      tx
+        .select(formColumns)
+        .from(forms)
+        .where(eq(forms.tenantId, ctx.tenantId))
+        .orderBy(asc(forms.name)),
     );
     res.json({ forms: rows, embed });
   });
@@ -62,7 +79,7 @@ export function formsRouter(deps: AppDeps): Router {
           .where(eq(tenants.id, ctx.tenantId))
           .limit(1);
         if (!tenant) throw notFound();
-        return formSurroundings(tx, tenant, locale);
+        return formSurroundings(tx, tenant, locale, true);
       });
       res.json(data);
     },
@@ -73,8 +90,15 @@ export function formsRouter(deps: AppDeps): Router {
     const id = parseId(req.params.id);
     try {
       const form = await withContext(db, dbContext(ctx), async (tx) => {
-        const all = await tx.select().from(forms).where(eq(forms.tenantId, ctx.tenantId));
-        const source = all.find((f) => f.id === id);
+        const all = await tx
+          .select({ name: forms.name })
+          .from(forms)
+          .where(eq(forms.tenantId, ctx.tenantId));
+        const [source] = await tx
+          .select()
+          .from(forms)
+          .where(and(eq(forms.tenantId, ctx.tenantId), eq(forms.id, id)))
+          .limit(1);
         if (!source) throw notFound();
         const { id: _id, createdAt: _createdAt, updatedAt: _updatedAt, ...settings } = source;
         const [created] = await tx
@@ -86,7 +110,7 @@ export function formsRouter(deps: AppDeps): Router {
             // Nothing is shown to visitors before someone has looked at it.
             active: false,
           })
-          .returning();
+          .returning(formColumns);
         if (!created) throw new Error('Failed to copy form');
         const recipients = await tx
           .select({
@@ -119,13 +143,19 @@ export function formsRouter(deps: AppDeps): Router {
 
   router.post('/forms', auth, requirePermission(['forms', 'edit']), async (req, res) => {
     const ctx = tenantContext(req);
-    const body = formBodySchema.parse(req.body);
+    const { custom, ...body } = formBodySchema.parse(req.body);
+    if (custom && !canManageWebhooks(ctx.role)) throw forbidden();
     try {
       const form = await withContext(db, dbContext(ctx), async (tx) => {
         const [created] = await tx
           .insert(forms)
-          .values({ tenantId: ctx.tenantId, publicKey: generatePublicKey(), ...body })
-          .returning();
+          .values({
+            tenantId: ctx.tenantId,
+            publicKey: generatePublicKey(),
+            ...body,
+            ...(custom && { customCode: '', active: false }),
+          })
+          .returning(formColumns);
         if (!created) throw new Error('Failed to create form');
         await writeAudit(tx, req.auditContext, {
           tenantId: ctx.tenantId,
@@ -150,11 +180,15 @@ export function formsRouter(deps: AppDeps): Router {
     const body = updateFormBodySchema.parse(req.body);
     try {
       const form = await withContext(db, dbContext(ctx), async (tx) => {
+        if (body.active) {
+          const { code } = await lockForm(tx, ctx.tenantId, id);
+          if (code !== null) assertComplete(code);
+        }
         const [updated] = await tx
           .update(forms)
           .set(body)
           .where(and(eq(forms.tenantId, ctx.tenantId), eq(forms.id, id)))
-          .returning();
+          .returning(formColumns);
         if (!updated) throw notFound();
         await writeAudit(tx, req.auditContext, {
           tenantId: ctx.tenantId,
