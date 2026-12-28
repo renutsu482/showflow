@@ -24,9 +24,25 @@ const root = document.getElementById('app')!;
 const embedded = window.parent !== window;
 /** The form editor shows its unsaved form here; nothing is loaded or sent. */
 const isPreview = basePath.endsWith('/widget/preview/form');
+const isPopup = params.get('mode') === 'popup';
+
+/** The way out of a popup, unless the business's own code has one. */
+const closeButton = el('button', { type: 'button', class: 'popup-close', 'aria-label': t.close });
+closeButton.textContent = '×';
+const close = () => post({ type: WIDGET_MESSAGE.close });
+if (isPopup) {
+  document.body.classList.add('popup');
+  document.body.append(closeButton);
+  closeButton.addEventListener('click', close);
+  // The browser closes the popup only while the focus is outside this frame.
+  window.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape') close();
+  });
+}
 
 let attribution: Attribution = {};
 let paramValues: Record<string, string> = {};
+let isOpen = false;
 let maxWidth: number | null | undefined;
 let custom: ReturnType<typeof renderCustom> | null = null;
 
@@ -47,6 +63,10 @@ window.addEventListener('message', (event: MessageEvent) => {
     attribution = data.attribution;
   }
   if (data?.type === WIDGET_MESSAGE.values && data.values) paramValues = data.values;
+  if (data?.type === WIDGET_MESSAGE.opened) {
+    isOpen = true;
+    custom?.opened();
+  }
   if (isPreview && data?.type === WIDGET_MESSAGE.preview && data.config) {
     if (data.sent) showThanks(data.config, data.sent);
     else show(data.config);
@@ -61,8 +81,11 @@ function postSize(): void {
 }
 new ResizeObserver(postSize).observe(document.body);
 
-const message = (text: string, role: 'status' | 'alert' = 'status') =>
+function message(text: string, role: 'status' | 'alert' = 'status'): void {
+  root.classList.remove('custom');
+  closeButton.hidden = false;
   root.replaceChildren(el('p', { class: 'notice', role, text }));
+}
 
 async function loadConfig(oldToken?: string): Promise<FormConfig> {
   const query = new URLSearchParams({ origin: parentOrigin, lang: locale });
@@ -115,14 +138,16 @@ function show(config: FormConfig, typed?: FormData): void {
   const isCustom = config.code !== undefined;
   custom?.stop();
   custom = null;
-  root.classList.toggle('custom', isCustom);
   // The code decides how wide it is.
   maxWidth = isCustom ? null : config.design.width;
+  if (isPopup) root.style.maxWidth = isCustom ? '' : `${config.design.width}px`;
   postSize();
   if (config.locations.length === 0) {
     message(t.noLocations, 'alert');
     return;
   }
+  root.classList.toggle('custom', isCustom);
+  closeButton.hidden = false;
   // An old loader does not answer; the request then has the default values.
   const names = config.fields.flatMap((f) => f.param ?? []);
   if (names.length > 0) post({ type: WIDGET_MESSAGE.params, names });
@@ -141,10 +166,11 @@ function show(config: FormConfig, typed?: FormData): void {
     custom = renderCustom(root, {
       ...deps,
       src: `${basePath.replace(/\/preview\/form$/, '/preview')}/custom?lang=${locale}`,
-      mode: 'page',
-      onClose: () => {},
-      onState: () => {},
+      mode: isPopup ? 'popup' : 'page',
+      onClose: close,
+      onState: (state) => (closeButton.hidden = state === 'loaded'),
     });
+    if (isOpen) custom.opened();
     return;
   }
   renderForm(root, {

@@ -305,6 +305,10 @@ export const WIDGET_MESSAGE = {
   values: 'showflow:values',
   /** From the form editor to the preview page: the unsaved form, or its thank-you page. */
   preview: 'showflow:preview',
+  /** From the frame of a popup: the visitor closes it. */
+  close: 'showflow:close',
+  /** To the frame of a popup: it is on screen, also when it is opened again. */
+  opened: 'showflow:opened',
 } as const;
 
 /** Between the form page and the page inside it that runs a custom form's code. */

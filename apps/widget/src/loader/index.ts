@@ -4,7 +4,8 @@
  *   <script src="https://<api>/widget.js" data-form="<key>" async></script>
  *
  * Mounts the request form in an iframe next to the script tag (or into
- * data-target), passes the page's attribution to it and resizes it.
+ * data-target), passes the page's attribution to it and resizes it. Without data-form nothing
+ * is shown until an element with data-showflow-open="<key>" is clicked; that opens a popup.
  * Nothing is stored in the visitor's browser unless the website calls
  * ShowflowWidget.grantConsent().
  */
@@ -31,6 +32,8 @@ export interface MountOptions {
 interface Mounted {
   frame: HTMLIFrameElement;
   origin: string;
+  /** Of a popup. */
+  dialog?: HTMLDialogElement;
 }
 
 const script = document.currentScript as HTMLScriptElement | null;
@@ -60,28 +63,94 @@ function resolveTarget(target: MountOptions['target']): Element | null {
   return typeof target === 'string' ? document.querySelector(target) : target;
 }
 
-export function mount(options: MountOptions): HTMLIFrameElement {
+function createFrame(options: MountOptions, dialog?: HTMLDialogElement): HTMLIFrameElement {
   const lang = options.lang === 'en' || options.lang === 'de' ? options.lang : pageLanguage();
   const url = new URL(`widget/f/${encodeURIComponent(options.form)}`, baseUrl);
   url.searchParams.set('origin', location.origin);
   url.searchParams.set('lang', lang);
+  if (dialog) url.searchParams.set('mode', 'popup');
 
   const frame = document.createElement('iframe');
   frame.src = url.toString();
   frame.title = lang === 'en' ? 'Appointment request' : 'Terminanfrage';
-  frame.setAttribute('scrolling', 'no');
-  frame.style.cssText = 'display:block;width:100%;height:720px;border:0;';
-  frame.style.maxWidth = `${DEFAULT_DESIGN.width}px`;
+  if (dialog) {
+    // Another color scheme than the frame's own would give it an opaque background.
+    frame.style.cssText = 'display:block;width:100%;height:100%;border:0;color-scheme:light;';
+  } else {
+    frame.setAttribute('scrolling', 'no');
+    frame.style.cssText = 'display:block;width:100%;height:720px;border:0;';
+    frame.style.maxWidth = `${DEFAULT_DESIGN.width}px`;
+  }
+  mounted.push({ frame, origin: url.origin, dialog });
+  return frame;
+}
+
+export function mount(options: MountOptions): HTMLIFrameElement {
+  const frame = createFrame(options);
 
   const target = resolveTarget(options.target);
   if (target) target.appendChild(frame);
   else if (script?.parentNode && script.parentNode !== document.head) {
     script.parentNode.insertBefore(frame, script.nextSibling);
   } else document.body.appendChild(frame);
-
-  mounted.push({ frame, origin: url.origin });
   return frame;
 }
+
+const popups = new Map<string, Mounted>();
+
+function createPopup(form: string): Mounted {
+  const dialog = document.createElement('dialog');
+  // The website's own styles for dialogs must not get in.
+  dialog.style.cssText =
+    'position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;' +
+    'padding:0;border:0;overflow:hidden;background:transparent;';
+  dialog.className = 'showflow-popup';
+  if ('adoptedStyleSheets' in document) {
+    // Unlike a style element this works with a strict Content Security Policy.
+    const sheet = new CSSStyleSheet();
+    sheet.replaceSync('.showflow-popup::backdrop{background:transparent}');
+    document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
+  }
+  const options: MountOptions = { form };
+  if (script?.dataset.lang) options.lang = script.dataset.lang;
+  const frame = createFrame(options, dialog);
+  dialog.setAttribute('aria-label', frame.title);
+  dialog.append(frame);
+  document.body.append(dialog);
+  return mounted.find((m) => m.frame === frame)!;
+}
+
+function sendOpened(entry: Mounted): void {
+  entry.frame.contentWindow?.postMessage({ type: WIDGET_MESSAGE.opened }, entry.origin);
+}
+
+/** Shows a form over the page. It is created once, so what was typed survives closing it. */
+export function open(form: string): void {
+  const known = popups.get(form);
+  const popup = known ?? createPopup(form);
+  popups.set(form, popup);
+  const dialog = popup.dialog!;
+  if (dialog.open) return;
+  const page = document.documentElement;
+  const { overflow } = page.style;
+  page.style.overflow = 'hidden';
+  dialog.addEventListener('close', () => (page.style.overflow = overflow), { once: true });
+  // Brings along what a popup needs: the page behind is out of reach, Escape closes, and the
+  // focus goes back afterwards.
+  dialog.showModal();
+  popup.frame.focus();
+  // A new one is told when it is ready.
+  if (known) sendOpened(popup);
+}
+
+document.addEventListener('click', (event) => {
+  // With the script twice in the page only one of them may answer.
+  if (window.ShowflowWidget !== api || !(event.target instanceof Element)) return;
+  const form = event.target.closest('[data-showflow-open]')?.getAttribute('data-showflow-open');
+  if (!form) return;
+  event.preventDefault();
+  open(form);
+});
 
 /** The frame does not scroll, so this has to fit 40 fields with 30 options each on a phone. */
 const MAX_HEIGHT = 60_000;
@@ -99,6 +168,10 @@ window.addEventListener('message', (event: MessageEvent) => {
   switch (data?.type) {
     case WIDGET_MESSAGE.ready:
       sendAttribution(entry);
+      if (entry.dialog?.open) sendOpened(entry);
+      break;
+    case WIDGET_MESSAGE.close:
+      entry.dialog?.close();
       break;
     case WIDGET_MESSAGE.params:
       entry.frame.contentWindow?.postMessage(
@@ -107,10 +180,12 @@ window.addEventListener('message', (event: MessageEvent) => {
       );
       break;
     case WIDGET_MESSAGE.resize:
+      if (entry.dialog) break;
       if (typeof data.height === 'number' && data.height > 0) {
         entry.frame.style.height = `${Math.min(Math.ceil(data.height), MAX_HEIGHT)}px`;
       }
-      if (
+      if (data.maxWidth === null) entry.frame.style.maxWidth = 'none';
+      else if (
         typeof data.maxWidth === 'number' &&
         data.maxWidth >= FORM_WIDTH.min &&
         data.maxWidth <= FORM_WIDTH.max
@@ -150,13 +225,15 @@ declare global {
   interface Window {
     ShowflowWidget?: {
       mount: typeof mount;
+      open: typeof open;
       grantConsent: typeof grantConsent;
       revokeConsent: typeof revokeConsent;
     };
   }
 }
 
-window.ShowflowWidget = { mount, grantConsent, revokeConsent };
+const api = { mount, open, grantConsent, revokeConsent };
+window.ShowflowWidget = api;
 
 const formKey = script?.dataset.form;
 if (formKey) {

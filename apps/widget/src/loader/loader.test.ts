@@ -25,6 +25,8 @@ describe('widget loader', () => {
     expect(resize(480)).toBe('480px');
     expect(resize(5000)).toBe('480px');
     expect(resize('100vw')).toBe('480px');
+    // A custom form decides itself how wide it is.
+    expect(resize(null)).toBe('none');
   });
 
   it('shows very long forms in full', () => {

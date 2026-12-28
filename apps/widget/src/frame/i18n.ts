@@ -33,6 +33,7 @@ const de = {
   formChanged:
     'Das Formular wurde inzwischen geändert. Bitte laden Sie es neu, Ihre Angaben bleiben erhalten.',
   reload: 'Neu laden',
+  close: 'Schließen',
   yes: 'Ja',
   no: 'Nein',
 };
@@ -72,6 +73,7 @@ const en: Messages = {
   formChanged:
     'The form has been changed in the meantime. Please reload it, your entries are kept.',
   reload: 'Reload',
+  close: 'Close',
   yes: 'Yes',
   no: 'No',
 };
