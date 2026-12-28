@@ -25,6 +25,7 @@ const text = (de: string, en = '') => ({ de, en });
 const FORM: WidgetForm = {
   id: 'f-website',
   publicKey: 'Ab3dEf6hIj9k',
+  custom: false,
   name: 'Website',
   active: true,
   allowedOrigins: ['https://www.kuechenstudio-weber.example'],
@@ -184,7 +185,11 @@ describe('form draft', () => {
     expect(config.accentColor).toBe('#1E5A47');
     expect(config.design).toEqual({ ...DEFAULT_DESIGN, radius: 12 });
     expect(config.privacyPolicyUrl).toBe('#');
-    expect(config.locations).toEqual([{ id: 'sample', name: 'Musterfiliale', city: '' }]);
+    expect(config.locations).toEqual([
+      expect.objectContaining({ id: 'sample', name: 'Musterfiliale', city: '' }),
+    ]);
+    // Own code can offer times, too.
+    expect(config.locations[0]).toHaveProperty('wishTimes');
   });
 
   it('sends clean lists', () => {

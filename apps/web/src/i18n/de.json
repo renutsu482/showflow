@@ -507,6 +507,7 @@
     "editor": {
       "all": "Alle Formulare",
       "tabs": {
+        "code": "Code",
         "edit": "Felder",
         "design": "Design",
         "thanks": "Danke-Seite",
@@ -736,6 +737,39 @@
         }
       },
       "reset": "Zurücksetzen"
+    },
+    "kind": "Art",
+    "kindStandard": "Standard",
+    "kindCustom": "Custom Form (eigener Code)",
+    "customBadge": "Custom",
+    "kindStandardHint": "Felder und Design stellen Sie hier zusammen.",
+    "kindCustomHint": "Sie fügen eigenes HTML, CSS und JavaScript ein. Aktiv schalten lässt sich das Formular, sobald der Code verbunden ist.",
+    "popupTitle": "Als Popup",
+    "popupHint": "Diese Zeilen öffnen das Formular über Ihrer Seite. Das Attribut data-showflow-open funktioniert an jedem Element, das Skript brauchen Sie nur einmal pro Seite.",
+    "popupButton": "Termin anfragen",
+    "copyPopup": "Popup-Code kopieren",
+    "code": {
+      "label": "HTML, CSS und JavaScript",
+      "hint": "Höchstens 1 MB. Schriften und Bilder müssen im Code enthalten sein; andere Server erreicht er nicht.",
+      "tooLong": "Der Code ist länger als 1 MB. Bitte verkleinern Sie eingebettete Bilder oder Schriften.",
+      "insertExample": "Beispiel einfügen",
+      "replaceTitle": "Code ersetzen?",
+      "replaceDescription": "Das Beispiel ersetzt Ihren bisherigen Code. Mit „Rückgängig“ holen Sie ihn zurück.",
+      "replace": "Ersetzen",
+      "checks": "Verbindung",
+      "done": "erledigt",
+      "missing": "fehlt noch",
+      "check": {
+        "submit": "Der Code sendet Anfragen: showflow.submit(…)",
+        "consents": "Platz für die Einwilligungen: data-showflow-consents",
+        "sample": "Beispielanfrage in der Vorschau gesendet"
+      },
+      "responsibility": "Für diesen Code ist Ihr Unternehmen verantwortlich. Er sieht alles, was Besucher eintippen. Fügen Sie nur Code ein, dem Sie vertrauen.",
+      "incomplete": "Das Formular kann erst aktiv sein, wenn der Code Anfragen sendet und Platz für die Einwilligungen hat.",
+      "noAccess": "Den Code können nur Rollen sehen und ändern, die Formulare bearbeiten dürfen und vollen Zugriff auf Kontaktdaten aller Filialen haben. Alles andere an diesem Formular können Sie bearbeiten.",
+      "textsInCode": "Titel und andere Texte stehen im Code. Hier legen Sie fest, welche Fragen eine Anfrage beantworten kann.",
+      "fieldId": "ID für answers:",
+      "copyId": "ID kopieren"
     }
   },
   "profile": {

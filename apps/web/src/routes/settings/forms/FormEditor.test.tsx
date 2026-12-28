@@ -22,6 +22,7 @@ const PATH = '/settings/forms/f-website';
 const FORM: WidgetForm = {
   id: 'f-website',
   publicKey: 'Ab3dEf6hIj9k',
+  custom: false,
   name: 'Website',
   active: true,
   allowedOrigins: ['https://www.kuechenstudio-weber.example'],

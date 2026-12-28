@@ -7,7 +7,7 @@ import {
   useSensors,
   type DragEndEvent,
 } from '@dnd-kit/core';
-import type { FormFieldType, Locale } from '@showflow/shared';
+import { canManageWebhooks, type FormFieldType, type Locale } from '@showflow/shared';
 import {
   IconArrowBackUp,
   IconArrowForwardUp,
@@ -23,9 +23,11 @@ import { Link, Navigate, useBlocker, useParams } from 'react-router';
 
 import { isApiError } from '../../../api/client';
 import {
+  useFormCode,
   useFormNotifications,
   useForms,
   useSaveForm,
+  useSaveFormCode,
   useSaveFormRecipients,
 } from '../../../api/hooks';
 import type { WidgetForm } from '../../../api/types';
@@ -47,6 +49,7 @@ import {
   toDraft,
   type Draft,
 } from './draft';
+import { CodeTab } from './CodeTab';
 import { DesignSettings } from './DesignTab';
 import styles from './editor.module.css';
 import { EmbedTab } from './EmbedTab';
@@ -62,8 +65,10 @@ import { PreviewFrame } from './PreviewFrame';
 import { ThanksSettings } from './ThanksTab';
 import { WebhooksTab } from './WebhooksTab';
 
-const TABS = ['edit', 'design', 'notifications', 'thanks', 'webhooks', 'embed'] as const;
-type Tab = (typeof TABS)[number];
+const STANDARD_TABS = ['edit', 'design', 'notifications', 'thanks', 'webhooks', 'embed'] as const;
+/** Own code has its own design and its own thank-you page. */
+const CUSTOM_TABS = ['code', 'edit', 'notifications', 'webhooks', 'embed'] as const;
+type Tab = (typeof STANDARD_TABS | typeof CUSTOM_TABS)[number];
 const EMBED_SETTINGS = ['name', 'origins', 'privacyPolicyUrl'];
 
 /** Room for palette, preview and settings side by side; same value in editor.module.css. */
@@ -116,6 +121,8 @@ function Editor({ form, scriptUrl }: { form: WidgetForm; scriptUrl: string }) {
   const wide = useWide();
   const save = useSaveForm();
   const saveRecipients = useSaveFormRecipients(form.id);
+  const saveCode = useSaveFormCode(form.id);
+  const tabs: readonly Tab[] = form.custom ? CUSTOM_TABS : STANDARD_TABS;
 
   // Compared with what was loaded or saved here: a refetch must not touch the draft.
   const [saved, setSaved] = useState(() => toDraft(form));
@@ -124,13 +131,19 @@ function Editor({ form, scriptUrl }: { form: WidgetForm; scriptUrl: string }) {
   const setDraft = (next: (draft: Draft) => Draft) =>
     setEditing((e) => ({ ...e, draft: next(e.draft) }));
   const [submitted, setSubmitted] = useState(false);
-  const [tab, setTab] = useState<Tab>('edit');
+  const [tab, setTab] = useState<Tab>(tabs[0]!);
   const notifications = useFormNotifications(form.id, tab === 'notifications');
   if (notifications.data && saved.recipients === null) {
     // Loaded with the tab; from here on they are part of the draft like everything else.
     const { recipients } = notifications.data;
     setSaved((s) => ({ ...s, recipients }));
     setDraft((d) => ({ ...d, recipients }));
+  }
+  const canSeeCode = me.role !== null && canManageWebhooks(me.role);
+  const code = useFormCode(form.id, form.custom && canSeeCode);
+  if (code.data !== undefined && saved.code === null) {
+    setSaved((s) => ({ ...s, code: code.data }));
+    setDraft((d) => ({ ...d, code: code.data }));
   }
   const [locale, setLocale] = useState<Locale>(i18n.language === 'en' ? 'en' : 'de');
   const [selected, setSelected] = useState(FORM_SETTINGS);
@@ -143,6 +156,10 @@ function Editor({ form, scriptUrl }: { form: WidgetForm; scriptUrl: string }) {
   const dirty = canEdit && JSON.stringify(draft) !== JSON.stringify(saved);
   const errors = submitted ? draftErrors(draft) : new Map<string, string>();
   const nameTaken = isApiError(save.error, 409, 'name_taken');
+  const codeIncomplete = isApiError(save.error, 409, 'code_incomplete');
+
+  /** What no field or switch explains. */
+  const saveFailed = save.isError && !nameTaken && !codeIncomplete;
 
   const blocker = useBlocker(
     ({ currentLocation, nextLocation }) =>
@@ -169,10 +186,8 @@ function Editor({ form, scriptUrl }: { form: WidgetForm; scriptUrl: string }) {
   }, [canEdit]);
 
   /** Changes with the same key in quick succession are one undo step. */
-  const change = (patch: Partial<Draft>, key: string | null = null) => {
-    const now = Date.now();
-    setEditing((e) => record(e, patch, key, now));
-  };
+  const change = (patch: Partial<Draft>, key: string | null = null) =>
+    setEditing((e) => record(e, patch, key));
   const select = (id: string) => {
     setSelected(id);
     setNewId(null);
@@ -210,25 +225,27 @@ function Editor({ form, scriptUrl }: { form: WidgetForm; scriptUrl: string }) {
     );
   };
 
-  const onSave = () => {
-    setSubmitted(true);
-    saveRecipients.reset();
-    const first = draftErrors(draft).keys().next().value;
-    if (first !== undefined) {
-      if (EMBED_SETTINGS.includes(first)) setTab('embed');
-      else if (first === 'accentColor' || first.startsWith('design.')) setTab('design');
-      else if (first.startsWith('thanks.')) setTab('thanks');
-      else {
-        setTab('edit');
-        select(first);
-      }
+  const onSaveCode = (then: () => void) => {
+    const sent = draft.code;
+    if (sent === null || sent === saved.code) {
+      then();
       return;
     }
+    saveCode.mutate(sent, {
+      onSuccess: (stored) => {
+        setSaved((s) => ({ ...s, code: stored }));
+        setDraft((d) => (d.code === sent ? { ...d, code: stored } : d));
+        then();
+      },
+      onError: () => setTab('code'),
+    });
+  };
+
+  const onSaveForm = (then: () => void) => {
     if (Object.keys(changedBody(draft, saved)).length === 0) {
-      save.reset();
-      setDraft((d) => ({ ...saved, recipients: d.recipients }));
+      setDraft((d) => ({ ...saved, recipients: d.recipients, code: d.code }));
       setSubmitted(false);
-      onSaveRecipients();
+      then();
       return;
     }
     save.mutate(
@@ -237,19 +254,42 @@ function Editor({ form, scriptUrl }: { form: WidgetForm; scriptUrl: string }) {
         onSuccess: (data) => {
           if (!data.form) return;
           const next = toDraft(data.form);
-          setSaved((s) => ({ ...next, recipients: s.recipients }));
+          setSaved((s) => ({ ...next, recipients: s.recipients, code: s.code }));
           setDraft((current) => ({
             ...rebase(current, draft, next),
             recipients: current.recipients,
+            code: current.code,
           }));
           setSubmitted(false);
-          onSaveRecipients();
+          then();
         },
         onError: (error) => {
-          if (isApiError(error, 409, 'name_taken')) setTab('embed');
+          if (isApiError(error, 409)) setTab('embed');
         },
       },
     );
+  };
+
+  const onSave = () => {
+    setSubmitted(true);
+    save.reset();
+    saveRecipients.reset();
+    saveCode.reset();
+    const first = draftErrors(draft).keys().next().value;
+    if (first !== undefined) {
+      if (EMBED_SETTINGS.includes(first)) setTab('embed');
+      else if (first === 'code') setTab('code');
+      else if (first === 'accentColor' || first.startsWith('design.')) setTab('design');
+      else if (first.startsWith('thanks.')) setTab('thanks');
+      else {
+        setTab('edit');
+        select(first);
+      }
+      return;
+    }
+    // An active form needs complete code: the code goes first, except when the form is switched off.
+    if (saved.active && !draft.active) onSaveForm(() => onSaveCode(onSaveRecipients));
+    else onSaveCode(() => onSaveForm(onSaveRecipients));
   };
 
   const sensors = useSensors(
@@ -273,7 +313,7 @@ function Editor({ form, scriptUrl }: { form: WidgetForm; scriptUrl: string }) {
   const onTabKey = (event: KeyboardEvent) => {
     if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
     const step = event.key === 'ArrowRight' ? 1 : -1;
-    const next = TABS[(TABS.indexOf(tab) + step + TABS.length) % TABS.length]!;
+    const next = tabs[(tabs.indexOf(tab) + step + tabs.length) % tabs.length]!;
     setTab(next);
     document.getElementById(`form-tab-${next}`)?.focus();
   };
@@ -288,6 +328,7 @@ function Editor({ form, scriptUrl }: { form: WidgetForm; scriptUrl: string }) {
           fields={fields}
           error={errors.get(field.id)}
           isNew={field.id === newId}
+          custom={form.custom}
           onChange={(patch) =>
             change(
               { fields: patchField(fields, field.id, patch) },
@@ -295,6 +336,8 @@ function Editor({ form, scriptUrl }: { form: WidgetForm; scriptUrl: string }) {
             )
           }
         />
+      ) : form.custom ? (
+        <p className={styles.hint}>{t('forms.code.textsInCode')}</p>
       ) : (
         <FormTextSettings
           texts={draft.texts}
@@ -317,7 +360,7 @@ function Editor({ form, scriptUrl }: { form: WidgetForm; scriptUrl: string }) {
               <span role="status" className={styles.saveState}>
                 {dirty
                   ? t('forms.editor.unsaved')
-                  : save.isSuccess || saveRecipients.isSuccess
+                  : save.isSuccess || saveRecipients.isSuccess || saveCode.isSuccess
                     ? t('common.saved')
                     : ''}
               </span>
@@ -337,14 +380,16 @@ function Editor({ form, scriptUrl }: { form: WidgetForm; scriptUrl: string }) {
               />
             </>
           )}
-          <Button size="sm" icon={<IconEye size={14} />} onClick={() => setPreviewing(true)}>
-            {t('forms.editor.preview')}
-          </Button>
+          {(!form.custom || draft.code !== null) && (
+            <Button size="sm" icon={<IconEye size={14} />} onClick={() => setPreviewing(true)}>
+              {t('forms.editor.preview')}
+            </Button>
+          )}
           {canEdit && (
             <Button
               variant="primary"
               size="sm"
-              loading={save.isPending || saveRecipients.isPending}
+              loading={save.isPending || saveRecipients.isPending || saveCode.isPending}
               onClick={onSave}
             >
               {t('common.save')}
@@ -359,7 +404,7 @@ function Editor({ form, scriptUrl }: { form: WidgetForm; scriptUrl: string }) {
             {t('forms.editor.all')}
           </Link>
           <div role="tablist" aria-label={form.name} className={styles.tabs} onKeyDown={onTabKey}>
-            {TABS.map((id) => (
+            {tabs.map((id) => (
               <button
                 key={id}
                 type="button"
@@ -384,11 +429,14 @@ function Editor({ form, scriptUrl }: { form: WidgetForm; scriptUrl: string }) {
         aria-labelledby={`form-tab-${tab}`}
         className={styles.panel}
       >
-        {(!canEdit || (save.isError && !nameTaken) || saveRecipients.isError) && (
+        {(!canEdit || saveFailed || saveRecipients.isError || saveCode.isError) && (
           <div className={styles.notice}>
             {!canEdit && <Alert tone="info">{t('common.readOnly')}</Alert>}
-            {save.isError && !nameTaken && (
-              <Alert tone="error">{errorMessage(t, save.error)}</Alert>
+            {saveFailed && <Alert tone="error">{errorMessage(t, save.error)}</Alert>}
+            {saveCode.isError && (
+              <Alert tone="error">
+                {errorMessage(t, saveCode.error, { code_incomplete: t('forms.code.incomplete') })}
+              </Alert>
             )}
             {saveRecipients.isError && (
               <Alert tone="error">
@@ -399,7 +447,18 @@ function Editor({ form, scriptUrl }: { form: WidgetForm; scriptUrl: string }) {
             )}
           </div>
         )}
-        {tab === 'notifications' ? (
+        {tab === 'code' ? (
+          <CodeTab
+            query={code}
+            allowed={canSeeCode}
+            draft={draft}
+            error={errors.get('code')}
+            scriptUrl={scriptUrl}
+            locale={locale}
+            onLocale={setLocale}
+            onChange={change}
+          />
+        ) : tab === 'notifications' ? (
           <NotificationsTab
             query={notifications}
             draft={draft}
@@ -415,6 +474,7 @@ function Editor({ form, scriptUrl }: { form: WidgetForm; scriptUrl: string }) {
             draft={draft}
             errors={errors}
             nameTaken={nameTaken}
+            codeIncomplete={codeIncomplete}
             canEdit={canEdit}
             onChange={(patch) => change(patch, Object.keys(patch)[0])}
           />

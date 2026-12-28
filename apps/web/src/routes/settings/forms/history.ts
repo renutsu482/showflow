@@ -25,7 +25,7 @@ export function record(
   { draft, past }: Editing,
   after: Partial<Draft>,
   key: string | null,
-  at: number,
+  at = Date.now(),
 ): Editing {
   const last = past.at(-1);
   const joins = last && key !== null && last.key === key && at - last.at < JOIN_MS;

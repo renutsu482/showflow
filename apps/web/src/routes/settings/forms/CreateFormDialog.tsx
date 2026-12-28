@@ -1,11 +1,17 @@
-import { DEFAULT_ACCENT, DEFAULT_FORM_FIELDS, EMPTY_FORM_TEXTS } from '@showflow/shared';
-import { Alert, Button, Dialog, Field, FormStack, Input } from '@showflow/ui';
+import {
+  canManageWebhooks,
+  DEFAULT_ACCENT,
+  DEFAULT_FORM_FIELDS,
+  EMPTY_FORM_TEXTS,
+} from '@showflow/shared';
+import { Alert, Button, Dialog, Field, FormStack, Input, Select } from '@showflow/ui';
 import { useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { isApiError } from '../../../api/client';
 import { useSaveForm } from '../../../api/hooks';
 import type { WidgetForm } from '../../../api/types';
+import { useSession } from '../../../auth/guards';
 import { errorMessage } from '../../../components/errors';
 import { urlError } from './draft';
 
@@ -18,7 +24,9 @@ export function CreateFormDialog({
   onCreated: (form: WidgetForm) => void;
 }) {
   const { t } = useTranslation();
+  const { role } = useSession();
   const save = useSaveForm();
+  const [custom, setCustom] = useState(false);
   const [name, setName] = useState('');
   const [url, setUrl] = useState('');
   const [submitted, setSubmitted] = useState(false);
@@ -33,7 +41,9 @@ export function CreateFormDialog({
       {
         body: {
           name: name.trim(),
-          active: true,
+          // Own code comes first.
+          active: !custom,
+          ...(custom && { custom }),
           allowedOrigins: [],
           privacyPolicyUrl: url.trim(),
           fields: DEFAULT_FORM_FIELDS,
@@ -62,6 +72,21 @@ export function CreateFormDialog({
       <form id="create-form" onSubmit={onSubmit} noValidate>
         <FormStack>
           {save.isError && !nameTaken && <Alert tone="error">{errorMessage(t, save.error)}</Alert>}
+          {role && canManageWebhooks(role) && (
+            <Field
+              label={t('forms.kind')}
+              hint={t(custom ? 'forms.kindCustomHint' : 'forms.kindStandardHint')}
+            >
+              <Select
+                value={custom ? 'custom' : 'standard'}
+                options={[
+                  { value: 'standard', label: t('forms.kindStandard') },
+                  { value: 'custom', label: t('forms.kindCustom') },
+                ]}
+                onChange={(e) => setCustom(e.target.value === 'custom')}
+              />
+            </Field>
+          )}
           <Field
             label={t('forms.name')}
             required

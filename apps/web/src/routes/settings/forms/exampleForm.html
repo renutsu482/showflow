@@ -1,0 +1,429 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      body {
+        margin: 0;
+        color: #1d2b2a;
+        font:
+          16px/1.5 system-ui,
+          sans-serif;
+      }
+      /* As a popup the page fills the window: the backdrop is ours, too. */
+      body.popup {
+        display: grid;
+        min-height: 100vh;
+        padding: 16px;
+        place-items: center;
+        background: rgb(20 30 30 / 55%);
+      }
+      .card {
+        position: relative;
+        width: 100%;
+        max-width: 560px;
+        margin: 0 auto;
+        padding: 28px;
+        border: 1px solid #d5dddb;
+        border-radius: 16px;
+        background: #fff;
+      }
+      h1 {
+        margin: 0 40px 4px 0;
+        font-size: 24px;
+        line-height: 1.25;
+      }
+      h1:focus {
+        outline: none;
+      }
+      .progress {
+        margin: 0 0 20px;
+        color: #51625f;
+        font-size: 14px;
+      }
+      fieldset {
+        min-width: 0;
+        margin: 0 0 16px;
+        padding: 0;
+        border: 0;
+      }
+      legend {
+        margin-bottom: 8px;
+        padding: 0;
+        font-weight: 600;
+      }
+      .choices {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+      }
+      .choices.branches {
+        flex-direction: column;
+      }
+      .choice {
+        position: relative;
+        padding: 8px 14px;
+        border: 1px solid #81918e;
+        border-radius: 10px;
+        cursor: pointer;
+      }
+      .choice input {
+        position: absolute;
+        opacity: 0;
+      }
+      .choice:has(:checked) {
+        border-color: #1b5e57;
+        background: #1b5e57;
+        color: #fff;
+      }
+      .choice:has(:focus-visible) {
+        outline: 3px solid #8cc5bd;
+        outline-offset: 1px;
+      }
+      .choice small {
+        display: block;
+        font-size: 13px;
+      }
+      .field {
+        display: block;
+        margin-bottom: 14px;
+        font-weight: 600;
+      }
+      .field input,
+      .field select {
+        display: block;
+        width: 100%;
+        margin-top: 4px;
+        padding: 10px 12px;
+        border: 1px solid #81918e;
+        border-radius: 10px;
+        background: #fff;
+        font: inherit;
+        font-weight: 400;
+      }
+      .error {
+        display: block;
+        color: #a4262c;
+        font-size: 14px;
+        font-weight: 400;
+      }
+      .showflow-consent {
+        display: flex;
+        gap: 10px;
+        margin-bottom: 12px;
+        font-size: 14px;
+      }
+      .showflow-consent input {
+        flex: none;
+        width: 18px;
+        height: 18px;
+        margin: 2px 0 0;
+      }
+      .buttons {
+        display: flex;
+        justify-content: space-between;
+        gap: 12px;
+        margin-top: 20px;
+      }
+      button {
+        padding: 11px 20px;
+        border: 1px solid #1b5e57;
+        border-radius: 10px;
+        background: #fff;
+        color: #1b5e57;
+        font: inherit;
+        font-weight: 600;
+        cursor: pointer;
+      }
+      button.main {
+        margin-left: auto;
+        background: #1b5e57;
+        color: #fff;
+      }
+      button:disabled {
+        opacity: 0.6;
+        cursor: default;
+      }
+      .close {
+        position: absolute;
+        top: 18px;
+        right: 18px;
+        width: 40px;
+        height: 40px;
+        padding: 0;
+        border-color: transparent;
+        font-size: 24px;
+        line-height: 1;
+      }
+    </style>
+  </head>
+  <body>
+    <main class="card">
+      <button type="button" class="close" id="close" hidden>&times;</button>
+      <h1 id="title" tabindex="-1"></h1>
+      <p class="progress" id="progress"></p>
+      <form id="form" novalidate>
+        <section data-step>
+          <fieldset>
+            <legend data-text="branch"></legend>
+            <div class="choices branches" id="branches"></div>
+            <span class="error" data-error="branchId"></span>
+          </fieldset>
+        </section>
+        <section data-step hidden>
+          <fieldset>
+            <legend data-text="day"></legend>
+            <div class="choices" id="days"></div>
+            <span class="error" data-error="day"></span>
+          </fieldset>
+          <fieldset id="timeGroup" hidden>
+            <legend data-text="time"></legend>
+            <div class="choices" id="times"></div>
+            <span class="error" data-error="time"></span>
+          </fieldset>
+          <p data-text="wish"></p>
+        </section>
+        <section data-step hidden>
+          <label class="field" id="interestField" hidden>
+            <span id="interestLabel"></span>
+            <select name="interest"></select>
+            <span class="error" data-error="interest"></span>
+          </label>
+          <label class="field">
+            <span data-text="name"></span>
+            <input name="name" autocomplete="name" />
+            <span class="error" data-error="name"></span>
+          </label>
+          <label class="field">
+            <span data-text="email"></span>
+            <input name="email" type="email" autocomplete="email" />
+            <span class="error" data-error="email"></span>
+          </label>
+          <label class="field">
+            <span data-text="phone"></span>
+            <input name="phone" type="tel" autocomplete="tel" />
+            <span class="error" data-error="phone"></span>
+          </label>
+          <!-- The boxes for the consents appear here. Their texts come from your account. -->
+          <div data-showflow-consents></div>
+          <span class="error" data-error="privacy"></span>
+        </section>
+        <p class="error" id="message" role="alert"></p>
+        <div class="buttons">
+          <button type="button" id="back" data-text="back" hidden></button>
+          <button type="submit" class="main" id="next"></button>
+        </div>
+      </form>
+    </main>
+    <script>
+      const TEXTS = {
+        de: {
+          title: 'Beratung anfragen',
+          step: 'Schritt {n} von 3',
+          branch: 'Welches Studio passt Ihnen?',
+          day: 'Wann möchten Sie kommen?',
+          time: 'Um wie viel Uhr?',
+          noDays: 'Den Termin stimmen wir telefonisch mit Ihnen ab.',
+          wish: 'Ihr Wunschtermin ist noch nicht gebucht. Das Studio bestätigt ihn Ihnen.',
+          yourTime: 'bei Ihnen {time}',
+          name: 'Ihr Name',
+          email: 'E-Mail',
+          phone: 'Telefon',
+          choose: 'Bitte wählen',
+          required: 'Bitte auswählen.',
+          back: 'Zurück',
+          next: 'Weiter',
+          send: 'Anfrage senden',
+          close: 'Schließen',
+          thanks: 'Vielen Dank!',
+          thanksText:
+            'Ihre Anfrage ist bei uns. Das Studio meldet sich bei Ihnen und bestätigt den Termin.',
+        },
+        en: {
+          title: 'Request a consultation',
+          step: 'Step {n} of 3',
+          branch: 'Which studio suits you?',
+          day: 'When would you like to come?',
+          time: 'At what time?',
+          noDays: 'We will arrange the appointment with you by phone.',
+          wish: 'Your preferred time is not booked yet. The studio will confirm it.',
+          yourTime: '{time} your time',
+          name: 'Your name',
+          email: 'Email',
+          phone: 'Phone',
+          choose: 'Please choose',
+          required: 'Please choose one.',
+          back: 'Back',
+          next: 'Next',
+          send: 'Send request',
+          close: 'Close',
+          thanks: 'Thank you!',
+          thanksText:
+            'We have your request. The studio will get back to you and confirm the appointment.',
+        },
+      };
+      const $ = (id) => document.getElementById(id);
+      const form = $('form');
+      const steps = [...document.querySelectorAll('[data-step]')];
+      const errors = [...document.querySelectorAll('[data-error]')];
+      let step = 0;
+
+      function choice(name, value, text, note) {
+        const label = document.createElement('label');
+        label.className = 'choice';
+        const input = document.createElement('input');
+        input.type = 'radio';
+        input.name = name;
+        input.value = value;
+        label.append(input, text);
+        if (note) {
+          const small = document.createElement('small');
+          small.textContent = note;
+          label.append(small);
+        }
+        return label;
+      }
+
+      showflow.ready.then((info) => {
+        const t = TEXTS[info.language];
+        const value = (name) => new FormData(form).get(name) ?? '';
+        document.documentElement.lang = info.language;
+        document
+          .querySelectorAll('[data-text]')
+          .forEach((el) => (el.textContent = t[el.dataset.text]));
+        $('branches').append(
+          ...info.branches.map((b) =>
+            choice('branchId', b.id, b.name, [b.street, b.city].filter(Boolean).join(', ')),
+          ),
+        );
+
+        const interest = info.fields.find((field) => field.type === 'interest');
+        if (interest) {
+          $('interestField').hidden = false;
+          $('interestLabel').textContent = interest.label;
+          form.elements.interest.append(
+            new Option(t.choose, ''),
+            ...interest.options.map((o) => new Option(o.label, o.value)),
+          );
+        }
+
+        if (info.mode === 'popup') {
+          document.body.classList.add('popup');
+          $('close').hidden = false;
+          $('close').setAttribute('aria-label', t.close);
+          $('close').addEventListener('click', () => showflow.close());
+          showflow.onOpen(() => $('title').focus());
+        }
+
+        // The next days on which the studio has times.
+        function showDays() {
+          const branchId = value('branchId');
+          const { min, max } = info.days[branchId];
+          const days = [];
+          for (let date = new Date(min + 'T00:00:00Z'), i = 0; i < 60 && days.length < 12; i++) {
+            const day = date.toISOString().slice(0, 10);
+            if (day <= max && showflow.times(branchId, day).length > 0) days.push(day);
+            date.setUTCDate(date.getUTCDate() + 1);
+          }
+          const format = { weekday: 'short', day: 'numeric', month: 'short' };
+          $('days').replaceChildren(
+            ...days.map((day) => choice('day', day, showflow.formatDate(branchId, day, format))),
+          );
+          if (days.length === 0) $('days').textContent = t.noDays;
+          $('timeGroup').hidden = true;
+          $('times').replaceChildren();
+        }
+
+        function showTimes() {
+          const branchId = value('branchId');
+          const day = value('day');
+          $('times').replaceChildren(
+            ...showflow.times(branchId, day).map((time) => {
+              const own = showflow.visitorTime(branchId, day, time);
+              return choice(
+                'time',
+                time,
+                showflow.formatTime(branchId, time),
+                own && t.yourTime.replace('{time}', own),
+              );
+            }),
+          );
+          $('timeGroup').hidden = false;
+        }
+
+        function showErrors(fields) {
+          errors.forEach((el) => (el.textContent = fields[el.dataset.error] ?? ''));
+        }
+
+        function show(next, focus = true) {
+          step = next;
+          steps.forEach((el, i) => (el.hidden = i !== step));
+          $('title').textContent = t.title;
+          $('progress').textContent = t.step.replace('{n}', step + 1);
+          $('back').hidden = step === 0;
+          $('next').textContent = step === steps.length - 1 ? t.send : t.next;
+          if (focus) $('title').focus();
+        }
+
+        form.addEventListener('change', ({ target }) => {
+          if (target.name === 'branchId') showDays();
+          if (target.name === 'day') showTimes();
+        });
+        $('back').addEventListener('click', () => show(step - 1));
+
+        form.addEventListener('submit', async (event) => {
+          event.preventDefault();
+          $('message').textContent = '';
+          showErrors({});
+          if (step === 0) {
+            if (value('branchId')) show(1);
+            else showErrors({ branchId: t.required });
+            return;
+          }
+          if (step === 1) {
+            const missing = {};
+            if ($('days').children.length > 0 && !value('day')) missing.day = t.required;
+            if (value('day') && !value('time')) missing.time = t.required;
+            if (Object.keys(missing).length > 0) showErrors(missing);
+            else show(2);
+            return;
+          }
+          $('next').disabled = true;
+          const result = await showflow.submit({
+            branchId: value('branchId'),
+            day: value('day'),
+            time: value('time'),
+            interest: value('interest'),
+            name: value('name'),
+            email: value('email'),
+            phone: value('phone'),
+          });
+          $('next').disabled = false;
+          if (result.ok) {
+            form.hidden = true;
+            $('progress').textContent = t.thanksText;
+            $('title').textContent = t.thanks;
+            $('title').focus();
+            return;
+          }
+          $('message').textContent = result.message;
+          showErrors(result.fields);
+          const wrong = steps.findIndex((el) =>
+            [...el.querySelectorAll('[data-error]')].some((e) => e.textContent),
+          );
+          if (wrong !== -1 && wrong !== step) show(wrong);
+        });
+
+        // Not the focus: in a page that would scroll to the form.
+        show(0, false);
+      });
+    </script>
+  </body>
+</html>

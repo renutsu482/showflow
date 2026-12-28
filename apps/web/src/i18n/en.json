@@ -507,6 +507,7 @@
     "editor": {
       "all": "All forms",
       "tabs": {
+        "code": "Code",
         "edit": "Fields",
         "design": "Design",
         "thanks": "Thank-you page",
@@ -736,6 +737,39 @@
         }
       },
       "reset": "Reset"
+    },
+    "kind": "Type",
+    "kindStandard": "Standard",
+    "kindCustom": "Custom form (own code)",
+    "customBadge": "Custom",
+    "kindStandardHint": "You put fields and design together here.",
+    "kindCustomHint": "You paste your own HTML, CSS and JavaScript. The form can be switched on once the code is connected.",
+    "popupTitle": "As a popup",
+    "popupHint": "These lines open the form over your page. The attribute data-showflow-open works on any element; you need the script only once per page.",
+    "popupButton": "Request an appointment",
+    "copyPopup": "Copy popup code",
+    "code": {
+      "label": "HTML, CSS and JavaScript",
+      "hint": "At most 1 MB. Fonts and images have to be part of the code; it cannot reach other servers.",
+      "tooLong": "The code is longer than 1 MB. Please make embedded images or fonts smaller.",
+      "insertExample": "Insert example",
+      "replaceTitle": "Replace the code?",
+      "replaceDescription": "The example replaces your current code. “Undo” brings it back.",
+      "replace": "Replace",
+      "checks": "Connection",
+      "done": "done",
+      "missing": "still missing",
+      "check": {
+        "submit": "The code sends requests: showflow.submit(…)",
+        "consents": "A place for the consents: data-showflow-consents",
+        "sample": "Sample request sent in the preview"
+      },
+      "responsibility": "Your business is responsible for this code. It sees everything visitors type. Only paste code you trust.",
+      "incomplete": "The form can only be active once the code sends requests and has a place for the consents.",
+      "noAccess": "Only roles that may edit forms and have full access to the contact data of all branches can see and change the code. You can edit everything else about this form.",
+      "textsInCode": "Titles and other texts are in the code. Here you decide which questions a request can answer.",
+      "fieldId": "ID for answers:",
+      "copyId": "Copy ID"
     }
   },
   "profile": {

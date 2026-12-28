@@ -15,6 +15,7 @@ export function PreviewFrame({
   locale,
   width,
   thanks = false,
+  onSent,
 }: {
   draft: Draft;
   scriptUrl: string;
@@ -23,6 +24,8 @@ export function PreviewFrame({
   width?: number;
   /** Shows the thank-you page with an invented request instead of the form. */
   thanks?: boolean;
+  /** A sample request was filled in and sent. Nothing is stored. */
+  onSent?: () => void;
 }) {
   const { t } = useTranslation();
   const query = usePreviewData(locale);
@@ -54,10 +57,11 @@ export function PreviewFrame({
       if (data?.type === WIDGET_MESSAGE.resize && typeof data.height === 'number') {
         setHeight(Math.ceil(data.height));
       }
+      if (data?.type === WIDGET_MESSAGE.submitted) onSent?.();
     };
     window.addEventListener('message', onMessage);
     return () => window.removeEventListener('message', onMessage);
-  }, [url]);
+  }, [url, onSent]);
 
   const loaded = content !== undefined;
   useEffect(() => {
@@ -76,7 +80,11 @@ export function PreviewFrame({
       src={url.toString()}
       title={t('forms.editor.previewFrame')}
       className={styles.previewFrame}
-      style={{ height, maxWidth: Math.min(width ?? Infinity, draft.design.width) }}
+      style={{
+        height,
+        // Own code decides itself how wide it is.
+        maxWidth: draft.code === null ? Math.min(width ?? Infinity, draft.design.width) : width,
+      }}
     />
   );
 }

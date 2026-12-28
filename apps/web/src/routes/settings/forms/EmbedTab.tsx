@@ -1,4 +1,3 @@
-import { IconCopy } from '@tabler/icons-react';
 import { Alert, Button, Checkbox, Field, FormStack, Input, Textarea } from '@showflow/ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -7,12 +6,15 @@ import { useDeleteForm } from '../../../api/hooks';
 import type { WidgetForm } from '../../../api/types';
 import { ConfirmDialog } from '../../../components/ConfirmDialog';
 import { errorMessage } from '../../../components/errors';
+import { CopyButton } from './CopyButton';
 import settings from '../settings.module.css';
 import { invalidOrigin, type Draft } from './draft';
 import styles from './editor.module.css';
 
 const embedCode = (scriptUrl: string, publicKey: string) =>
   `<script src="${scriptUrl}" data-form="${publicKey}" async></script>`;
+const popupCode = (scriptUrl: string, publicKey: string, label: string) =>
+  `<script src="${scriptUrl}" async></script>\n<button type="button" data-showflow-open="${publicKey}">${label}</button>`;
 
 /** Where the form runs: name, status, domains, privacy policy and embed code. */
 export function EmbedTab({
@@ -21,6 +23,7 @@ export function EmbedTab({
   draft,
   errors,
   nameTaken,
+  codeIncomplete,
   canEdit,
   onChange,
 }: {
@@ -29,27 +32,19 @@ export function EmbedTab({
   draft: Draft;
   errors: Map<string, string>;
   nameTaken: boolean;
+  /** The form cannot be active yet. */
+  codeIncomplete: boolean;
   canEdit: boolean;
   onChange: (patch: Partial<Draft>) => void;
 }) {
   const { t } = useTranslation();
   const remove = useDeleteForm();
   const [confirmDelete, setConfirmDelete] = useState(false);
-  const [copied, setCopied] = useState<'done' | 'failed' | null>(null);
   const code = embedCode(scriptUrl, form.publicKey);
+  const popup = popupCode(scriptUrl, form.publicKey, t('forms.popupButton'));
   const error = (key: string) => {
     const message = errors.get(key);
     return message && t(message, { value: invalidOrigin(draft.origins) });
-  };
-
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(code);
-      setCopied('done');
-    } catch {
-      // No clipboard access (permission, or a page without https): say so.
-      setCopied('failed');
-    }
   };
 
   return (
@@ -62,14 +57,13 @@ export function EmbedTab({
         <pre className={settings.code}>
           <code>{code}</code>
         </pre>
-        <div>
-          <Button size="sm" icon={<IconCopy size={14} />} onClick={() => void copy()}>
-            {t('forms.copy')}
-          </Button>
-          <span role="status" className={settings.copied}>
-            {copied && t(copied === 'done' ? 'forms.copied' : 'forms.copyFailed')}
-          </span>
-        </div>
+        <CopyButton text={code} label={t('forms.copy')} />
+        <h3 className={settings.sectionTitle}>{t('forms.popupTitle')}</h3>
+        <p className={settings.muted}>{t('forms.popupHint')}</p>
+        <pre className={settings.code}>
+          <code>{popup}</code>
+        </pre>
+        <CopyButton text={popup} label={t('forms.copyPopup')} />
         <Alert tone="info" title={t('forms.storageTitle')}>
           {t('forms.storageText')}
           <pre className={settings.code}>
@@ -123,8 +117,15 @@ export function EmbedTab({
             label={t('forms.activeLabel')}
             description={t('forms.activeHint')}
             checked={draft.active}
+            aria-invalid={codeIncomplete || undefined}
+            aria-describedby={codeIncomplete ? 'code-incomplete' : undefined}
             onChange={(e) => onChange({ active: e.target.checked })}
           />
+          {codeIncomplete && (
+            <Alert tone="error">
+              <span id="code-incomplete">{t('forms.code.incomplete')}</span>
+            </Alert>
+          )}
           {canEdit && (
             <div>
               <Button variant="danger" onClick={() => setConfirmDelete(true)}>

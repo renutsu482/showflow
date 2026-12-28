@@ -645,3 +645,66 @@
 .delivery > :last-child {
   margin-left: auto;
 }
+
+/* Code of a custom form ----------------------------------------------------------------- */
+
+.codeColumns {
+  display: grid;
+  flex: 1;
+  grid-template-columns: minmax(0, 1fr);
+  min-height: 0;
+}
+
+.codePane {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  overflow: auto;
+  padding: var(--space-4);
+}
+
+.codeArea {
+  min-height: 420px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: var(--font-size-sm);
+  tab-size: 2;
+}
+
+.checks {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.checks li {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.checks svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--color-text-secondary);
+}
+
+.checks .checkDone {
+  color: var(--color-accent);
+}
+
+.checkState {
+  color: var(--color-text-secondary);
+}
+
+@media (min-width: 1100px) {
+  .codeColumns {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  }
+
+  .codePane {
+    border-right: var(--border-width) solid var(--color-border-light);
+  }
+}

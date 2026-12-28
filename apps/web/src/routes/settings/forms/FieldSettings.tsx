@@ -4,6 +4,7 @@ import {
   FIELD_WIDTHS,
   hasOptions,
   hasPlaceholder,
+  isBuiltIn,
   isContent,
   isHidden,
   isLocked,
@@ -32,6 +33,7 @@ import {
 import { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { CopyButton } from './CopyButton';
 import { conditionSources } from './draft';
 import styles from './editor.module.css';
 import { shownLabel, standardLabel } from './fieldTypes';
@@ -288,6 +290,7 @@ export function FieldSettings({
   fields,
   error,
   isNew,
+  custom,
   onChange,
 }: {
   field: FormField;
@@ -297,6 +300,8 @@ export function FieldSettings({
   error?: string;
   /** Just added: the label is the next thing to type. */
   isNew: boolean;
+  /** Own code draws the form: it needs the id, and most settings would do nothing. */
+  custom: boolean;
   onChange: (patch: Partial<FormField>) => void;
 }) {
   const { t } = useTranslation();
@@ -328,6 +333,14 @@ export function FieldSettings({
           autoFocus={isNew}
           onChange={(label) => onChange({ label })}
         />
+        {custom && !isBuiltIn(field.type) && !isContent(field.type) && !hidden && (
+          <div>
+            <p className={styles.hint}>
+              {t('forms.code.fieldId')} <code>{field.id}</code>
+            </p>
+            <CopyButton text={field.id} label={t('forms.code.copyId')} />
+          </div>
+        )}
         {hidden && (
           <HiddenSettings
             field={field}
@@ -337,13 +350,15 @@ export function FieldSettings({
         )}
         {!isContent(field.type) && !hidden && (
           <>
-            <LocalInput
-              label={t('forms.editor.help')}
-              value={field.help}
-              maxLength={300}
-              onChange={(help) => onChange({ help })}
-            />
-            {hasPlaceholder(field.type) && (
+            {!custom && (
+              <LocalInput
+                label={t('forms.editor.help')}
+                value={field.help}
+                maxLength={300}
+                onChange={(help) => onChange({ help })}
+              />
+            )}
+            {!custom && hasPlaceholder(field.type) && (
               <LocalInput
                 label={t('forms.editor.placeholder')}
                 value={field.placeholder}
@@ -366,7 +381,7 @@ export function FieldSettings({
             onChange={(options) => onChange({ options })}
           />
         )}
-        {!hidden && (
+        {!hidden && !custom && (
           <Field label={t('forms.editor.width')} hint={t('forms.editor.widthHint')}>
             <Select
               value={field.width}
@@ -378,7 +393,7 @@ export function FieldSettings({
             />
           </Field>
         )}
-        {canHaveCondition(field.type) && (
+        {!custom && canHaveCondition(field.type) && (
           <ConditionSettings
             field={field}
             fields={fields}

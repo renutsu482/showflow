@@ -1,9 +1,12 @@
 import {
   builtInField,
+  codeBytes,
   conditionValues,
   contrast,
   DEFAULT_ACCENT,
   DEFAULT_DESIGN,
+  DEFAULT_WISH_DAYS,
+  DEFAULT_WISH_TIMES,
   hasOptions,
   isAccentColor,
   isBuiltIn,
@@ -13,6 +16,7 @@ import {
   isHttpsUrl,
   isLocked,
   isParamName,
+  MAX_CODE_BYTES,
   MAX_FORM_FIELDS,
   MIN_CONTRAST,
   normalizeOrigin,
@@ -44,6 +48,8 @@ export interface Draft {
   mail: FormMail;
   /** Extra recipients. Null until loaded; saved with a request of their own. */
   recipients: string[] | null;
+  /** Code of a custom form. Null until loaded, and for standard forms; saved on its own, too. */
+  code: string | null;
 }
 
 const lines = (value: string) =>
@@ -64,6 +70,7 @@ export const toDraft = (form: WidgetForm): Draft => ({
   thanks: form.thanks,
   mail: form.mail,
   recipients: null,
+  code: null,
 });
 
 /** Options without the rows that were left empty. */
@@ -78,7 +85,7 @@ const oneLine = ({ de, en }: LocalText): LocalText => ({
   en: en.replace(/\p{Cc}+/gu, ' '),
 });
 
-export const toBody = ({ origins, recipients: _, ...draft }: Draft): FormBody => ({
+export const toBody = ({ origins, recipients: _, code: _code, ...draft }: Draft): FormBody => ({
   ...draft,
   name: draft.name.trim(),
   privacyPolicyUrl: draft.privacyPolicyUrl.trim(),
@@ -263,13 +270,24 @@ export function previewConfig(draft: Draft, data: PreviewData, sampleBranch: str
     ...data,
     token: '',
     locations:
-      data.locations.length > 0 ? data.locations : [{ id: 'sample', name: sampleBranch, city: '' }],
+      data.locations.length > 0
+        ? data.locations
+        : [
+            {
+              id: 'sample',
+              name: sampleBranch,
+              city: '',
+              wishDays: DEFAULT_WISH_DAYS,
+              wishTimes: DEFAULT_WISH_TIMES,
+            },
+          ],
     fields,
     texts,
     thanks,
     accentColor: isAccentColor(accentColor) ? accentColor : DEFAULT_ACCENT,
     design: { ...design, ...Object.fromEntries(colors) } as FormDesign,
     privacyPolicyUrl: isHttpUrl(privacyPolicyUrl) ? privacyPolicyUrl : '#',
+    ...(draft.code !== null && { code: draft.code }),
   };
 }
 
@@ -319,6 +337,7 @@ export function draftErrors(draft: Draft): Map<string, string> {
       f.id,
       fieldError(f, draft.fields) ?? conditionError(f, draft.fields),
     ]),
+    ['code', codeBytes(draft.code ?? '') > MAX_CODE_BYTES ? 'forms.code.tooLong' : undefined],
     ['accentColor', isAccentColor(draft.accentColor) ? undefined : 'forms.errors.color'],
     ...designErrors(draft.design),
     [

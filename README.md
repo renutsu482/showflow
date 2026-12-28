@@ -157,6 +157,16 @@ Optional attributes: `data-target="#element-id"` (where to place the form; defau
 the script tag) and `data-lang="en"` (default `de`). `ShowflowWidget.mount({ form, target, lang })`
 mounts it from code.
 
+Every form can also open as a popup. The script then needs no `data-form`, and nothing is loaded
+before the first click:
+
+```html
+<script src="https://<api host>/widget.js" async></script>
+<button type="button" data-showflow-open="<form key>">Termin anfragen</button>
+```
+
+`ShowflowWidget.open("<form key>")` does the same from code.
+
 - **Form editor.** Every form has its own page (`/settings/forms/:id`): add fields by click or drag,
   order them with the mouse or the buttons on the selected field, and set labels, help texts,
   options, form texts (German and English) and the accent color. Branch, name, email, phone and the
@@ -220,6 +230,9 @@ the branches. `window.showflow` connects it:
 - `<div data-showflow-consents></div>` is where Showflow puts the consent boxes
   (`label.showflow-consent`). `data-showflow-consents="privacy marketing"` limits them; the privacy
   box is always there.
+- In the app: **Form Builder → create → Custom form**. The code tab has an example to start from, a
+  live preview and a list of what is still missing. The form can only be active when its code calls
+  `showflow.submit(…)` and has a place for the consents.
 - The types are in `apps/widget/src/bridge/types.ts`.
 
 ## Webhooks

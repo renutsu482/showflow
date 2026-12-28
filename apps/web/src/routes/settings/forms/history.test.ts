@@ -22,6 +22,7 @@ const DRAFT: Draft = {
   thanks: DEFAULT_THANKS,
   mail: DEFAULT_MAIL,
   recipients: null,
+  code: null,
 };
 
 describe('editor history', () => {

@@ -9,7 +9,7 @@ import { LanguageToggle } from './LanguageToggle';
 import { PreviewFrame } from './PreviewFrame';
 import { Toggle } from './Toggle';
 
-const PHONE_WIDTH = 375;
+export const PHONE_WIDTH = 375;
 
 /** The form as visitors will see it, to try out. */
 export function PreviewDialog({

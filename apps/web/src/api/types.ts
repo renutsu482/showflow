@@ -134,6 +134,8 @@ export interface WidgetForm {
   publicKey: string;
   name: string;
   active: boolean;
+  /** Drawn by the business's own code, which is loaded separately. */
+  custom: boolean;
   allowedOrigins: string[];
   privacyPolicyUrl: string;
   fields: FormField[];
@@ -157,6 +159,8 @@ export interface PreviewData {
     country?: string;
     timezone?: string;
     dateRange?: { min: string; max: string };
+    wishDays?: number[];
+    wishTimes?: string[];
   }>;
   timeWindows: TimeWindow[];
   dateRange: { min: string; max: string };

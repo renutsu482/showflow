@@ -61,6 +61,7 @@ export const keys = {
   forms: ['forms'] as const,
   previewData: (locale: string) => ['forms', 'preview-data', locale] as const,
   formNotifications: (formId: string) => ['form-notifications', formId] as const,
+  formCode: (formId: string) => ['form-code', formId] as const,
   webhooks: (formId: string) => ['webhooks', formId] as const,
   deliveries: (webhookId: string) => ['webhook-deliveries', webhookId] as const,
   members: ['members'] as const,
@@ -298,7 +299,7 @@ export function useForms() {
 export function useSaveForm() {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, body }: { id?: string; body: Partial<FormBody> }) =>
+    mutationFn: ({ id, body }: { id?: string; body: Partial<FormBody> & { custom?: true } }) =>
       id
         ? api<FormsResponse>(`/forms/${id}`, { method: 'PATCH', body })
         : api<FormsResponse>('/forms', { method: 'POST', body }),
@@ -352,6 +353,25 @@ export function useSaveFormRecipients(formId: string) {
     onSuccess: (data) => client.setQueryData(keys.formNotifications(formId), data),
     // Someone on the list may have lost access meanwhile.
     onError: () => client.invalidateQueries({ queryKey: keys.formNotifications(formId) }),
+  });
+}
+
+/** For the draft of the editor, like the recipients: loaded once, never kept. */
+export function useFormCode(formId: string, enabled: boolean) {
+  return useQuery({
+    queryKey: keys.formCode(formId),
+    queryFn: async () => (await api<{ code: string }>(`/forms/${formId}/code`)).code,
+    enabled,
+    staleTime: 0,
+    gcTime: 0,
+  });
+}
+
+export function useSaveFormCode(formId: string) {
+  return useMutation({
+    mutationFn: async (code: string) =>
+      (await api<{ code: string }>(`/forms/${formId}/code`, { method: 'PUT', body: { code } }))
+        .code,
   });
 }
 

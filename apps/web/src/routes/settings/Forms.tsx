@@ -22,6 +22,7 @@ import { Page } from '../../components/Page';
 import { QueryState } from '../../components/QueryState';
 import { formatDate } from '../../i18n/format';
 import { CreateFormDialog } from './forms/CreateFormDialog';
+import settings from './settings.module.css';
 
 export function Forms() {
   const { t } = useTranslation();
@@ -39,7 +40,20 @@ export function Forms() {
 
   const columns = useMemo<Column<WidgetForm>[]>(
     () => [
-      { id: 'name', header: t('forms.name'), icon: <IconAbc size={14} />, cell: (f) => f.name },
+      {
+        id: 'name',
+        header: t('forms.name'),
+        icon: <IconAbc size={14} />,
+        cell: (f) =>
+          f.custom ? (
+            <span className={settings.nameCell}>
+              {f.name}
+              <Badge>{t('forms.customBadge')}</Badge>
+            </span>
+          ) : (
+            f.name
+          ),
+      },
       {
         id: 'domains',
         header: t('forms.domains'),
