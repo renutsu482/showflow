@@ -195,6 +195,33 @@ mounts it from code.
   `DUPLICATE_WINDOW_DAYS` (default 90) is stored as its own lead, linked to the first one
   (`duplicate_of_lead_id`). Overview and report counts will leave these out.
 
+### Custom forms
+
+A form can be drawn by the business's own HTML, CSS and JavaScript (at most 1 MB) instead of the
+field list. Reading and changing the code needs the same rights as webhooks. The code runs in a
+sandboxed frame without an origin: no cookies, no `localStorage`, no network requests. Scripts and
+styles have to be inline, fonts `data:` addresses, and images `data:` addresses or the photos of
+the branches. `window.showflow` connects it:
+
+| Member                                                                   | Meaning                                                                                                                   |
+| ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------- |
+| `ready`                                                                  | Promise of `{ language, company, mode, branches, fields, days }`; `days[branchId]` has the first and last day to wish for |
+| `times(branchId, day)`                                                   | Times of the branch on that day, such as `['10:00', '15:00']`, or `[]`                                                    |
+| `formatDate(branchId, day, options?)`                                    | The day in the format of the branch's country                                                                             |
+| `formatTime(branchId, time)`                                             | The time in the format of the branch's country                                                                            |
+| `visitorTime(branchId, day, time)`                                       | The visitor's own time then, or `null` when it is the same                                                                |
+| `submit({ branchId, day, time, interest, name, email, phone, answers })` | Sends the request. `{ ok: true }` or `{ ok: false, message, fields }`                                                     |
+| `close()`, `onOpen(callback)`                                            | For popups                                                                                                                |
+
+- Days are `YYYY-MM-DD` and times `HH:MM`, both local to the branch. A chosen time is a wish; do not
+  call it a booking.
+- `answers` has the answers to own questions by field id. For choices send the option's `value`.
+- The keys of `fields` are the names used in the request, `privacy`, or the id of an own question.
+- `<div data-showflow-consents></div>` is where Showflow puts the consent boxes
+  (`label.showflow-consent`). `data-showflow-consents="privacy marketing"` limits them; the privacy
+  box is always there.
+- The types are in `apps/widget/src/bridge/types.ts`.
+
 ## Webhooks
 
 A form can send every new request to other systems (Zapier, Make, a CRM). Webhooks are managed on

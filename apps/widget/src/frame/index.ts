@@ -7,6 +7,7 @@ import './frame.css';
 
 import { WIDGET_MESSAGE, type Attribution } from '@showflow/shared/constants';
 
+import { renderCustom } from './custom';
 import { applyDesign } from './design';
 import { el } from './dom';
 import { renderForm } from './form';
@@ -26,7 +27,8 @@ const isPreview = basePath.endsWith('/widget/preview/form');
 
 let attribution: Attribution = {};
 let paramValues: Record<string, string> = {};
-let maxWidth: number | undefined;
+let maxWidth: number | null | undefined;
+let custom: ReturnType<typeof renderCustom> | null = null;
 
 function post(message: Record<string, unknown>): void {
   if (embedded && parentOrigin) window.parent.postMessage(message, parentOrigin);
@@ -110,7 +112,12 @@ function showThanks(config: FormConfig, sent: SentRequest): void {
 }
 
 function show(config: FormConfig, typed?: FormData): void {
-  maxWidth = config.design.width;
+  const isCustom = config.code !== undefined;
+  custom?.stop();
+  custom = null;
+  root.classList.toggle('custom', isCustom);
+  // The code decides how wide it is.
+  maxWidth = isCustom ? null : config.design.width;
   postSize();
   if (config.locations.length === 0) {
     message(t.noLocations, 'alert');
@@ -119,17 +126,30 @@ function show(config: FormConfig, typed?: FormData): void {
   // An old loader does not answer; the request then has the default values.
   const names = config.fields.flatMap((f) => f.param ?? []);
   if (names.length > 0) post({ type: WIDGET_MESSAGE.params, names });
-  renderForm(root, {
+  const deps = {
     config,
-    typed,
     t,
     parentOrigin,
     attribution: () => attribution,
     params: () => paramValues,
-    submit: isPreview ? async () => ({ ok: true }) : submit,
-    refreshToken: async (old) => (await loadConfig(old)).token,
+    submit: isPreview ? async () => ({ ok: true as const }) : submit,
+    refreshToken: async (old: string) => (await loadConfig(old)).token,
     onSubmitted: () =>
       post({ type: WIDGET_MESSAGE.submitted, redirectUrl: config.thanks.redirectUrl }),
+  };
+  if (isCustom) {
+    custom = renderCustom(root, {
+      ...deps,
+      src: `${basePath.replace(/\/preview\/form$/, '/preview')}/custom?lang=${locale}`,
+      mode: 'page',
+      onClose: () => {},
+      onState: () => {},
+    });
+    return;
+  }
+  renderForm(root, {
+    ...deps,
+    typed,
     reload: async (typed) => {
       // The old token stays: a new one would make a quick second attempt look like a bot.
       show({ ...(await loadConfig()), token: config.token }, typed);

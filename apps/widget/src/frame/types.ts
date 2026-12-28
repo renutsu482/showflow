@@ -24,7 +24,16 @@ export interface FormConfig {
     timezone?: string;
     /** Days to wish for, in the zone of the branch. */
     dateRange?: { min: string; max: string };
+    /** The rest only for custom forms. */
+    street?: string;
+    postalCode?: string;
+    phone?: string;
+    photoUrl?: string;
+    wishDays?: number[];
+    wishTimes?: string[];
   }>;
+  /** Of a custom form: draws the form instead of the fields. */
+  code?: string;
   /** In display order; the consent block follows. */
   fields: FormField[];
   texts: FormTexts;
@@ -60,6 +69,8 @@ export interface LeadRequest {
   locationId: string;
   preferredDate: string | null;
   timeWindow: TimeWindow | null;
+  /** Exact time instead of a time of day; only custom forms ask for it. */
+  preferredTime?: string | null;
   interest: string | null;
   name: string;
   email: string;
@@ -68,7 +79,8 @@ export interface LeadRequest {
   /** Values of hidden fields; the API uses the default of those that are missing. */
   hidden: Record<string, string>;
   consents: Record<ConsentKind, boolean>;
-  consentTextIds: Record<ConsentKind, string>;
+  /** Of the consents that were shown. */
+  consentTextIds: { privacy: string } & Partial<Record<ConsentKind, string>>;
   attribution: Attribution;
 }
 

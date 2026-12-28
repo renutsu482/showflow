@@ -10,6 +10,7 @@ import {
 
 import { applyDesign } from './design';
 import { el } from './dom';
+import { hiddenValues } from './hidden';
 import { localText, type Messages } from './i18n';
 import { renderThanks } from './thanks';
 import type { FormConfig, FormValues, LeadRequest, SubmitResult } from './types';
@@ -478,15 +479,6 @@ export function renderForm(root: HTMLElement, deps: FormDeps): void {
     };
   };
 
-  const hiddenValues = (): Record<string, string> => {
-    const params = deps.params();
-    return Object.fromEntries(
-      config.fields.flatMap(({ id, param }) =>
-        param !== undefined && Object.hasOwn(params, param) ? [[id, params[param]!]] : [],
-      ),
-    );
-  };
-
   /** Controls with input the browser cannot read, such as letters in a number field. */
   const unreadable = (): Record<string, string> => {
     const errors: Record<string, string> = {};
@@ -534,7 +526,7 @@ export function renderForm(root: HTMLElement, deps: FormDeps): void {
       email: v.email.trim(),
       phone: v.phone.trim(),
       answers: v.answers,
-      hidden: hiddenValues(),
+      hidden: hiddenValues(config.fields, deps.params()),
       consents: { privacy: v.privacy, marketing: v.marketing, sms: v.sms },
       consentTextIds: {
         privacy: config.consents.privacy.id,

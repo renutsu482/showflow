@@ -307,6 +307,21 @@ export const WIDGET_MESSAGE = {
   preview: 'showflow:preview',
 } as const;
 
+/** Between the form page and the page inside it that runs a custom form's code. */
+export const CUSTOM_MESSAGE = {
+  /** From the code's page: ready for the code. */
+  hello: 'showflow:custom:hello',
+  /** The answer: the code and what `window.showflow` tells it. */
+  code: 'showflow:custom:code',
+  loaded: 'showflow:custom:loaded',
+  failed: 'showflow:custom:failed',
+  size: 'showflow:custom:size',
+  submit: 'showflow:custom:submit',
+  result: 'showflow:custom:result',
+  close: 'showflow:custom:close',
+  opened: 'showflow:custom:opened',
+} as const;
+
 /**
  * Rights of the page that runs a custom form's code. Never allow-same-origin: without it the
  * code has no cookies, no storage and no access to the page around it.
