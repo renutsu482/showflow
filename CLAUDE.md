@@ -134,22 +134,32 @@ Approved by the user on 2026-12-23. Design and plan: `docs/superpowers/specs/` a
     - The chosen time in the widget is readable with every accepted color (`--color-chosen` in `frame/design.ts`), and forms higher than 5000 px are no longer cut off (`loader/index.ts`).
 - Deploy note: migrations `0013` and `0014` replace the function `find_widget_form`, `0015` adds a table and a notification kind: back up the database, stop API and worker, run `pnpm db:migrate`, then start the new version.
 
-### Phase 16: custom forms (in progress)
+### Phase 16: custom forms (part 1 done)
 Approved by the user on 2026-12-28: own HTML, CSS and JavaScript becomes a Showflow form; a chosen time is a wish that the branch confirms. Design and plan: `docs/superpowers/specs/2026-12-28-custom-forms-design.md` and `docs/superpowers/plans/2026-12-28-custom-forms.md`. Branch `phase-16-custom-forms`.
 
 - **Done:**
   - Branches can also be in the USA, Canada, the UK and Spain, and have a phone number, a photo and the days and times customers can wish for (`packages/shared/src/branch.ts`, `settings/Locations.tsx`, migration `0021_branch_wish_times.sql`).
   - A request can have an exact wished time (`leads.preferred_time`, migration `0022_lead_preferred_time.sql`), checked against the branch in `apps/api/src/widget/intake.ts`. Its confirmation email has no calendar file and says that the branch still has to confirm.
-  - Custom forms store their code in `forms.custom_code` (migration `0023_custom_forms.sql`). It has its own route (`apps/api/src/modules/form-code.ts`) with the rights of webhooks; other answers and the audit log only say `custom`. Such a form can only be active when its code sends requests and has a place for the consents (`packages/shared/src/custom-form.ts`). The code runs in the page `/widget/f/:key/custom`, which is sandboxed without an origin and without network (`customCsp` in `widget/page.ts`).
+  - Custom forms store their code in `forms.custom_code` (migration `0023_custom_forms.sql`). It has its own route (`apps/api/src/modules/form-code.ts`) with the rights of webhooks; other answers and the audit log only say `custom`. Such a form can only be active when its code sends requests and has a place for the consents (`packages/shared/src/custom-form.ts`). The code runs in the page `/widget/f/:key/custom`, which is sandboxed without an origin and without ordinary network access (`customCsp` in `widget/page.ts`). Code that wants to pass on what visitors type still finds ways (see the README), so the business has to trust it.
   - The code talks to the form page around it by messages (`CUSTOM_MESSAGE`): `apps/widget/src/bridge/` defines `window.showflow` and draws the consent boxes, `apps/widget/src/frame/custom.ts` checks every value, adds token and attribution and sends the request. The interface is documented in the README; only add to it.
   - Every form can also be a popup: any element with `data-showflow-open="<key>"` or `ShowflowWidget.open(key)` opens it in a `<dialog>` of the loader (`apps/widget/src/loader/index.ts`); nothing is loaded before that. The form page shows its own close button until the code has loaded, and after errors.
   - In the Form Builder a custom form has the tab "Code" (`apps/web/src/routes/settings/forms/CodeTab.tsx`): code, live preview, a list of what is missing, and an example (`exampleForm.html`). The code is part of the editor's draft but saved with its own request before the form, or after it when the form is switched off (`onSave` in `FormEditor.tsx`). The tab "Einbetten" has a second snippet for a popup.
   - Appointments are shown in the time zone of their branch everywhere in the app. Emails, the page `/termin` and the forms also use the date and time format of the branch's country. The date field of a form follows the chosen branch.
+  - Independent review and security review, findings fixed:
+    - A popup whose form page never loads (form switched off, domain not allowed) can be closed: the loader has its own button until the page is ready (`loader/index.ts`).
+    - Code that breaks while it starts keeps Showflow's close button; a form that grows with its frame stops growing (`frame/custom.ts`).
+    - The form page refuses what the API would refuse (option labels, wrong types, fields that were removed), so the sample request in the editor is a real test.
+    - Own code does not run when the form's address is opened directly; otherwise a business could show a false login at Showflow's address (`frame/index.ts`).
+    - What is typed in the editor while the code is being saved is kept (`FormEditor.tsx`).
+- Known and left as it is: the hosts of branch photos are allowed as image sources of own code, so such code could send data there. Hosting the photos ourselves would close that; it fits part 2.
+- Not tested: a real phone, Safari, Firefox.
+- Deploy note: migrations `0021` to `0023` add columns, and `0023` replaces the function `find_widget_form`: back up the database, stop API and worker, run `pnpm db:migrate`, then start the new version.
+- Next: part 2, file upload in forms (needs its own plan; see the design).
 
 ### Where we stopped (2026-12-28)
-Phases 0 to 9 and 11 to 15 are done. Phase 10 is done in code, but nothing is live. No work is half finished.
+Phases 0 to 9, 11 to 15 and part 1 of 16 are done. Phase 10 is done in code, but nothing is live. No work is half finished.
 
-- **Next:** nothing is approved. The page "Werbekonten" is still empty (ad accounts, "Later").
+- **Next:** part 2 of phase 16 (file upload), after its plan is approved. The page "Werbekonten" is still empty (ad accounts, "Later").
 - **Parked by the user:** going live. Needed from the user: domain, server, Brevo and seven.io accounts, and a lawyer for the open points (Impressum, privacy policy, processing agreements, and the points under phases 9 and 11). Then follow `deploy/README.md`.
 - **How:** one branch per phase (`phase-<n>-<slug>`), an independent review at the end, then fast-forward `main` when CI is green (the user approved this instead of a PR). Push only as `renutsu482`.
 - **Not tested yet:** sending real emails and SMS, a real server, a CSV upload against the real API, a real phone, Safari, Firefox.

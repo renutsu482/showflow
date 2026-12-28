@@ -46,10 +46,17 @@ describe('popup', () => {
     const post = vi.spyOn(frames()[0]!.contentWindow!, 'postMessage').mockReturnValue(undefined);
     const opened = () =>
       post.mock.calls.filter(([m]) => (m as { type: string }).type === WIDGET_MESSAGE.opened);
-    // While it loads the browser leaves the keyboard with a popup that was closed before.
-    const button = document.querySelector('a')!;
-    button.focus();
+    // A page that never loads has no way out of its own, so there is one until it has.
+    const wayOut = () => dialog().querySelector('button');
+    expect(document.activeElement).toBe(wayOut());
+    expect(wayOut()!.getAttribute('aria-label')).toBe('Close');
+    wayOut()!.click();
+    expect(dialog().open).toBe(false);
+    window.ShowflowWidget!.open('key-1');
+    expect(document.activeElement).toBe(wayOut());
+    post.mockClear();
     receive({ type: WIDGET_MESSAGE.ready });
+    expect(wayOut()).toBeNull();
     expect(document.activeElement).toBe(frames()[0]);
     expect(opened()).toHaveLength(1);
 

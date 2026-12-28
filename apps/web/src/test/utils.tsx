@@ -113,7 +113,7 @@ export interface MockResponse {
   status: number;
   body?: unknown;
 }
-type Handler = MockResponse | ((body: unknown) => MockResponse);
+type Handler = MockResponse | ((body: unknown) => MockResponse | Promise<MockResponse>);
 
 export interface ApiCall {
   method: string;
@@ -141,7 +141,7 @@ export function mockApi(handlers: Record<string, Handler>) {
     const handler = handlers[`${method} ${path}`] ?? handlers[`${method} ${path.split('?')[0]}`];
     const result = handler
       ? typeof handler === 'function'
-        ? handler(body)
+        ? await handler(body)
         : handler
       : fail(404, 'not_found');
     return new Response(result.status === 204 ? null : JSON.stringify(result.body ?? null), {

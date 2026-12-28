@@ -648,10 +648,11 @@
 
 /* Code of a custom form ----------------------------------------------------------------- */
 
+/* On small screens code and preview scroll as one. */
 .codeColumns {
-  display: grid;
+  position: relative;
   flex: 1;
-  grid-template-columns: minmax(0, 1fr);
+  overflow: auto;
   min-height: 0;
 }
 
@@ -660,8 +661,11 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
-  overflow: auto;
   padding: var(--space-4);
+}
+
+.codeColumns .canvas {
+  overflow: visible;
 }
 
 .codeArea {
@@ -701,10 +705,21 @@
 
 @media (min-width: 1100px) {
   .codeColumns {
+    display: grid;
     grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    overflow: hidden;
+  }
+
+  .codePane,
+  .codeColumns .canvas {
+    overflow: auto;
   }
 
   .codePane {
     border-right: var(--border-width) solid var(--color-border-light);
   }
+}
+
+.codeColumns .previewBar {
+  margin-bottom: var(--space-3);
 }

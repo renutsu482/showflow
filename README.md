@@ -209,9 +209,13 @@ before the first click:
 
 A form can be drawn by the business's own HTML, CSS and JavaScript (at most 1 MB) instead of the
 field list. Reading and changing the code needs the same rights as webhooks. The code runs in a
-sandboxed frame without an origin: no cookies, no `localStorage`, no network requests. Scripts and
-styles have to be inline, fonts `data:` addresses, and images `data:` addresses or the photos of
-the branches. `window.showflow` connects it:
+sandboxed frame without an origin: no cookies, no `localStorage`, no `fetch`. Scripts and styles
+have to be inline, fonts `data:` addresses, and images `data:` addresses or from the hosts of the
+branch photos. This protects Showflow, other businesses and the website around the form. It does
+**not** reliably stop code that is written to pass on what visitors type (through a new tab, an
+image address on a photo host, or WebRTC): only paste code you trust. A form with own code is not
+shown when its address is opened directly. Give the page a height by its content, not
+`min-height: 100vh`, and show names and labels with `textContent`. `window.showflow` connects it:
 
 | Member                                                                   | Meaning                                                                                                                   |
 | ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------- |

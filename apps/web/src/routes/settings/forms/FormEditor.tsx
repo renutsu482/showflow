@@ -243,7 +243,12 @@ function Editor({ form, scriptUrl }: { form: WidgetForm; scriptUrl: string }) {
 
   const onSaveForm = (then: () => void) => {
     if (Object.keys(changedBody(draft, saved)).length === 0) {
-      setDraft((d) => ({ ...saved, recipients: d.recipients, code: d.code }));
+      // The code may just have been uploaded, and more was typed meanwhile.
+      setDraft((current) => ({
+        ...rebase(current, draft, saved),
+        recipients: current.recipients,
+        code: current.code,
+      }));
       setSubmitted(false);
       then();
       return;

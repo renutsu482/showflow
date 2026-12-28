@@ -57,6 +57,11 @@ const config: FormConfig = {
     field('email', 'email', { required: true }),
     field('phone', 'phone', { required: true }),
     field('f_note000001', 'textarea', { label: text('Nachricht') }),
+    field('f_kind000001', 'select', { options: [text('Vor Ort', 'On site')] }),
+    field('f_many000001', 'multiselect', { options: [text('Holz', 'Wood')] }),
+    field('f_size000001', 'number'),
+    field('f_move000001', 'date'),
+    field('f_park000001', 'checkbox'),
     field('f_hid0000001', 'hidden', { label: text('Aktion'), param: 'promo' }),
   ],
   texts: { title: text(), intro: text(), button: text(), thanksTitle: text(), thanksText: text() },
@@ -197,6 +202,14 @@ describe('custom form in the form page', () => {
     ['an unknown question', { ...REQUEST, answers: { f_other00001: 'x' } }, 'f_other00001'],
     ['a wrong type', { ...REQUEST, name: { first: 'Anna' } }, 'name'],
     ['a wrong answer', { ...REQUEST, answers: { f_note000001: { a: 1 } } }, 'f_note000001'],
+    // The API refuses these too, so the sample request in the editor has to show it.
+    ['a label as interest', { ...REQUEST, interest: 'Kitchen' }, 'interest'],
+    ['a label as choice', { ...REQUEST, answers: { f_kind000001: 'On site' } }, 'f_kind000001'],
+    ['an unknown choice', { ...REQUEST, answers: { f_many000001: ['Wood'] } }, 'f_many000001'],
+    ['text as number', { ...REQUEST, answers: { f_size000001: '12' } }, 'f_size000001'],
+    ['another date format', { ...REQUEST, answers: { f_move000001: '1/2/27' } }, 'f_move000001'],
+    ['text as a tick', { ...REQUEST, answers: { f_park000001: 'yes' } }, 'f_park000001'],
+    ['long text', { ...REQUEST, answers: { f_note000001: 'x'.repeat(2001) } }, 'f_note000001'],
   ])('refuses %s', async (_what, request, key) => {
     const { submit, deps } = setup();
     expect(await submit(request)).toEqual({
@@ -205,6 +218,29 @@ describe('custom form in the form page', () => {
       fields: { [key]: t.invalidValue },
     });
     expect(deps.submit).not.toHaveBeenCalled();
+  });
+
+  it('accepts values of every kind of question', async () => {
+    const answers = {
+      f_kind000001: 'Vor Ort',
+      f_many000001: ['Holz'],
+      f_size000001: 12,
+      f_move000001: '2027-01-02',
+      f_park000001: true,
+    };
+    const { submit, deps } = setup();
+    expect(await submit({ ...REQUEST, answers })).toEqual({ ok: true });
+    expect(deps.submit).toHaveBeenCalledWith(expect.objectContaining({ answers }));
+  });
+
+  it('refuses wishes that the form does not ask for', async () => {
+    const fields = config.fields.filter((f) => !['preferredDate', 'interest'].includes(f.type));
+    const { submit } = setup({ config: { ...config, fields } });
+    expect((await submit()).fields).toEqual({
+      day: t.invalidValue,
+      time: t.invalidValue,
+      interest: t.invalidValue,
+    });
   });
 
   it('survives requests that are none', async () => {
@@ -253,7 +289,7 @@ describe('custom form in the form page', () => {
     stop!();
     expect((await refuse('preferredTime', 'answers.f_note000001')).fields).toEqual({
       time: t.timeNotOffered,
-      f_note000001: t.required,
+      f_note000001: t.invalidValue,
     });
   });
 
@@ -278,6 +314,18 @@ describe('custom form in the form page', () => {
     expect(deps.refreshToken).toHaveBeenCalledWith('token-1');
   });
 
+  it('asks to send again when the token is not valid any more', async () => {
+    // The new token is young: the API would take an immediate second try for a bot and drop it.
+    const invalid = vi
+      .fn<(request: LeadRequest) => Promise<SubmitResult>>(ok)
+      .mockResolvedValueOnce({ ok: false, status: 400, code: 'invalid_token' });
+    const { submit } = setup({ submit: invalid });
+    expect(await submit()).toEqual({ ok: false, message: t.expired, fields: {} });
+    expect(invalid).toHaveBeenCalledTimes(1);
+    expect(await submit()).toEqual({ ok: true });
+    expect(invalid.mock.lastCall![0].token).toBe('token-2');
+  });
+
   it('gives up after one more try, and explains other failures', async () => {
     const expired = vi.fn(async () => ({ ok: false as const, status: 400, code: 'form_expired' }));
     expect(await setup({ submit: expired }).submit()).toMatchObject({ message: t.failed });
@@ -291,6 +339,18 @@ describe('custom form in the form page', () => {
     stop!();
     const offline = () => Promise.reject(new Error('offline'));
     expect(await setup({ submit: offline }).submit()).toMatchObject({ message: t.failed });
+  });
+
+  it('does not grow forever with code that is always higher than its frame', () => {
+    const { send, frame } = setup();
+    let height = 700;
+    for (let i = 0; i < 50; i++) {
+      send({ type: CUSTOM_MESSAGE.size, height });
+      height = parseInt(frame.style.height) + 16; // body { min-height: 100vh } and its margin
+    }
+    expect(parseInt(frame.style.height)).toBeLessThan(900);
+    send({ type: CUSTOM_MESSAGE.size, height: 1500 });
+    expect(frame.style.height).toBe('1500px');
   });
 
   it('follows the height of the code in the page, and reports its state', () => {

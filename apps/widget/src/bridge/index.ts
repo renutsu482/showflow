@@ -4,7 +4,7 @@
  */
 import { CUSTOM_MESSAGE } from '@showflow/shared/constants';
 
-import { createBridge } from './api';
+import { createBridge, hasDoctype } from './api';
 import type { CustomData, Showflow } from './types';
 
 declare global {
@@ -49,8 +49,7 @@ function run(code: string, data: CustomData): void {
   new MutationObserver(fillConsents).observe(document, { childList: true, subtree: true });
 
   // Without a doctype the page would always be as high as the frame, which follows the page.
-  const hasDoctype = /^(\s|<!--[\s\S]*?-->)*<!doctype/i.test(code);
-  document.write(hasDoctype ? code : `<!doctype html>${code}`);
+  document.write(hasDoctype(code) ? code : `<!doctype html>${code}`);
   document.close();
 
   const page = document.documentElement;

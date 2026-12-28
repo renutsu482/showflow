@@ -6,6 +6,9 @@ import type { CustomData, FormInfo, Showflow, ShowflowResult } from './types';
 
 const KINDS: ConsentKind[] = ['privacy', 'marketing', 'sms'];
 
+export const hasDoctype = (code: string) =>
+  /^(?:\s|<!--(?:(?!-->)[\s\S])*-->)*<!doctype/i.test(code);
+
 /** What a clock in the zone shows, as if it was UTC. */
 const wallClock = (at: number, timeZone: string) =>
   Date.parse(
@@ -70,9 +73,11 @@ export function createBridge(
   const api: Showflow = {
     ready: Promise.resolve<FormInfo>(info),
     times: (branchId, day) => {
-      const { id } = branchOf(branchId);
+      const { id, timeZone } = branchOf(branchId);
       const { min, max } = info.days[id]!;
-      return day >= min && day <= max ? wishTimes(wishes[id]!, day) : [];
+      // A popup can stay open for days.
+      const today = new Date(wallClock(Date.now(), timeZone)).toISOString().slice(0, 10);
+      return day > today && day >= min && day <= max ? wishTimes(wishes[id]!, day) : [];
     },
     formatDate: (branchId, day, options) => {
       const { country } = branchOf(branchId);
@@ -90,7 +95,7 @@ export function createBridge(
       const otherDay = new Date(own).toISOString().slice(0, 10) !== day;
       return new Intl.DateTimeFormat(navigator.language, {
         timeZone: 'UTC',
-        hour: '2-digit',
+        hour: 'numeric',
         minute: '2-digit',
         ...(otherDay && { weekday: 'short' }),
       })

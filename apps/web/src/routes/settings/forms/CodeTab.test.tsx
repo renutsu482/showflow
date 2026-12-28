@@ -62,7 +62,13 @@ const PREVIEW_DATA: PreviewData = {
   },
 };
 
-async function open({ me = makeMe('owner'), code = '', active = false, refuse = '' } = {}) {
+async function open({
+  me = makeMe('owner'),
+  code = '',
+  active = false,
+  refuse = '',
+  upload = Promise.resolve(),
+} = {}) {
   vi.stubGlobal('matchMedia', () => ({
     matches: true,
     addEventListener: vi.fn(),
@@ -74,8 +80,10 @@ async function open({ me = makeMe('owner'), code = '', active = false, refuse = 
     'GET /forms': () => ok({ forms: [form], embed }),
     'GET /forms/preview-data': ok(PREVIEW_DATA),
     'GET /forms/f-popup/code': ok({ code }),
-    'PUT /forms/f-popup/code': (body) =>
-      refuse === 'code' ? fail(409, 'code_incomplete') : ok(body as object),
+    'PUT /forms/f-popup/code': async (body) => {
+      await upload;
+      return refuse === 'code' ? fail(409, 'code_incomplete') : ok(body as object);
+    },
     'PATCH /forms/f-popup': (body) => {
       if (refuse === 'form') return fail(409, 'code_incomplete');
       form = { ...form, ...(body as object) };
@@ -172,6 +180,19 @@ describe('custom form', () => {
     ]);
     await user.click(screen.getByRole('tab', { name: 'Code' }));
     expect(await area()).toHaveValue(COMPLETE);
+  });
+
+  it('keeps what is typed while the code is being saved', async () => {
+    let finish = () => {};
+    const upload = new Promise<void>((resolve) => (finish = resolve));
+    const { user } = await open({ upload });
+    await type(COMPLETE);
+    await user.click(save());
+    await user.click(screen.getByRole('tab', { name: 'Einbetten' }));
+    await user.click(screen.getByRole('checkbox', { name: /Formular ist aktiv/ }));
+    await act(async () => finish());
+    await waitFor(() => expect(save()).toBeEnabled());
+    expect(screen.getByRole('checkbox', { name: /Formular ist aktiv/ })).toBeChecked();
   });
 
   it('switches the form off before it saves code that is not complete', async () => {

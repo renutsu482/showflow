@@ -12,6 +12,8 @@
 			Strict-Transport-Security "max-age=31536000; includeSubDomains"
 			X-Content-Type-Options nosniff
 			X-Frame-Options DENY
+			# Pages opened by a form's own code in the preview must not reach the app.
+			Cross-Origin-Opener-Policy same-origin
 			# Invitation, reset and acknowledge links carry a token in the address.
 			Referrer-Policy no-referrer
 		}

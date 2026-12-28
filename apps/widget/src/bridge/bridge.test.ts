@@ -1,7 +1,7 @@
 import { CUSTOM_MESSAGE } from '@showflow/shared/constants';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { createBridge } from './api';
+import { createBridge, hasDoctype } from './api';
 import type { CustomData } from './types';
 
 const branch = (id: string, country: string, timeZone: string) => ({
@@ -47,7 +47,11 @@ function setup(html: string, visitorZone = 'Europe/Berlin') {
 const boxes = () => [...document.querySelectorAll<HTMLInputElement>('.showflow-consent input')];
 
 describe('bridge', () => {
-  beforeEach(() => vi.stubGlobal('navigator', { language: 'de-DE' }));
+  beforeEach(() => {
+    vi.stubGlobal('navigator', { language: 'de-DE' });
+    vi.useFakeTimers({ now: new Date('2026-12-21T09:00:00Z'), toFake: ['Date'] });
+  });
+  afterEach(() => vi.useRealTimers());
 
   it('draws all consents unticked, with the privacy policy', () => {
     setup('<div data-showflow-consents></div>');
@@ -111,6 +115,24 @@ describe('bridge', () => {
     expect(() => api.times('gone', '2026-12-22')).toThrow(/branch/);
   });
 
+  it('stops offering days that pass while the popup is open', () => {
+    const { api } = setup('');
+    // Already Tuesday in Hamburg, still Monday in New York.
+    vi.setSystemTime(new Date('2026-12-21T23:30:00Z'));
+    expect(api.times('hh', '2026-12-22')).toEqual([]);
+    expect(api.times('hh', '2026-12-23')).toEqual(['10:00', '15:00']);
+    vi.setSystemTime(new Date('2026-12-28T04:00:00Z'));
+    expect(api.times('ny', '2026-12-28')).toEqual(['15:00']);
+  });
+
+  it('finds the doctype behind comments', () => {
+    expect(hasDoctype('\n<!-- a --> <!-- b --><!DOCTYPE html>')).toBe(true);
+    expect(hasDoctype('<p>')).toBe(false);
+    const start = performance.now();
+    expect(hasDoctype('<!-- a -->'.repeat(28) + '<p>')).toBe(false);
+    expect(performance.now() - start).toBeLessThan(500);
+  });
+
   it('formats like the country of the branch, in the language of the form', () => {
     const { api } = setup('');
     expect(api.formatDate('hh', '2026-12-28')).toBe('28.12.2026');
@@ -129,6 +151,8 @@ describe('bridge', () => {
     expect(api.visitorTime('ny', '2027-03-15', '15:00')).toBe('20:00');
     const tokyo = setup('', 'Asia/Tokyo').api;
     expect(tokyo.visitorTime('ny', '2026-12-28', '15:00')).toBe('Di. 05:00');
+    vi.stubGlobal('navigator', { language: 'en-US' });
+    expect(api.visitorTime('ny', '2026-12-28', '15:00')).toBe('9:00 PM');
   });
 
   it('calls back every time the popup opens', () => {

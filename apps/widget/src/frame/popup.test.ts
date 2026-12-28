@@ -87,6 +87,13 @@ describe('form page in a popup', () => {
     expect(closeButton().hidden).toBe(false);
   });
 
+  it('stays closable when the code breaks while it starts', () => {
+    show({ code: CLOSES });
+    fromCode(CUSTOM_MESSAGE.failed);
+    fromCode(CUSTOM_MESSAGE.loaded);
+    expect(closeButton().hidden).toBe(false);
+  });
+
   it('stays closable when the code has no way out', () => {
     show({ code: '<p>' });
     fromCode(CUSTOM_MESSAGE.loaded);

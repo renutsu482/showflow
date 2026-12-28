@@ -63,8 +63,11 @@ function resolveTarget(target: MountOptions['target']): Element | null {
   return typeof target === 'string' ? document.querySelector(target) : target;
 }
 
+const languageOf = ({ lang }: MountOptions) =>
+  lang === 'en' || lang === 'de' ? lang : pageLanguage();
+
 function createFrame(options: MountOptions, dialog?: HTMLDialogElement): HTMLIFrameElement {
-  const lang = options.lang === 'en' || options.lang === 'de' ? options.lang : pageLanguage();
+  const lang = languageOf(options);
   const url = new URL(`widget/f/${encodeURIComponent(options.form)}`, baseUrl);
   url.searchParams.set('origin', location.origin);
   url.searchParams.set('lang', lang);
@@ -115,7 +118,18 @@ function createPopup(form: string): Mounted {
   if (script?.dataset.lang) options.lang = script.dataset.lang;
   const frame = createFrame(options, dialog);
   dialog.setAttribute('aria-label', frame.title);
-  dialog.append(frame);
+  // The form page has its own way out, but it may never load: the form is switched off, say.
+  // Until it has loaded the focus stays here, where Escape works.
+  const wayOut = document.createElement('button');
+  wayOut.type = 'button';
+  wayOut.textContent = '×';
+  wayOut.setAttribute('aria-label', languageOf(options) === 'en' ? 'Close' : 'Schließen');
+  wayOut.style.cssText =
+    'position:fixed;top:12px;right:12px;width:40px;height:40px;margin:0;padding:0;' +
+    'border:1px solid #6b7280;border-radius:50%;background:#fff;color:#111;' +
+    'font:22px/1 system-ui,sans-serif;cursor:pointer;';
+  wayOut.addEventListener('click', () => dialog.close());
+  dialog.append(wayOut, frame);
   document.body.append(dialog);
   return mounted.find((m) => m.frame === frame)!;
 }
@@ -126,8 +140,7 @@ function sendOpened(entry: Mounted): void {
 
 /** Shows a form over the page. It is created once, so what was typed survives closing it. */
 export function open(form: string): void {
-  const known = popups.get(form);
-  const popup = known ?? createPopup(form);
+  const popup = popups.get(form) ?? createPopup(form);
   popups.set(form, popup);
   const dialog = popup.dialog!;
   if (dialog.open) return;
@@ -138,9 +151,13 @@ export function open(form: string): void {
   // Brings along what a popup needs: the page behind is out of reach, Escape closes, and the
   // focus goes back afterwards.
   dialog.showModal();
-  popup.frame.focus();
-  // A new one is told when it is ready.
-  if (known) sendOpened(popup);
+  // Without the form page the first button gets the focus; the page is told when it is ready.
+  const wayOut = dialog.querySelector('button');
+  if (wayOut) wayOut.focus();
+  else {
+    popup.frame.focus();
+    sendOpened(popup);
+  }
 }
 
 document.addEventListener('click', (event) => {
@@ -168,9 +185,8 @@ window.addEventListener('message', (event: MessageEvent) => {
   switch (data?.type) {
     case WIDGET_MESSAGE.ready:
       sendAttribution(entry);
+      entry.dialog?.querySelector('button')?.remove();
       if (entry.dialog?.open) {
-        // Until now the keyboard may still belong to a popup that was closed before.
-        entry.frame.blur();
         entry.frame.focus();
         sendOpened(entry);
       }

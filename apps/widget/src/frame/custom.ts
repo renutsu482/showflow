@@ -20,7 +20,7 @@ export interface CustomDeps extends Omit<FormDeps, 'reload' | 'typed'> {
   src: string;
   mode: 'page' | 'popup';
   onClose: () => void;
-  /** "failed" can follow "loaded": the code may break later. */
+  /** "failed" can follow "loaded", because the code may break later, but not the reverse. */
   onState: (state: 'loaded' | 'failed') => void;
 }
 
@@ -60,9 +60,30 @@ function messageFor(name: string, t: Messages): string {
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
-const isAnswer = (value: unknown): value is AnswerValue =>
-  ['string', 'number', 'boolean'].includes(typeof value) ||
-  (Array.isArray(value) && value.every((v) => typeof v === 'string'));
+const hasOption = (field: FormField | undefined, value: unknown) =>
+  field !== undefined && field.options.some((o) => o.de === value);
+
+/** The rules of the API, so that the sample request in the editor shows what it would refuse. */
+function isAnswer(field: FormField, value: unknown): value is AnswerValue {
+  switch (field.type) {
+    case 'checkbox':
+      return typeof value === 'boolean';
+    case 'number':
+      return typeof value === 'number';
+    case 'multiselect':
+      return Array.isArray(value) && value.every((v) => hasOption(field, v));
+    case 'select':
+      return hasOption(field, value);
+    case 'date':
+      return (
+        typeof value === 'string' &&
+        /^\d{4}-\d{2}-\d{2}$/.test(value) &&
+        !Number.isNaN(Date.parse(value))
+      );
+    default:
+      return typeof value === 'string' && value.length <= (field.type === 'textarea' ? 2000 : 200);
+  }
+}
 
 /** Days to wish for. Not today: the branch has to confirm the exact time first. */
 function daysOf(config: FormConfig, locationId: string) {
@@ -133,6 +154,8 @@ export function renderCustom(root: HTMLElement, deps: CustomDeps) {
   let sending = false;
   let loaded = false;
   let openedBefore = false;
+  let broken = false;
+  let growth = { by: 0, times: 0 };
 
   const frame = el('iframe', {
     class: 'custom-frame',
@@ -180,14 +203,20 @@ export function renderCustom(root: HTMLElement, deps: CustomDeps) {
       errors.answers = t.invalidValue;
     } else {
       for (const [id, value] of Object.entries(request.answers ?? {})) {
-        const isOwn = config.fields.some(
+        const question = config.fields.find(
           (f) => f.id === id && id.startsWith('f_') && f.type !== 'hidden',
         );
         if (value === null || value === '' || (Array.isArray(value) && value.length === 0))
           continue;
-        if (isOwn && isAnswer(value)) answers[id] = value;
+        if (question && isAnswer(question, value)) answers[id] = value;
         else errors[id] = t.invalidValue;
       }
+    }
+    const fieldOf = (type: FormField['type']) => config.fields.find((f) => f.type === type);
+    if (interest && !hasOption(fieldOf('interest'), interest)) errors.interest = t.invalidValue;
+    if (!fieldOf('preferredDate')) {
+      if (day) errors.day = t.invalidValue;
+      if (time) errors.time = t.invalidValue;
     }
     if (Object.keys(errors).length > 0) return errors;
 
@@ -258,8 +287,10 @@ export function renderCustom(root: HTMLElement, deps: CustomDeps) {
     const lead = request as LeadRequest;
     let result = await deps.submit(lead);
     if (!result.ok && (result.code === 'form_expired' || result.code === 'invalid_token')) {
-      // Nobody notices: a popup can be open in the background for days.
       token = await deps.refreshToken(token);
+      // This new token counts as just opened: a second try at once would be dropped as a bot's.
+      if (result.code === 'invalid_token') return problem(t.expired);
+      // Nobody notices: a popup can be open in the background for days.
       result = await deps.submit({ ...lead, token });
     }
     if (result.ok) {
@@ -270,12 +301,22 @@ export function renderCustom(root: HTMLElement, deps: CustomDeps) {
       const names = result.fields.map((f) => nameOf(f.path));
       return problem(
         t.fixErrors,
-        Object.fromEntries(names.map((name) => [name, messageFor(name, t)])),
+        Object.fromEntries(
+          names.map((name) => [name, name in lead.answers ? t.invalidValue : messageFor(name, t)]),
+        ),
       );
     }
     if (result.status === 429) return problem(t.rateLimited);
     if (result.status === 403) return problem(t.notAllowed);
     return problem(t.failed);
+  }
+
+  function resize(height: number): void {
+    // Code that is always a bit higher than its frame ("min-height: 100vh" and a margin) would
+    // make both grow forever.
+    const by = Math.ceil(height) - (parseInt(frame.style.height) || 0);
+    growth = { by, times: by > 0 && by === growth.by ? growth.times + 1 : 0 };
+    if (growth.times < 5) frame.style.height = `${Math.ceil(height)}px`;
   }
 
   const onMessage = (event: MessageEvent) => {
@@ -302,15 +343,16 @@ export function renderCustom(root: HTMLElement, deps: CustomDeps) {
         break;
       case CUSTOM_MESSAGE.size:
         if (deps.mode === 'page' && typeof message.height === 'number' && message.height > 0) {
-          frame.style.height = `${Math.ceil(message.height)}px`;
+          resize(message.height);
         }
         break;
       case CUSTOM_MESSAGE.loaded:
         loaded = true;
         if (openedBefore) post({ type: CUSTOM_MESSAGE.opened });
-        deps.onState('loaded');
+        if (!broken) deps.onState('loaded');
         break;
       case CUSTOM_MESSAGE.failed:
+        broken = true;
         deps.onState('failed');
         break;
       case CUSTOM_MESSAGE.close:

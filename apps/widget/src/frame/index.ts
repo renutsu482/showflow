@@ -142,6 +142,11 @@ function show(config: FormConfig, typed?: FormData): void {
   maxWidth = isCustom ? null : config.design.width;
   if (isPopup) root.style.maxWidth = isCustom ? '' : `${config.design.width}px`;
   postSize();
+  // Opened directly, any page could be shown at Showflow's address, such as a false login.
+  if (isCustom && !embedded) {
+    message(t.notAllowed, 'alert');
+    return;
+  }
   if (config.locations.length === 0) {
     message(t.noLocations, 'alert');
     return;
