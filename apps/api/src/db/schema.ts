@@ -363,6 +363,8 @@ export const leads = pgTable(
     phone: text().notNull(),
     preferredDate: date({ mode: 'string' }),
     timeWindow: text().$type<TimeWindow>(),
+    /** Exact local time instead of a time of day, as "15:00". A wish, not a booking. */
+    preferredTime: text(),
     interest: text(),
     /** What the form called the interest, if not by its standard label. */
     interestLabel: text(),

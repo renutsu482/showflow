@@ -330,6 +330,7 @@ export function Appointments() {
             locationId: editing.locationId,
             preferredDate: null,
             timeWindow: null,
+            preferredTime: null,
           }}
           appointment={editing}
           locations={list}

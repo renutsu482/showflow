@@ -72,6 +72,7 @@ const OVERVIEW: Overview = {
       channelType: 'paid',
       preferredDate: null,
       timeWindow: null,
+      preferredTime: null,
       duplicateOfLeadId: null,
       acknowledgedAt: null,
       escalatedAt: null,

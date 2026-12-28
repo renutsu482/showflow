@@ -59,6 +59,7 @@ export function overviewRouter(deps: AppDeps): Router {
           channelType: leads.channelType,
           preferredDate: leads.preferredDate,
           timeWindow: leads.timeWindow,
+          preferredTime: leads.preferredTime,
           duplicateOfLeadId: leads.duplicateOfLeadId,
           acknowledgedAt: leads.acknowledgedAt,
           escalatedAt: leads.escalatedAt,

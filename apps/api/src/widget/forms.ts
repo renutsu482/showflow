@@ -121,12 +121,17 @@ export async function formSurroundings(
 /** Consent texts by id; only ids whose kind matches are returned. */
 export async function consentTextsByIds(
   tx: Executor,
-  ids: Record<ConsentKind, string>,
+  ids: Partial<Record<ConsentKind, string>>,
 ): Promise<Partial<Record<ConsentKind, ConsentText>>> {
   const rows = await tx
     .select({ id: consentTexts.id, kind: consentTexts.kind, body: consentTexts.body })
     .from(consentTexts)
-    .where(inArray(consentTexts.id, Object.values(ids)));
+    .where(
+      inArray(
+        consentTexts.id,
+        Object.values(ids).filter((id) => id !== undefined),
+      ),
+    );
   const result: Partial<Record<ConsentKind, ConsentText>> = {};
   for (const kind of CONSENT_KINDS) {
     const row = rows.find((r) => r.id === ids[kind] && r.kind === kind);

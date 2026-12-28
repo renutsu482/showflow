@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 import {
-  CONSENT_KINDS,
+  type ConsentKind,
   DEFAULT_ACCENT,
   DEFAULT_DESIGN,
   DEFAULT_MAIL,
@@ -28,6 +28,7 @@ import {
   emailSchema,
   localeSchema,
   phoneInputSchema,
+  timeOfDaySchema,
   uuidSchema,
 } from './schemas.js';
 
@@ -152,6 +153,8 @@ export const leadIntakeBodySchema = z.object({
     .enum(TIME_WINDOWS)
     .nullish()
     .transform((v) => v ?? null),
+  /** Exact local time from the times of the branch; only custom forms ask for it. */
+  preferredTime: timeOfDaySchema.nullish().transform((v) => v ?? null),
   interest: optionalText(100),
   /** Answers to own questions by field id; checked against the form by the API. */
   answers: z
@@ -179,13 +182,12 @@ export const leadIntakeBodySchema = z.object({
     marketing: z.boolean().default(false),
     sms: z.boolean().default(false),
   }),
-  /** Versions of the consent texts the customer saw. */
-  consentTextIds: z.object(
-    Object.fromEntries(CONSENT_KINDS.map((kind) => [kind, uuidSchema])) as Record<
-      (typeof CONSENT_KINDS)[number],
-      typeof uuidSchema
-    >,
-  ),
+  /** Versions of the consent texts the customer saw; a custom form may leave out two of them. */
+  consentTextIds: z.object({
+    privacy: uuidSchema,
+    marketing: uuidSchema.optional(),
+    sms: uuidSchema.optional(),
+  } satisfies Record<ConsentKind, unknown>),
   attribution: attributionSchema.default({
     utmSource: null,
     utmMedium: null,

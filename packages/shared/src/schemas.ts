@@ -111,6 +111,9 @@ const reminderHoursSchema = z
   .max(MAX_REMINDERS)
   .transform((hours) => [...new Set(hours)].sort((a, b) => b - a));
 
+/** Local time, e.g. "15:00". */
+export const timeOfDaySchema = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Invalid time');
+
 /** Digits with the usual separators; parsed to E.164 by the API. */
 export const phoneInputSchema = z
   .string()
@@ -131,7 +134,7 @@ const wishDaysSchema = z
   .max(7)
   .transform((days) => [...new Set(days)].sort((a, b) => a - b));
 const wishTimesSchema = z
-  .array(z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/))
+  .array(timeOfDaySchema)
   .max(MAX_WISH_TIMES)
   .transform((times) => [...new Set(times)].sort());
 

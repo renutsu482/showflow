@@ -229,6 +229,7 @@ therefore cannot see them.
     "location": { "id": "…", "name": "Hamburg" },
     "preferredDate": "2027-01-15",
     "timeWindow": "afternoon",
+    "preferredTime": null,
     "interest": "Einbauküche",
     "answers": [{ "fieldId": "f_…", "label": "Budget in Euro", "value": 12000 }],
     "locale": "de",
@@ -246,6 +247,9 @@ therefore cannot see them.
   }
 }
 ```
+
+`preferredTime` is an exact time of the branch, such as `"15:00"`; then `timeWindow` is `null`. It is a
+wish, not a booking.
 
 "Test senden" sends the same shape with fictional data and `"type": "test"`.
 

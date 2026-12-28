@@ -31,6 +31,7 @@ export interface AppointmentLead {
   locationId: string | null;
   preferredDate: string | null;
   timeWindow: TimeWindow | null;
+  preferredTime: string | null;
 }
 
 interface Props {
@@ -47,7 +48,7 @@ const pad = (n: number) => String(n).padStart(2, '0');
 
 /** Start values of the form; exported for tests. */
 export function initialAppointmentForm(
-  lead: Pick<AppointmentLead, 'locationId' | 'preferredDate' | 'timeWindow'>,
+  lead: Pick<AppointmentLead, 'locationId' | 'preferredDate' | 'timeWindow' | 'preferredTime'>,
   appointment: LeadAppointment | undefined,
   tz: string,
   now = new Date(),
@@ -63,9 +64,9 @@ export function initialAppointmentForm(
       note: appointment.note ?? '',
     };
   }
-  // The customer's preferred day and the start of the preferred time window.
+  // The customer's preferred day, and the preferred time or the start of the time window.
   const hour = lead.timeWindow ? TIME_WINDOW_HOURS[lead.timeWindow][0] : 10;
-  const time = `${pad(hour)}:00`;
+  const time = lead.preferredTime ?? `${pad(hour)}:00`;
   let day = lead.preferredDate ?? isoDay(now, tz);
   // Never suggest a start that has already passed.
   if (fromLocal(day, time, tz) <= now) day = addDays(isoDay(now, tz), 1);

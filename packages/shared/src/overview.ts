@@ -98,6 +98,7 @@ export interface OverviewRecentLead {
   channelType: ChannelType;
   preferredDate: string | null;
   timeWindow: TimeWindow | null;
+  preferredTime: string | null;
   duplicateOfLeadId: string | null;
   acknowledgedAt: string | null;
   escalatedAt: string | null;

@@ -273,6 +273,7 @@ export async function leadDetail(tx: Transaction, ctx: TenantContext, id: string
       timezone: location?.timezone ?? 'Europe/Berlin',
       preferredDate: lead.preferredDate,
       timeWindow: lead.timeWindow,
+      preferredTime: lead.preferredTime,
       interest: lead.interest,
       interestLabel: lead.interestLabel,
       // The questions may stay visible; what the customer wrote is personal data.

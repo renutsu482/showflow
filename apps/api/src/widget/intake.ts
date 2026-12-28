@@ -2,6 +2,7 @@ import {
   classifyChannel,
   CONSENT_KINDS,
   MAX_PREFERRED_DATE_DAYS,
+  wishTimes,
   type LeadIntakeBody,
 } from '@showflow/shared';
 import { and, asc, eq, gte, isNull, or } from 'drizzle-orm';
@@ -90,7 +91,7 @@ export async function createLeadFromWidget(
   const dateField = form.fields.find((f) => f.type === 'preferredDate');
   const interestField = form.fields.find((f) => f.type === 'interest');
 
-  if (!dateField && (body.preferredDate || body.timeWindow)) {
+  if (!dateField && (body.preferredDate || body.timeWindow || body.preferredTime)) {
     throw invalid('fields.preferredDate', 'Unknown field');
   }
   if (!interestField && body.interest) throw invalid('fields.interest', 'Unknown field');
@@ -99,7 +100,8 @@ export async function createLeadFromWidget(
   const showsDate = shown.has('preferredDate');
   const showsInterest = shown.has('interest');
   const preferredDate = showsDate ? body.preferredDate : null;
-  const timeWindow = showsDate ? body.timeWindow : null;
+  const preferredTime = showsDate ? body.preferredTime : null;
+  const timeWindow = showsDate && !preferredTime ? body.timeWindow : null;
   const interest = showsInterest ? body.interest : null;
   if (showsDate && dateField?.required && !preferredDate)
     throw invalid('preferredDate', 'Required');
@@ -112,7 +114,13 @@ export async function createLeadFromWidget(
 
   return withContext(db, { tenantId: form.tenantId }, async (tx) => {
     const [location] = await tx
-      .select({ id: locations.id, country: locations.country, timezone: locations.timezone })
+      .select({
+        id: locations.id,
+        country: locations.country,
+        timezone: locations.timezone,
+        wishDays: locations.wishDays,
+        wishTimes: locations.wishTimes,
+      })
       .from(locations)
       .where(and(eq(locations.tenantId, form.tenantId), eq(locations.id, body.locationId)))
       .limit(1);
@@ -122,11 +130,19 @@ export async function createLeadFromWidget(
       const today = todayIn(location.timezone, now);
       if (
         !isCalendarDate(preferredDate) ||
-        preferredDate < today ||
+        // Nobody could confirm an exact time today in time.
+        (preferredTime ? preferredDate <= today : preferredDate < today) ||
         preferredDate > addDays(today, MAX_PREFERRED_DATE_DAYS)
       ) {
         throw invalid('preferredDate', 'Date out of range');
       }
+    }
+
+    if (
+      preferredTime &&
+      !(preferredDate && wishTimes(location, preferredDate).includes(preferredTime))
+    ) {
+      throw invalid('preferredTime', 'Time not offered');
     }
 
     const phone = toE164(body.phone, location.country);
@@ -134,7 +150,11 @@ export async function createLeadFromWidget(
 
     const texts = await consentTextsByIds(tx, body.consentTextIds);
     for (const kind of CONSENT_KINDS) {
-      if (!texts[kind]) throw invalid(`consentTextIds.${kind}`, 'Unknown consent text');
+      // Without a text the customer was not asked; nothing is stored about it.
+      const notAsked = !body.consentTextIds[kind] && !body.consents[kind];
+      if (!texts[kind] && !notAsked) {
+        throw invalid(`consentTextIds.${kind}`, 'Unknown consent text');
+      }
     }
 
     // The earliest original request of this customer within the window.
@@ -159,6 +179,7 @@ export async function createLeadFromWidget(
         phone,
         preferredDate,
         timeWindow,
+        preferredTime,
         interest,
         interestLabel: interest ? interestField?.label.de.trim() || null : null,
         answers: own.answers,
@@ -172,7 +193,7 @@ export async function createLeadFromWidget(
     if (!lead) throw new Error('Failed to create lead');
 
     await tx.insert(leadConsents).values(
-      CONSENT_KINDS.map((kind) => ({
+      CONSENT_KINDS.filter((kind) => texts[kind]).map((kind) => ({
         tenantId: form.tenantId,
         leadId: lead.id,
         kind,

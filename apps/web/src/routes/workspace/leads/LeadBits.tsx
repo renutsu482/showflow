@@ -44,7 +44,7 @@ export function AckBadge({ lead }: { lead: Pick<LeadListItem, 'acknowledgedAt' |
 export function PreferredTime({
   lead,
 }: {
-  lead: Pick<LeadListItem, 'preferredDate' | 'timeWindow'>;
+  lead: Pick<LeadListItem, 'preferredDate' | 'timeWindow' | 'preferredTime'>;
 }) {
   const { t } = useTranslation();
   if (!lead.preferredDate) {
@@ -54,6 +54,7 @@ export function PreferredTime({
   return (
     <>
       {formatDate(`${lead.preferredDate}T12:00:00Z`)}
+      {lead.preferredTime && `, ${lead.preferredTime}`}
       {lead.timeWindow && `, ${t(`timeWindow.${lead.timeWindow}`)}`}
     </>
   );

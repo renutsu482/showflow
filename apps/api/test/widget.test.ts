@@ -7,6 +7,7 @@ import {
   DEFAULT_FORM_FIELDS,
   EMPTY_FORM_TEXTS,
   formFieldListSchema,
+  leadIntakeBodySchema,
   type ConsentKind,
   type FormField,
 } from '@showflow/shared';
@@ -22,9 +23,13 @@ import {
   leadConsents,
   leadEvents,
   leads,
+  locations,
   webhooks,
 } from '../src/db/schema.js';
 import { MIGRATIONS_FOLDER } from '../src/db/migrate.js';
+import { addDays, todayIn } from '../src/widget/dates.js';
+import { findWidgetForm } from '../src/widget/forms.js';
+import { createLeadFromWidget } from '../src/widget/intake.js';
 import { signFormToken } from '../src/widget/token.js';
 import {
   api,
@@ -372,6 +377,68 @@ describeDb('widget and lead intake', () => {
     const [stored] = await storedLeads();
     expect(stored!.name).toBe('Anna Schmidt');
     expect(stored!.answers).toMatchObject([{ value: 'Ja' }]);
+  });
+
+  it('stores a wished time the branch offers and refuses any other', async () => {
+    const s = await setup();
+    await ctx.owner.db
+      .update(locations)
+      .set({ wishDays: [1, 2, 3, 4, 5, 6, 7], wishTimes: ['10:00', '15:00'] });
+    const today = todayIn('Europe/Berlin');
+    const wish = (preferredDate: string | null, preferredTime: string) =>
+      submit(lead(s, { preferredDate, preferredTime }));
+    expect((await wish(addDays(today, 1), '15:00')).status).toBe(201);
+    const [stored] = await storedLeads();
+    // The exact time replaces the time of day.
+    expect(stored).toMatchObject({ preferredTime: '15:00', timeWindow: null });
+
+    for (const [day, time, path] of [
+      [addDays(today, 1), '11:00', 'preferredTime'],
+      [null, '15:00', 'preferredTime'],
+      [today, '15:00', 'preferredDate'],
+      [addDays(today, 1), '3 PM', 'preferredTime'],
+    ] as const) {
+      const res = await wish(day, time);
+      expect([res.status, res.body.error.details[0].path]).toEqual([400, path]);
+    }
+    await ctx.owner.db.update(locations).set({ wishDays: [] });
+    expect((await wish(addDays(today, 1), '15:00')).status).toBe(400);
+    expect(await storedLeads()).toHaveLength(1);
+  });
+
+  it('takes tomorrow from the branch, not from the server', async () => {
+    const s = await setup();
+    await ctx.owner.db
+      .update(locations)
+      .set({ timezone: 'America/New_York', country: 'US', wishDays: [1, 2, 3, 4, 5, 6, 7] });
+    const form = (await findWidgetForm(ctx.appDb.db, KEY))!;
+    const send = (preferredDate: string) =>
+      createLeadFromWidget(
+        ctx.appDb.db,
+        form,
+        leadIntakeBodySchema.parse(lead(s, { preferredDate, preferredTime: '10:00' })),
+        // Still 28 December in New York.
+        {
+          ip: null,
+          userAgent: null,
+          duplicateWindowDays: 30,
+          now: new Date('2026-12-29T03:00:00Z'),
+        },
+      );
+    await expect(send('2026-12-28')).rejects.toMatchObject({ status: 400 });
+    await expect(send('2026-12-29')).resolves.toMatchObject({ duplicateOfLeadId: null });
+  });
+
+  it('stores nothing for a consent that was not shown', async () => {
+    const s = await setup();
+    const { privacy } = s.textIds;
+    const shown = { consentTextIds: { privacy } };
+    const refused = await submit(lead(s, shown));
+    expect(refused.body.error.details[0].path).toBe('consentTextIds.marketing');
+    const consents = { privacy: true };
+    expect((await submit(lead(s, { ...shown, consents }))).status).toBe(201);
+    const rows = await ctx.owner.db.select().from(leadConsents);
+    expect(rows.map((r) => [r.kind, r.granted])).toEqual([['privacy', true]]);
   });
 
   it('stores hidden values as answers and never refuses a request because of them', async () => {

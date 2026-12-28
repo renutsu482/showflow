@@ -241,6 +241,8 @@ export interface LeadListItem {
   interest: string | null;
   preferredDate: string | null;
   timeWindow: TimeWindow | null;
+  /** Exact local time of the branch instead of a time of day. */
+  preferredTime: string | null;
   duplicateOfLeadId: string | null;
   acknowledgedAt: string | null;
   escalatedAt: string | null;

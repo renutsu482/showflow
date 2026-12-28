@@ -62,6 +62,7 @@ describe('webhook payload', () => {
       'location',
       'preferredDate',
       'timeWindow',
+      'preferredTime',
       'interest',
       'answers',
       'locale',

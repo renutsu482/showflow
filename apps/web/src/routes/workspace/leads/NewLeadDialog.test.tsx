@@ -21,6 +21,7 @@ const DETAIL: LeadDetail = {
     interest: null,
     preferredDate: null,
     timeWindow: null,
+    preferredTime: null,
     duplicateOfLeadId: null,
     acknowledgedAt: '2026-12-25T10:00:00Z',
     escalatedAt: null,

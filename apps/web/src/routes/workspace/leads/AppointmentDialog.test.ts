@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { initialAppointmentForm } from './AppointmentDialog';
 
 const TZ = 'Europe/Berlin';
-const lead = { locationId: 'l-berlin', preferredDate: null, timeWindow: null };
+const lead = { locationId: 'l-berlin', preferredDate: null, timeWindow: null, preferredTime: null };
 
 describe('initialAppointmentForm', () => {
   it('suggests today while the start is still ahead', () => {
@@ -26,5 +26,14 @@ describe('initialAppointmentForm', () => {
     expect(
       initialAppointmentForm({ ...wish, preferredDate: '2026-12-01' }, undefined, TZ, now).day,
     ).toBe('2026-12-23');
+  });
+
+  it('starts with the exact time a customer wished for', () => {
+    const wish = { ...lead, preferredDate: '2026-12-29', preferredTime: '15:30' };
+    const now = new Date('2026-12-22T21:30:00Z');
+    expect(initialAppointmentForm(wish, undefined, 'America/New_York', now)).toMatchObject({
+      day: '2026-12-29',
+      time: '15:30',
+    });
   });
 });

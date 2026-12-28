@@ -16,6 +16,7 @@ type Lead = Pick<
   | 'phone'
   | 'preferredDate'
   | 'timeWindow'
+  | 'preferredTime'
   | 'interest'
   | 'answers'
   | 'locale'
@@ -54,6 +55,7 @@ export function webhookPayload(
       location: location && { id: location.id, name: location.name },
       preferredDate: lead.preferredDate,
       timeWindow: lead.timeWindow,
+      preferredTime: lead.preferredTime,
       interest: lead.interest,
       answers: lead.answers.map(({ fieldId, label, value }) => ({ fieldId, label, value })),
       locale: lead.locale,
@@ -102,6 +104,7 @@ export function sampleLead(fields: FormField[]): PayloadSource {
       phone: '+493023125000',
       preferredDate: '2030-01-15',
       timeWindow: 'afternoon',
+      preferredTime: null,
       interest: fields.find((f) => f.type === 'interest')?.options[0]?.de ?? null,
       answers: fields
         .filter((f) => isQuestion(f.type) || isHidden(f.type))

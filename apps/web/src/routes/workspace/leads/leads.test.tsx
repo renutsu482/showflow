@@ -20,6 +20,7 @@ const ANNA: LeadListItem = {
   interest: 'Küche',
   preferredDate: '2027-01-15',
   timeWindow: 'afternoon',
+  preferredTime: null,
   duplicateOfLeadId: null,
   acknowledgedAt: null,
   escalatedAt: null,
@@ -33,6 +34,8 @@ const BEN: LeadListItem = {
   status: 'contacted',
   channel: 'direct',
   channelType: 'direct',
+  timeWindow: null,
+  preferredTime: '15:00',
   duplicateOfLeadId: 'lead-old',
   acknowledgedAt: '2026-12-20T10:00:00Z',
 };
@@ -120,6 +123,7 @@ describe('leads workspace', () => {
     expect(anna).toHaveTextContent('Offen');
     const ben = screen.getByRole('row', { name: /Ben Koch/ });
     expect(ben).toHaveTextContent('Wiederholt');
+    expect(ben).toHaveTextContent('15.01.2027, 15:00');
     expect(ben).toHaveTextContent('Bestätigt');
     expect(screen.getByText('1–2 von 2')).toBeInTheDocument();
 
