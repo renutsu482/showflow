@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { TIME_WINDOWS, type TimeWindow } from '@showflow/shared';
+import { branchClock, branchDate, branchDateTime } from '@showflow/shared/branch';
 import { Alert, Button, Field, FormStack, Input, Select, Textarea } from '@showflow/ui';
 
 import { isApiError } from '../../api/client';
@@ -9,8 +10,7 @@ import { useAnswerAppointment, useAppointmentLink } from '../../api/hooks';
 import { errorMessage } from '../../components/errors';
 import { FullPageLoader } from '../../components/FullPage';
 import { suggestLanguage } from '../../i18n';
-import { formatDate } from '../../i18n/format';
-import { isoDay, isoTime } from '../../lib/zoned';
+import { isoDay } from '../../lib/zoned';
 import { AuthLayout } from './AuthLayout';
 import styles from './AuthLayout.module.css';
 
@@ -92,8 +92,8 @@ export function CustomerAppointment() {
           <dl className={styles.facts}>
             <dt>{t('customerAppointment.time')}</dt>
             <dd>
-              {formatDate(`${isoDay(start, data.timezone)}T12:00:00Z`)},{' '}
-              {isoTime(start, data.timezone)}–{isoTime(new Date(data.endsAt), data.timezone)}
+              {branchDateTime(start, data.timezone, data.country)}–
+              {branchClock(new Date(data.endsAt), data.timezone, data.country)}
             </dd>
             <dt>{t('ack.branch')}</dt>
             <dd>
@@ -110,7 +110,7 @@ export function CustomerAppointment() {
                 <Alert tone="success">
                   {t('customerAppointment.requested', {
                     time: [
-                      formatDate(data.wish.day),
+                      branchDate(data.wish.day, data.country),
                       data.wish.timeWindow && t(`timeWindow.${data.wish.timeWindow}`),
                     ]
                       .filter(Boolean)

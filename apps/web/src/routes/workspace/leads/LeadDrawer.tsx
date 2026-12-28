@@ -102,7 +102,12 @@ function Section({
   );
 }
 
-function eventText(t: TFunction, event: LeadEvent, locations: Location[]): string {
+function eventText(
+  t: TFunction,
+  event: LeadEvent,
+  locations: Location[],
+  appointments: LeadAppointment[],
+): string {
   const d = event.data;
   const locationName = (id: unknown) =>
     locations.find((l) => l.id === id)?.name ?? t('common.notSet');
@@ -131,7 +136,13 @@ function eventText(t: TFunction, event: LeadEvent, locations: Location[]): strin
     case 'appointment_no_show':
     case 'appointment_cancelled':
       return t(d.byCustomer ? 'timeline.customer_cancelled' : `timeline.${event.type}`, {
-        time: typeof d.startsAt === 'string' ? formatDateTime(d.startsAt) : '',
+        time:
+          typeof d.startsAt === 'string'
+            ? formatDateTime(
+                d.startsAt,
+                appointments.find((a) => a.id === d.appointmentId)?.timezone,
+              )
+            : '',
       });
     case 'appointment_reschedule_requested':
       return t('timeline.customer_reschedule', {
@@ -466,7 +477,8 @@ function LeadBody({
               <li key={a.id} className={styles.listItem}>
                 <div>
                   <div>
-                    {formatDateTime(a.startsAt)}–{isoTime(new Date(a.endsAt), lead.timezone)}
+                    {formatDateTime(a.startsAt, a.timezone)}–
+                    {isoTime(new Date(a.endsAt), a.timezone)}
                   </div>
                   <div className={styles.muted}>
                     {a.locationName}
@@ -662,7 +674,7 @@ function LeadBody({
                         : t('timeline.noteHidden')}
                     </p>
                   ) : (
-                    <span>{eventText(t, item.event, locations)}</span>
+                    <span>{eventText(t, item.event, locations, detail.appointments)}</span>
                   )}
                   {typeof item.event.data.reason === 'string' && (
                     <p className={styles.muted}>{item.event.data.reason}</p>
@@ -726,7 +738,7 @@ function LeadBody({
         title={t('appointments.cancelTitle')}
         description={t(
           lead.email ? 'appointments.cancelDescription' : 'appointments.cancelDescriptionNoMail',
-          { time: cancelling ? formatDateTime(cancelling.startsAt) : '' },
+          { time: cancelling ? formatDateTime(cancelling.startsAt, cancelling.timezone) : '' },
         )}
         confirmLabel={t('appointments.cancel')}
         pending={updateAppointment.isPending}

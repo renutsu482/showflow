@@ -90,6 +90,12 @@ export async function currentConsentTexts(
   return byKind as Record<ConsentKind, ConsentText>;
 }
 
+/** Days a customer can wish for, from today in the zone of the branch. */
+function dateRange(timeZone: string) {
+  const min = todayIn(timeZone);
+  return { min, max: addDays(min, MAX_PREFERRED_DATE_DAYS) };
+}
+
 /** What a form shows besides its own settings. */
 export async function formSurroundings(
   tx: Executor,
@@ -97,18 +103,24 @@ export async function formSurroundings(
   locale: Locale,
 ) {
   const branches = await tx
-    .select({ id: locations.id, name: locations.name, city: locations.city })
+    .select({
+      id: locations.id,
+      name: locations.name,
+      city: locations.city,
+      country: locations.country,
+      timezone: locations.timezone,
+    })
     .from(locations)
     .where(eq(locations.tenantId, tenant.id))
     .orderBy(asc(locations.name));
   const consents = await currentConsentTexts(tx, locale);
-  const today = todayIn('Europe/Berlin');
   return {
     locale,
     company: tenant.name,
-    locations: branches,
+    locations: branches.map((b) => ({ ...b, dateRange: dateRange(b.timezone) })),
     timeWindows: TIME_WINDOWS,
-    dateRange: { min: today, max: addDays(today, MAX_PREFERRED_DATE_DAYS) },
+    // For scripts that are still cached, and until a branch is chosen.
+    dateRange: dateRange('Europe/Berlin'),
     consents: Object.fromEntries(
       CONSENT_KINDS.map((kind) => [
         kind,

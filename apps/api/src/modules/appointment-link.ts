@@ -84,6 +84,7 @@ const summary = ({ appointment, location, tenantName, lead }: Loaded) => ({
   locationName: location.name,
   address: branchAddress(location),
   timezone: location.timezone,
+  country: location.country,
   startsAt: appointment.startsAt,
   endsAt: appointment.endsAt,
   cancelled: appointment.status === 'cancelled',

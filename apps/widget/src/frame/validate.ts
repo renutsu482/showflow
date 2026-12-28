@@ -4,6 +4,10 @@ import type { FormConfig, FormValues } from './types';
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const PHONE = /^\+?[0-9 ()./-]{5,30}$/;
 
+/** Days to wish for at the chosen branch. */
+export const dateRangeOf = (config: FormConfig, locationId: string) =>
+  config.locations.find((l) => l.id === locationId)?.dateRange ?? config.dateRange;
+
 /** Client-side checks; the API validates again. Returns messages by field id. */
 export function validate(
   values: FormValues,
@@ -17,12 +21,10 @@ export function validate(
 
   const date = config.fields.find((f) => f.type === 'preferredDate');
   if (date && shown.has(date.id)) {
+    const range = dateRangeOf(config, values.locationId);
     if (!values.preferredDate) {
       if (date.required) errors.preferredDate = t.required;
-    } else if (
-      values.preferredDate < config.dateRange.min ||
-      values.preferredDate > config.dateRange.max
-    ) {
+    } else if (values.preferredDate < range.min || values.preferredDate > range.max) {
       errors.preferredDate = t.invalidDate;
     }
   }

@@ -54,6 +54,22 @@ const config: FormConfig = {
   },
 };
 
+const abroad: FormConfig = {
+  ...config,
+  locations: [
+    {
+      ...config.locations[0]!,
+      country: 'DE',
+      dateRange: { min: '2026-12-22', max: '2027-12-22' },
+    },
+    {
+      ...config.locations[1]!,
+      country: 'US',
+      dateRange: { min: '2026-12-21', max: '2027-12-21' },
+    },
+  ],
+};
+
 let root: HTMLElement;
 
 function setup(overrides: Partial<FormDeps> = {}) {
@@ -532,5 +548,27 @@ describe('widget form', () => {
     expect(style.getPropertyValue('--color-accent')).toBe('#0B4F7C');
     expect(style.getPropertyValue('--color-accent-tint')).toMatch(/^#/);
     document.documentElement.removeAttribute('style');
+  });
+
+  it('follows the chosen branch with date limits and format', () => {
+    setup({ config: abroad });
+    const branch = root.querySelector<HTMLSelectElement>('[name=locationId]')!;
+    const date = root.querySelector<HTMLInputElement>('[name=preferredDate]')!;
+    const choose = (node: HTMLSelectElement | HTMLInputElement, value: string) => {
+      node.value = value;
+      node.dispatchEvent(new Event('change', { bubbles: true }));
+    };
+    choose(branch, 'l-be');
+    expect([date.min, date.max]).toEqual(['2026-12-21', '2027-12-21']);
+    choose(date, '2026-12-21');
+    expect(root.querySelector('.date-shown')!.textContent).toBe('12/21/2026');
+
+    // In the zone of the other branch this day is over.
+    choose(branch, 'l-hh');
+    expect(date.min).toBe('2026-12-22');
+    expect(root.querySelector('.date-shown')!.textContent).toBe('21.12.2026');
+    expect(root.querySelector('#preferredDate-error')!.textContent).toBe(MESSAGES.de.invalidDate);
+    choose(date, '2026-12-23');
+    expect(root.querySelector<HTMLElement>('#preferredDate-error')!.hidden).toBe(true);
   });
 });

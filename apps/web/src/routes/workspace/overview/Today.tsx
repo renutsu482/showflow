@@ -65,7 +65,7 @@ export function Today() {
 
   const leadPath = (id: string) => `/leads?lead=${id}`;
   const calendarPath = (a: CalendarAppointment) =>
-    `/appointments?location=${a.locationId}&week=${mondayOf(isoDay(new Date(a.startsAt), TIME_ZONE))}`;
+    `/appointments?location=${a.locationId}&week=${mondayOf(isoDay(new Date(a.startsAt), a.timezone))}`;
   const appointmentPath = (a: CalendarAppointment) =>
     seesLeads ? leadPath(a.leadId) : calendarPath(a);
 
@@ -90,7 +90,7 @@ export function Today() {
         id: a.id,
         name: a.name,
         to: appointmentPath(a),
-        detail: formatDateTime(a.startsAt),
+        detail: formatDateTime(a.startsAt, a.timezone),
       })),
     },
     {
@@ -111,7 +111,7 @@ export function Today() {
         id: a.id,
         name: a.name,
         to: appointmentPath(a),
-        detail: `${isoTime(new Date(a.startsAt), TIME_ZONE)}, ${a.locationName}`,
+        detail: `${isoTime(new Date(a.startsAt), a.timezone)}, ${a.locationName}`,
       })),
     },
   ].filter((group) => group.total > 0);

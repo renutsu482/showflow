@@ -12,51 +12,51 @@ import {
   type LocalText,
   type TimeWindow,
 } from '@showflow/shared';
+import {
+  branchClock,
+  branchDate,
+  branchDateTime,
+  branchDay,
+  branchTime,
+} from '@showflow/shared/branch';
 
 import type { MailMessage } from '../mail/mailer.js';
 
 const escapeHtml = (value: string) => value.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
-
-/** Dates are always German formatted (CLAUDE.md), in the branch's time zone. */
-export function formatDate(isoDate: string): string {
-  const [y, m, d] = isoDate.split('-');
-  return `${d}.${m}.${y}`;
-}
-
-export function formatDateTime(date: Date, timeZone: string): string {
-  return new Intl.DateTimeFormat('de-DE', {
-    timeZone,
-    day: '2-digit',
-    month: '2-digit',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-    hourCycle: 'h23',
-  }).format(date);
-}
 
 const WINDOW_LABELS: Record<Locale, Record<TimeWindow, string>> = {
   de: { morning: 'Vormittag', midday: 'Mittag', afternoon: 'Nachmittag', evening: 'Abend' },
   en: { morning: 'Morning', midday: 'Midday', afternoon: 'Afternoon', evening: 'Evening' },
 };
 
-export function timeWindowLabel(window: TimeWindow, locale: Locale): string {
-  const [from, to] = TIME_WINDOW_HOURS[window];
-  const range = `${String(from).padStart(2, '0')}:00–${String(to).padStart(2, '0')}:00`;
-  return `${WINDOW_LABELS[locale][window]} (${range}${locale === 'de' ? ' Uhr' : ''})`;
+/** "15:00 Uhr" in German for countries with a 24-hour clock. */
+const clockText = (clock: string, locale: Locale) =>
+  locale === 'de' && !/m\.?$/i.test(clock) ? `${clock} Uhr` : clock;
+
+export function timeWindowLabel(window: TimeWindow, locale: Locale, country = 'DE'): string {
+  const [from, to] = TIME_WINDOW_HOURS[window].map((hour) =>
+    branchTime(`${String(hour).padStart(2, '0')}:00`, country),
+  );
+  return `${WINDOW_LABELS[locale][window]} (${clockText(`${from}–${to}`, locale)})`;
 }
 
-function preferredTime(
-  lead: { preferredDate: string | null; timeWindow: TimeWindow | null },
+/** Day and time a customer would like, in the format of the branch. */
+function wishText(
+  wish: {
+    preferredDate: string | null;
+    timeWindow: TimeWindow | null;
+    preferredTime?: string | null;
+  },
   locale: Locale,
-) {
-  // A time of day without a day is still worth telling the branch.
-  if (!lead.preferredDate) {
-    return lead.timeWindow ? timeWindowLabel(lead.timeWindow, locale) : null;
-  }
-  return lead.timeWindow
-    ? `${formatDate(lead.preferredDate)}, ${timeWindowLabel(lead.timeWindow, locale)}`
-    : formatDate(lead.preferredDate);
+  country: string,
+): string | null {
+  const parts = [
+    wish.preferredDate && branchDate(wish.preferredDate, country),
+    wish.preferredTime && clockText(branchTime(wish.preferredTime, country), locale),
+    // A time of day without a day is still worth telling the branch.
+    wish.timeWindow && timeWindowLabel(wish.timeWindow, locale, country),
+  ].filter(Boolean);
+  return parts.length > 0 ? parts.join(', ') : null;
 }
 
 interface Section {
@@ -103,6 +103,8 @@ export interface LeadInfo {
   phone: string;
   preferredDate: string | null;
   timeWindow: TimeWindow | null;
+  /** Exact local time instead of a time of day; only custom forms ask for it. */
+  preferredTime?: string | null;
   interest: string | null;
   /** The form's own label for the interest; null for the standard one. */
   interestLabel: string | null;
@@ -117,6 +119,8 @@ export interface BranchInfo {
   locationName: string | null;
   address: string | null;
   timeZone: string;
+  /** Decides how days and times are written. */
+  country: string;
 }
 
 const branchName = (b: BranchInfo, locale: Locale) =>
@@ -127,7 +131,7 @@ const interestRow = (lead: LeadInfo, standardLabel: string): Array<[string, stri
 
 const repeatNote = (lead: LeadInfo, branch: BranchInfo, locale: Locale): string[] => {
   if (!lead.duplicateOf) return [];
-  const first = formatDateTime(lead.duplicateOf, branch.timeZone);
+  const first = branchDateTime(lead.duplicateOf, branch.timeZone, branch.country);
   return [
     locale === 'de'
       ? `Wiederholte Anfrage: dieselbe Person hat am ${first} schon angefragt.`
@@ -137,7 +141,7 @@ const repeatNote = (lead: LeadInfo, branch: BranchInfo, locale: Locale): string[
 
 function staffDetails(lead: LeadInfo, branch: BranchInfo, locale: Locale): Array<[string, string]> {
   const de = locale === 'de';
-  const time = preferredTime(lead, locale);
+  const time = wishText(lead, locale, branch.country);
   return [
     ['Name', lead.name],
     [de ? 'Telefon' : 'Phone', lead.phone],
@@ -145,7 +149,10 @@ function staffDetails(lead: LeadInfo, branch: BranchInfo, locale: Locale): Array
     ...(time ? ([[de ? 'Wunschtermin' : 'Preferred time', time]] as Array<[string, string]>) : []),
     ...interestRow(lead, de ? 'Interesse' : 'Interested in'),
     [de ? 'Filiale' : 'Branch', branchName(branch, locale)],
-    [de ? 'Eingegangen' : 'Received', formatDateTime(lead.createdAt, branch.timeZone)],
+    [
+      de ? 'Eingegangen' : 'Received',
+      branchDateTime(lead.createdAt, branch.timeZone, branch.country),
+    ],
     [de ? 'Kanal' : 'Channel', lead.channel],
   ];
 }
@@ -261,7 +268,7 @@ export function customerEmail(params: {
   const { lead, branch, mail } = params;
   const main = mail.text.de || mail.text.en ? mail.text : mail.subject;
   const locale = main.de && !main[params.locale] ? 'de' : params.locale;
-  const time = preferredTime(lead, locale);
+  const time = wishText(lead, locale, branch.country);
   const where = branch.locationName ?? branch.tenantName;
   const own = (text: string) =>
     fillText(text, {
@@ -289,6 +296,9 @@ export function customerEmail(params: {
             ...(params.ics
               ? ['Im Anhang finden Sie einen vorläufigen Kalendereintrag für Ihren Wunschtermin.']
               : []),
+            ...(lead.preferredTime
+              ? ['Der Termin gilt erst, wenn die Filiale ihn bestätigt.']
+              : []),
           ],
           details: [
             ['Filiale', branch.address ? `${where}, ${branch.address}` : where],
@@ -303,6 +313,9 @@ export function customerEmail(params: {
             ...text,
             ...(params.ics
               ? ['A provisional calendar entry for your preferred time is attached.']
+              : []),
+            ...(lead.preferredTime
+              ? ['The appointment is only booked once the branch confirms it.']
               : []),
           ],
           details: [
@@ -321,19 +334,16 @@ export type AppointmentMessageKind =
   | 'appointment_cancelled'
   | 'appointment_reminder';
 
-const timeFormat = (timeZone: string) =>
-  new Intl.DateTimeFormat('de-DE', { timeZone, hour: '2-digit', minute: '2-digit', hour12: false });
-
-/** "21.12.2026, 14:00–15:00 Uhr" in the branch's time zone. */
-export function appointmentTime(start: Date, end: Date, timeZone: string, locale: Locale): string {
-  const day = new Intl.DateTimeFormat('de-DE', {
-    timeZone,
-    day: '2-digit',
-    month: '2-digit',
-    year: 'numeric',
-  }).format(start);
-  const range = `${timeFormat(timeZone).format(start)}–${timeFormat(timeZone).format(end)}`;
-  return locale === 'de' ? `${day}, ${range} Uhr` : `${day}, ${range}`;
+/** "21.12.2026, 14:00–15:00 Uhr" in the zone and format of the branch. */
+export function appointmentTime(
+  start: Date,
+  end: Date,
+  branch: BranchInfo,
+  locale: Locale,
+): string {
+  const { timeZone, country } = branch;
+  const range = `${branchClock(start, timeZone, country)}–${branchClock(end, timeZone, country)}`;
+  return `${branchDay(start, timeZone, country)}, ${clockText(range, locale)}`;
 }
 
 /** Appointment booked, moved, cancelled or coming up. */
@@ -351,7 +361,7 @@ export function appointmentEmail(params: {
 }): MailMessage {
   const { kind, locale, branch } = params;
   const where = branch.locationName ?? branch.tenantName;
-  const time = appointmentTime(params.start, params.end, branch.timeZone, locale);
+  const time = appointmentTime(params.start, params.end, branch, locale);
   const place = branch.address ? `${where}, ${branch.address}` : where;
   const de = {
     appointment_scheduled: {
@@ -463,10 +473,11 @@ export function customerReplyEmail(params: {
   const { locale, lead, appointment: a, branch } = params;
   const de = locale === 'de';
   const cancelled = params.kind === 'customer_cancelled';
-  const time = appointmentTime(a.startsAt, a.endsAt, branch.timeZone, locale);
-  const wish = preferredTime(
+  const time = appointmentTime(a.startsAt, a.endsAt, branch, locale);
+  const wish = wishText(
     { preferredDate: a.rescheduleDay, timeWindow: a.rescheduleWindow },
     locale,
+    branch.country,
   );
   const row = (label: string, value: string | null): Array<[string, string]> =>
     value ? [[label, value]] : [];

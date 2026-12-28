@@ -303,7 +303,11 @@ describeDb('leads workspace', () => {
     const id = created.body.appointment.id as string;
     const detail = await api(ctx, cookie).get(`/leads/${s.anna.id}`);
     expect(detail.body.lead.status).toBe('appointment');
-    expect(detail.body.appointments[0]).toMatchObject({ id, locationName: 'Hamburg' });
+    expect(detail.body.appointments[0]).toMatchObject({
+      id,
+      locationName: 'Hamburg',
+      timezone: 'Europe/Berlin',
+    });
 
     // Only branches in scope.
     expect(

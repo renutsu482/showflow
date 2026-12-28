@@ -54,6 +54,7 @@ describe('customer appointment page', () => {
     locationName: 'Hamburg',
     address: 'Musterstraße 1, 20095 Hamburg',
     timezone: 'Europe/Berlin',
+    country: 'DE',
     startsAt: '2099-01-15T13:00:00Z',
     endsAt: '2099-01-15T14:00:00Z',
     cancelled: false,
@@ -75,6 +76,13 @@ describe('customer appointment page', () => {
     await user.click(screen.getByRole('button', { name: 'Ja, Termin absagen' }));
     expect(await screen.findByText('Der Termin ist abgesagt.')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Termin/ })).not.toBeInTheDocument();
+  });
+
+  it('shows days and times like the country of the branch', async () => {
+    const link = { ...LINK, timezone: 'America/New_York', country: 'US' };
+    mockApi({ 'POST /appointment-link/lookup': ok(link) });
+    renderApp(`/termin?token=${TOKEN}`);
+    expect(await screen.findByText(/01\/15\/2099, 8:00 AM–9:00 AM/)).toBeInTheDocument();
   });
 
   it('asks for another time', async () => {

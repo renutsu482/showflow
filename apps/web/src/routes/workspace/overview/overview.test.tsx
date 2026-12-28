@@ -148,7 +148,8 @@ describe('overview dashboard', () => {
       leadId: 'l2',
       name: 'Cara Lang',
       status: 'scheduled',
-      startsAt: fromLocal(addDays(today, 3), '10:00', 'Europe/Berlin').toISOString(),
+      startsAt: fromLocal(addDays(today, 3), '10:00', 'America/New_York').toISOString(),
+      timezone: 'America/New_York',
       locationName: 'Hamburg',
       rescheduleRequestedAt: '2026-12-20T09:00:00Z',
     };
@@ -179,7 +180,8 @@ describe('overview dashboard', () => {
     expect(within(todo).queryByText('Other')).toBeNull();
     expect(within(todo).queryByText('Later')).toBeNull();
     expect(within(todo).getByText('7')).toBeInTheDocument();
-    expect(within(todo).getByRole('link', { name: /Cara Lang/ })).toBeInTheDocument();
+    // In the time of the branch, not of the office.
+    expect(within(todo).getByRole('link', { name: /Cara Lang.*, 10:00/ })).toBeInTheDocument();
     // In three days, so it is a wish but not an appointment of today.
     expect(within(todo).queryByText('Termine heute')).toBeNull();
   });

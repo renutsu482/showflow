@@ -150,7 +150,14 @@ export interface WidgetForm {
 export interface PreviewData {
   locale: Locale;
   company: string;
-  locations: Array<{ id: string; name: string; city: string }>;
+  locations: Array<{
+    id: string;
+    name: string;
+    city: string;
+    country?: string;
+    timezone?: string;
+    dateRange?: { min: string; max: string };
+  }>;
   timeWindows: TimeWindow[];
   dateRange: { min: string; max: string };
   consents: Record<ConsentKind, { id: string; text: string }>;
@@ -219,6 +226,7 @@ export interface AppointmentLink {
   locationName: string;
   address: string | null;
   timezone: string;
+  country: string;
   startsAt: string;
   endsAt: string;
   cancelled: boolean;
@@ -284,6 +292,8 @@ export interface LeadAppointment {
   id: string;
   locationId: string;
   locationName: string;
+  /** Zone of the branch; appointments are always shown in it. */
+  timezone: string;
   startsAt: string;
   endsAt: string;
   status: AppointmentStatus;

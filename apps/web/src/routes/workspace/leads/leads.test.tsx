@@ -429,11 +429,21 @@ describe('leads workspace', () => {
       'GET /leads': ok(page([ANNA])),
       'GET /leads/lead-anna': ok({
         ...DETAIL,
+        events: [
+          {
+            id: 'e2',
+            type: 'appointment_scheduled',
+            data: { appointmentId: 'a1', startsAt: '2027-01-15T13:00:00Z' },
+            actorName: null,
+            createdAt: '2026-12-21T09:30:00Z',
+          },
+        ],
         appointments: [
           {
             id: 'a1',
             locationId: LOCATION_IDS.hamburg,
             locationName: 'Hamburg',
+            timezone: 'America/New_York',
             startsAt: '2027-01-15T13:00:00Z',
             endsAt: '2027-01-15T14:00:00Z',
             status: 'scheduled',
@@ -447,10 +457,13 @@ describe('leads workspace', () => {
     renderApp('/leads?lead=lead-anna');
 
     const drawer = await screen.findByRole('dialog', { name: /Anna Schmidt/ });
+    // Start and end both in the zone of the branch.
+    expect(within(drawer).getByText('15.01.2027, 08:00–09:00')).toBeInTheDocument();
+    expect(within(drawer).getByText(/Termin.*15\.01\.2027, 08:00$/)).toBeInTheDocument();
     await user.click(within(drawer).getByRole('button', { name: 'Terminaktionen' }));
     await user.click(screen.getByRole('menuitem', { name: 'Termin absagen' }));
     const confirm = await screen.findByRole('alertdialog', { name: 'Termin absagen?' });
-    expect(confirm).toHaveTextContent('15.01.2027, 14:00');
+    expect(confirm).toHaveTextContent('15.01.2027, 08:00');
     expect(calls.some((c) => c.method === 'PATCH')).toBe(false);
 
     await user.click(within(confirm).getByRole('button', { name: 'Termin absagen' }));
@@ -486,6 +499,7 @@ describe('appointments calendar', () => {
     leadId: 'lead-anna',
     locationId: LOCATION_IDS.berlin,
     locationName: 'Berlin',
+    timezone: 'Europe/Berlin',
     startsAt: '2027-01-15T13:00:00Z',
     endsAt: '2027-01-15T14:00:00Z',
     rescheduleRequestedAt: '2026-12-20T10:00:00Z',

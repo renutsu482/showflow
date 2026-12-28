@@ -247,7 +247,8 @@ export async function escalateLead(deps: WorkerDeps, job: LeadJob): Promise<void
 
 /** Start and end of the requested time window, for the calendar attachment. */
 function requestedSlot(lead: typeof leads.$inferSelect, timeZone: string) {
-  if (!lead.preferredDate) return null;
+  // An exact time in the calendar would look like a booking.
+  if (!lead.preferredDate || lead.preferredTime) return null;
   const [y, m, d] = lead.preferredDate.split('-').map(Number) as [number, number, number];
   const [from, to] = lead.timeWindow ? TIME_WINDOW_HOURS[lead.timeWindow] : [9, 18];
   return { start: zonedTime(y, m, d, from, 0, timeZone), end: zonedTime(y, m, d, to, 0, timeZone) };
@@ -330,6 +331,7 @@ export async function sendNotification(deps: WorkerDeps, job: NotificationJob): 
         locationName: location?.name ?? null,
         address: branchAddress(location),
         timeZone,
+        country: location?.country ?? 'DE',
       };
       let duplicateOf: Date | null = null;
       if (lead.duplicateOfLeadId) {
@@ -346,6 +348,7 @@ export async function sendNotification(deps: WorkerDeps, job: NotificationJob): 
         phone: lead.phone,
         preferredDate: lead.preferredDate,
         timeWindow: lead.timeWindow,
+        preferredTime: lead.preferredTime,
         interest: lead.interest,
         interestLabel: lead.interestLabel,
         channel: lead.channel,

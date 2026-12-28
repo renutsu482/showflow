@@ -20,7 +20,7 @@ There is no "first to respond wins" mechanism.
 - Never commit secrets. Use `.env` (gitignored) and keep `.env.example` up to date.
 - Every tenant-scoped table has `tenant_id`. Isolation is enforced with PostgreSQL Row Level Security AND in the API layer. Permission checks happen in the API, never only in the UI.
 - DSGVO: store consent with each lead (consent text version + timestamp + source). Separate consent for marketing and SMS. Design for data export and deletion from day one.
-- Locale: timezone Europe/Berlin; German formats (1.234,56 €, 21.12.2026, 24h time).
+- Locale: the app, reports and follow-ups use German formats (1.234,56 €, 21.12.2026, 24h time) and Europe/Berlin. Appointments and wishes are shown in the time zone of their branch; forms and emails also write them in the format of the branch's country (`packages/shared/src/branch.ts`).
 
 ## Stack
 - pnpm workspaces monorepo, TypeScript strict everywhere, current Node LTS.
@@ -133,6 +133,14 @@ Approved by the user on 2026-12-23. Design and plan: `docs/superpowers/specs/` a
     - When the API asks for a field that the widget does not show, the widget offers to load the changed form (`frame/form.ts`).
     - The chosen time in the widget is readable with every accepted color (`--color-chosen` in `frame/design.ts`), and forms higher than 5000 px are no longer cut off (`loader/index.ts`).
 - Deploy note: migrations `0013` and `0014` replace the function `find_widget_form`, `0015` adds a table and a notification kind: back up the database, stop API and worker, run `pnpm db:migrate`, then start the new version.
+
+### Phase 16: custom forms (in progress)
+Approved by the user on 2026-12-28: own HTML, CSS and JavaScript becomes a Showflow form; a chosen time is a wish that the branch confirms. Design and plan: `docs/superpowers/specs/2026-12-28-custom-forms-design.md` and `docs/superpowers/plans/2026-12-28-custom-forms.md`. Branch `phase-16-custom-forms`.
+
+- **Done:**
+  - Branches can also be in the USA, Canada, the UK and Spain, and have a phone number, a photo and the days and times customers can wish for (`packages/shared/src/branch.ts`, `settings/Locations.tsx`, migration `0021_branch_wish_times.sql`).
+  - A request can have an exact wished time (`leads.preferred_time`, migration `0022_lead_preferred_time.sql`), checked against the branch in `apps/api/src/widget/intake.ts`. Its confirmation email has no calendar file and says that the branch still has to confirm.
+  - Appointments are shown in the time zone of their branch everywhere in the app. Emails, the page `/termin` and the forms also use the date and time format of the branch's country. The date field of a form follows the chosen branch.
 
 ### Where we stopped (2026-12-28)
 Phases 0 to 9 and 11 to 15 are done. Phase 10 is done in code, but nothing is live. No work is half finished.

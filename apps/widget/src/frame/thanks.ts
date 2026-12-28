@@ -1,3 +1,4 @@
+import { branchDate } from '@showflow/shared/branch';
 import {
   fillText,
   STANDARD_TEXTS,
@@ -24,7 +25,8 @@ export function renderThanks(
   sent: SentRequest,
 ): void {
   const { texts, thanks, locale } = config;
-  const branch = config.locations.find((l) => l.id === sent.locationId)?.name ?? '';
+  const location = config.locations.find((l) => l.id === sent.locationId);
+  const branch = location?.name ?? '';
 
   const text = (own: LocalText, standard: 'successTitle' | 'successText') => {
     // An English page may show the German text: the response time follows the shown language.
@@ -73,7 +75,10 @@ export function renderThanks(
         return [
           label(t.preferredDate),
           [
-            sent.preferredDate && day(sent.preferredDate),
+            sent.preferredDate &&
+              (location?.country
+                ? branchDate(sent.preferredDate, location.country)
+                : day(sent.preferredDate)),
             sent.timeWindow && t.timeWindows[sent.timeWindow],
           ]
             .filter(Boolean)

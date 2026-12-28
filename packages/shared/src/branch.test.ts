@@ -1,9 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { branchDate, branchTime, COUNTRY_ZONES, wishTimes } from './branch.js';
-
-/** ICU puts a narrow no-break space before AM and PM. */
-const plain = (value: string) => value.replace(/\u202f/g, ' ');
+import { branchDate, branchDateTime, branchTime, COUNTRY_ZONES, wishTimes } from './branch.js';
 
 describe('branch formats', () => {
   it('writes a day like the country of the branch', () => {
@@ -17,8 +14,15 @@ describe('branch formats', () => {
     expect(branchTime('15:00', 'DE')).toBe('15:00');
     expect(branchTime('09:00', 'GB')).toBe('09:00');
     expect(branchTime('09:00', 'ES')).toBe('09:00');
-    expect(plain(branchTime('15:00', 'US'))).toBe('3:00 PM');
-    expect(plain(branchTime('00:30', 'CA'))).toMatch(/^12:30 a\.?m\.?$/i);
+    // With a plain space: ICU's narrow one breaks in some mail programs.
+    expect(branchTime('15:00', 'US')).toBe('3:00 PM');
+    expect(branchTime('00:30', 'CA')).toMatch(/^12:30 a\.?m\.?$/i);
+  });
+
+  it('writes a moment in the zone and format of the branch', () => {
+    const at = new Date('2026-12-28T20:00:00Z');
+    expect(branchDateTime(at, 'Europe/Berlin', 'DE')).toBe('28.12.2026, 21:00');
+    expect(branchDateTime(at, 'America/New_York', 'US')).toBe('12/28/2026, 3:00 PM');
   });
 
   it('falls back to the German format', () => {

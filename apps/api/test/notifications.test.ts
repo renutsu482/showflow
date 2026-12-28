@@ -129,6 +129,18 @@ describeDb('lead notifications and escalation', () => {
     ]);
   });
 
+  it('sends no calendar file for an exact time, which only the branch can confirm', async () => {
+    const s = await setup();
+    await ctx.owner.db.update(leads).set({ timeWindow: null, preferredTime: '15:00' });
+    const { deps, jobs, mailer } = worker(() => berlin(10));
+    await dispatchLead(deps, { tenantId: s.weber.tenant.id, leadId: s.customer.id });
+    await sendAll(deps, jobs);
+    const messages = (mailer as ReturnType<typeof createMemoryMailer>).messages;
+    const customer = messages.find((m) => m.to === 'anna@example.com')!;
+    expect(customer.attachments).toBeUndefined();
+    expect(customer.text).toContain('15.01.2099, 15:00 Uhr');
+  });
+
   it('notifies the lead contact by email and SMS and confirms to the customer', async () => {
     const s = await setup();
     const now = berlin(10);

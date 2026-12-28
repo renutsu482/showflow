@@ -45,20 +45,35 @@ export const timeOptions = (country: string): Intl.DateTimeFormatOptions =>
     ? { hour: 'numeric', minute: '2-digit', hourCycle: 'h12' }
     : { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' };
 
-/** "2026-12-28" in the numeric format of the country. */
-export const branchDate = (day: string, country: string): string =>
+/** The day of a moment in a zone, in the numeric format of the country. */
+export const branchDay = (at: Date, timeZone: string, country: string): string =>
   new Intl.DateTimeFormat(formatOf(country), {
-    timeZone: 'UTC',
+    timeZone,
     day: '2-digit',
     month: '2-digit',
     year: 'numeric',
-  }).format(new Date(`${day}T00:00:00Z`));
+  }).format(at);
+
+/** "2026-12-28" in the numeric format of the country. */
+export const branchDate = (day: string, country: string): string =>
+  branchDay(new Date(`${day}T00:00:00Z`), 'UTC', country);
+
+/** ICU puts a narrow space before AM and PM, which some mail programs cannot show. */
+const plainSpaces = (text: string) => text.replace(/\u202f/g, ' ');
+
+/** The time of day of a moment in a zone, as people in the country write it. */
+export const branchClock = (at: Date, timeZone: string, country: string): string =>
+  plainSpaces(
+    new Intl.DateTimeFormat(formatOf(country), { timeZone, ...timeOptions(country) }).format(at),
+  );
 
 /** "15:00" as people in the country write it. */
 export const branchTime = (time: string, country: string): string =>
-  new Intl.DateTimeFormat(formatOf(country), { timeZone: 'UTC', ...timeOptions(country) }).format(
-    new Date(`2000-01-01T${time}:00Z`),
-  );
+  branchClock(new Date(`2000-01-01T${time}:00Z`), 'UTC', country);
+
+/** Day and time of a moment in the zone and format of a branch. */
+export const branchDateTime = (at: Date, timeZone: string, country: string): string =>
+  `${branchDay(at, timeZone, country)}, ${branchClock(at, timeZone, country)}`;
 
 /** Times customers may wish for on a day. */
 export function wishTimes(

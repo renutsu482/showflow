@@ -211,6 +211,7 @@ export async function leadDetail(tx: Transaction, ctx: TenantContext, id: string
       id: appointments.id,
       locationId: appointments.locationId,
       locationName: locations.name,
+      timezone: locations.timezone,
       startsAt: appointments.startsAt,
       endsAt: appointments.endsAt,
       status: appointments.status,

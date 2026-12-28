@@ -1,3 +1,4 @@
+import { branchDate } from '@showflow/shared/branch';
 import {
   fillText,
   visibleFields,
@@ -12,7 +13,7 @@ import { el } from './dom';
 import { localText, type Messages } from './i18n';
 import { renderThanks } from './thanks';
 import type { FormConfig, FormValues, LeadRequest, SubmitResult } from './types';
-import { validate } from './validate';
+import { dateRangeOf, validate } from './validate';
 
 export interface FormDeps {
   config: FormConfig;
@@ -144,10 +145,13 @@ export function renderForm(root: HTMLElement, deps: FormDeps): void {
         el('label', { class: 'choice' }, input, el('span', { text: t.timeWindows[window] })),
       );
     }
+    const cell = wrap(field, t.preferredDate, date);
+    // The browser writes the date in the visitor's own format.
+    cell.insertBefore(el('p', { class: 'help date-shown', hidden: true }), cell.lastChild);
     return el(
       'div',
       { class: 'row' },
-      wrap(field, t.preferredDate, date),
+      cell,
       el(
         'fieldset',
         { class: 'field', 'aria-describedby': 'timeWindow-error' },
@@ -378,6 +382,26 @@ export function renderForm(root: HTMLElement, deps: FormDeps): void {
     }
   }
 
+  /** Date limits and format of the chosen branch. */
+  function followBranch() {
+    const date = form.querySelector<HTMLInputElement>('[name=preferredDate]');
+    const shown = form.querySelector<HTMLElement>('.date-shown');
+    const error = errorNodes.get('preferredDate');
+    if (!date || !shown || !error) return;
+    const id = String(new FormData(form).get('locationId') ?? '');
+    const country = config.locations.find((l) => l.id === id)?.country;
+    const { min, max } = dateRangeOf(config, id);
+    date.min = min;
+    date.max = max;
+    shown.hidden = !date.value || !country;
+    shown.textContent = date.value && country ? branchDate(date.value, country) : '';
+    const outside = date.value !== '' && (date.value < min || date.value > max);
+    error.hidden = !outside;
+    error.textContent = outside ? t.invalidDate : '';
+    if (outside) date.setAttribute('aria-invalid', 'true');
+    else date.removeAttribute('aria-invalid');
+  }
+
   /** Fields to show for the current answers. */
   const shownFields = () => {
     const answers = Object.fromEntries([...answerReaders].map(([id, read]) => [id, read()]));
@@ -390,7 +414,12 @@ export function renderForm(root: HTMLElement, deps: FormDeps): void {
     for (const [id, cell] of cells) cell.hidden = !shown.has(id);
   };
   form.addEventListener('change', showFields);
+  form.addEventListener('change', (event) => {
+    const { name } = event.target as HTMLInputElement;
+    if (name === 'locationId' || name === 'preferredDate') followBranch();
+  });
   showFields();
+  followBranch();
 
   const showAlert = (message: string | null) => {
     alert.textContent = message ?? '';
@@ -481,6 +510,7 @@ export function renderForm(root: HTMLElement, deps: FormDeps): void {
     if (button.disabled) return;
     // Some browsers fill in a form without a change event.
     showFields();
+    followBranch();
     const shown = shownFields();
     const v = values(shown);
     const errors = { ...validate(v, config, t, shown), ...unreadable() };

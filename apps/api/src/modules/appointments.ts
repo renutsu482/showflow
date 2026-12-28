@@ -81,6 +81,7 @@ export function appointmentsRouter(deps: AppDeps): Router {
           leadId: appointments.leadId,
           locationId: appointments.locationId,
           locationName: locations.name,
+          timezone: locations.timezone,
           startsAt: appointments.startsAt,
           endsAt: appointments.endsAt,
           status: appointments.status,

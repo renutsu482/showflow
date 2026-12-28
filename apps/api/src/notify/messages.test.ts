@@ -28,6 +28,7 @@ const branch = {
   locationName: 'Hamburg',
   address: 'Musterstraße 1, 20095 Hamburg',
   timeZone: 'Europe/Berlin',
+  country: 'DE',
 };
 const standard = { mail: DEFAULT_MAIL, responseTime: DEFAULT_THANKS.responseTime };
 const ackUrl = 'https://app.showflow.example/ack?token=abc';
@@ -208,6 +209,60 @@ describe('notification messages', () => {
     expect(cancelled.attachments?.[0]?.contentType).toBe(
       'text/calendar; charset=utf-8; method=CANCEL',
     );
+  });
+
+  it('writes days and times like the country of the branch', () => {
+    const us = { ...branch, timeZone: 'America/New_York', country: 'US' };
+    const wish = {
+      ...lead,
+      preferredDate: '2026-12-28',
+      timeWindow: null,
+      preferredTime: '15:00',
+      createdAt: new Date('2026-12-21T09:15:00Z'),
+    };
+    const staff = staffEmail({
+      to: 'lars@weber.example',
+      locale: 'en',
+      kind: 'new_lead',
+      lead: wish,
+      branch: us,
+      ackUrl,
+      escalationMinutes: 15,
+    });
+    expect(staff.text).toContain('Preferred time: 12/28/2026, 3:00 PM');
+    expect(staff.text).toContain('Received: 12/21/2026, 4:15 AM');
+    const booked = appointmentEmail({
+      kind: 'appointment_scheduled',
+      to: 'anna@example.com',
+      name: 'Anna Schmidt',
+      start: new Date('2026-12-28T20:00:00Z'),
+      end: new Date('2026-12-28T21:00:00Z'),
+      branch: us,
+      ics: '',
+      url: null,
+      locale: 'en',
+    });
+    expect(booked.subject).toContain('12/28/2026, 3:00 PM–4:00 PM');
+    const window = customerEmail({
+      ...standard,
+      locale: 'en',
+      lead: { ...wish, preferredTime: null, timeWindow: 'afternoon' },
+      branch: us,
+      ics: null,
+    });
+    expect(window.text).toContain('Preferred time: 12/28/2026, Afternoon (2:00 PM–5:00 PM)');
+  });
+
+  it('calls an exact time a wish that the branch has to confirm', () => {
+    const wish = { ...lead, timeWindow: null, preferredTime: '15:00' };
+    const mail = (locale: 'de' | 'en') =>
+      customerEmail({ ...standard, locale, lead: wish, branch, ics: null }).text;
+    expect(mail('de')).toContain('Wunschtermin: 15.01.2027, 15:00 Uhr');
+    expect(mail('de')).toContain('Der Termin gilt erst, wenn die Filiale ihn bestätigt.');
+    expect(mail('en')).toContain('The appointment is only booked once the branch confirms it.');
+    expect(
+      customerEmail({ ...standard, locale: 'de', lead, branch, ics: null }).text,
+    ).not.toContain('gilt erst');
   });
 
   it('escapes HTML in user-provided values', () => {

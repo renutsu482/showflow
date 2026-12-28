@@ -16,7 +16,15 @@ export interface FormConfig {
   token: string;
   locale: Locale;
   company: string;
-  locations: Array<{ id: string; name: string; city: string }>;
+  locations: Array<{
+    id: string;
+    name: string;
+    city: string;
+    country?: string;
+    timezone?: string;
+    /** Days to wish for, in the zone of the branch. */
+    dateRange?: { min: string; max: string };
+  }>;
   /** In display order; the consent block follows. */
   fields: FormField[];
   texts: FormTexts;
