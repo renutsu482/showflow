@@ -24,7 +24,10 @@ declare module 'vitest' {
   }
 }
 
-const TEST_DB_NAME = 'showflow_test';
+/** Another name lets parts of the suite (vitest --shard) run at the same time. */
+const TEST_DB_NAME = process.env.TEST_DB_NAME ?? 'showflow_test';
+if (!/^showflow_test\w*$/.test(TEST_DB_NAME))
+  throw new Error('TEST_DB_NAME must start with showflow_test');
 
 function withDatabase(url: string, database: string): string {
   const u = new URL(url);
