@@ -79,3 +79,42 @@
     padding-left: 0;
   }
 }
+
+/* Buttons stay: on some pages they are the content, e.g. appointments. */
+@media print {
+  .panel {
+    display: block;
+    overflow: visible;
+    border: 0;
+    animation: none;
+  }
+
+  .panel [role='toolbar'] {
+    display: none;
+  }
+
+  .body {
+    overflow: visible;
+  }
+
+  /* The minimum width is for scrolling, which paper cannot do. */
+  .panel div:has(> table) {
+    overflow: visible;
+  }
+
+  .panel table {
+    min-width: 0 !important;
+    font-size: var(--font-size-xs);
+  }
+
+  .panel :is(th, td) {
+    padding-right: var(--space-1);
+    padding-left: var(--space-1);
+  }
+
+  .panel :is(th, td):first-child {
+    min-width: 120px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}

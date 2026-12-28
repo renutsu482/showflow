@@ -140,6 +140,7 @@ invitation link. Everyone else joins through invitations sent from within the te
 | `GET /sales/webhook`, `POST …/key`                  | sales                       |
 | `POST /hooks/sales`                                 | public (webhook key)        |
 | `GET /overview`                                     | overview: view              |
+| `GET /reports`                                      | reports: view               |
 
 Errors have the shape `{ "error": { "code", "message", "details"? } }`.
 
@@ -338,11 +339,20 @@ How the numbers are counted:
 
 Roles without access to personal data (marketing) get masked names in the latest requests.
 
+## Reports
+
+`GET /reports` takes the filters of the overview and `interval` (`month` or `week`), and returns the
+same figures over time and by campaign (`utm_campaign` with its channel), channel, branch and
+interest. Both share one calculation (`apps/api/src/overview/`), so the numbers agree. Sales and
+revenue count for the day the request was received. Interests are named only if they are an option
+of one of the forms, because staff can type them freely. The page `/reports` saves its tables as CSV
+for a German Excel (text that would run as a formula is defused) and has a print layout.
+
 ## Web app
 
 Routes: `/login`, `/forgot-password`, `/reset-password?token=`, `/invite?token=` (public) and,
 behind sign-in, the workspace modules (`/overview`, `/leads`, `/appointments`, `/followups`,
-`/reports`, empty states for now) and setup pages under `/settings`: locations, users and
+`/reports`) and setup pages under `/settings`: locations, users and
 invitations, roles (read-only permission matrix), widget forms (editor, domains, embed code), ad
 accounts (empty state) and the audit log. Navigation and routes are filtered by the role's permissions; the API enforces the same
 rules on every request.

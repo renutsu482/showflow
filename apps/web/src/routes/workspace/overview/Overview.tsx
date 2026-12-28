@@ -1,9 +1,8 @@
-import { useCallback, useMemo, useState } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router';
+import { useMemo, useState } from 'react';
+import { Link, useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import {
   IconBuildingStore,
-  IconCalendar,
   IconCalendarEvent,
   IconCategory,
   IconChartBar,
@@ -18,34 +17,28 @@ import {
   IconUser,
 } from '@tabler/icons-react';
 import {
-  CHANNEL_TYPES,
   type OverviewBranchRow,
   type OverviewChannelRow,
   type OverviewRecentLead,
 } from '@showflow/shared';
-import { Button, Chip, EmptyState, Menu } from '@showflow/ui';
+import { Button, EmptyState } from '@showflow/ui';
 
-import { useLocations, useOverview } from '../../../api/hooks';
+import { useOverview } from '../../../api/hooks';
 import { can } from '../../../auth/access';
 import { useSession } from '../../../auth/guards';
 import { DataTable, type Column, type SortState } from '../../../components/DataTable';
 import { Page } from '../../../components/Page';
 import { QueryState } from '../../../components/QueryState';
 import { formatDate, formatDateTime, formatNumber } from '../../../i18n/format';
-import { AckBadge, ChannelLabel, channelName, LeadName, LeadStatusChip } from '../leads/LeadBits';
-import { filterSummary, toggle } from '../leads/filters';
+import { AckBadge, ChannelLabel, LeadName, LeadStatusChip } from '../leads/LeadBits';
 import {
   OVERVIEW_PERIODS,
-  earliestFrom,
   hasOverviewFilters,
-  latestTo,
   leadsPath,
   overviewRange,
   overviewSearch,
-  parseOverviewFilters,
-  writeOverviewFilters,
-  type OverviewFilters,
 } from './filters';
+import { FilterChips, useOverviewFilters } from './FilterChips';
 import {
   FilterButton,
   Funnel,
@@ -83,17 +76,12 @@ export function Overview() {
   const { t } = useTranslation();
   const me = useSession();
   const navigate = useNavigate();
-  const [params, setParams] = useSearchParams();
-  const locations = useLocations();
-  const branchList = useMemo(() => locations.data ?? [], [locations.data]);
-  const filters = useMemo(() => {
-    const parsed = parseOverviewFilters(params);
-    // A branch that no longer exists (or is outside the user's scope) is not a filter.
-    const known = locations.data;
-    return known
-      ? { ...parsed, locationId: parsed.locationId.filter((id) => known.some((l) => l.id === id)) }
-      : parsed;
-  }, [params, locations.data]);
+  const {
+    filters,
+    branches: branchList,
+    onChange,
+    reset,
+  } = useOverviewFilters('30d', OVERVIEW_PERIODS);
   const overview = useOverview(overviewSearch(filters));
   const [allChannels, setAllChannels] = useState(false);
   const [channelSort, setChannelSort] = useState<SortState>({ id: 'requests', dir: 'desc' });
@@ -103,14 +91,6 @@ export function Overview() {
   const channels = useMemo(
     () => sortChannels(data?.channels ?? [], channelSort),
     [data?.channels, channelSort],
-  );
-
-  const onChange = useCallback(
-    (patch: Partial<OverviewFilters>) =>
-      setParams((current) => writeOverviewFilters({ ...parseOverviewFilters(current), ...patch }), {
-        replace: true,
-      }),
-    [setParams],
   );
 
   const range = overviewRange(filters);
@@ -344,126 +324,19 @@ export function Overview() {
     [t],
   );
 
-  const toolbar = (
-    <div className={styles.filters}>
-      <Menu
-        label={t('leads.filters.period')}
-        trigger={(props) => (
-          <Chip {...props} icon={<IconCalendar size={14} />} active={filters.period !== '30d'}>
-            {t(`overview.periods.${filters.period}`)}
-          </Chip>
-        )}
-        items={OVERVIEW_PERIODS.map((period) => ({
-          id: period,
-          label: t(`overview.periods.${period}`),
-          checked: filters.period === period,
-          // Custom starts from the days currently shown.
-          onSelect: () => onChange(period === 'custom' ? { period, ...range } : { period }),
-        }))}
-      />
-      {filters.period === 'custom' && (
-        <span className={styles.dates}>
-          {/* A typed date can pass min and max; the other end then moves along. */}
-          <input
-            type="date"
-            aria-label={t('overview.from')}
-            value={filters.from}
-            min={earliestFrom(filters.to)}
-            max={filters.to}
-            onChange={(e) => {
-              const from = e.target.value;
-              if (from) onChange({ from, to: from > filters.to ? from : filters.to });
-            }}
-          />
-          –
-          <input
-            type="date"
-            aria-label={t('overview.to')}
-            value={filters.to}
-            min={filters.from}
-            max={latestTo(filters.from)}
-            onChange={(e) => {
-              const to = e.target.value;
-              if (to) onChange({ to, from: to < filters.from ? to : filters.from });
-            }}
-          />
-        </span>
-      )}
-      {canFilterBranches && (
-        <Menu
-          multiple
-          label={t('leads.filters.location')}
-          trigger={(props) => (
-            <Chip
-              {...props}
-              icon={<IconBuildingStore size={14} />}
-              active={filters.locationId.length > 0}
-              onRemove={
-                filters.locationId.length > 0 ? () => onChange({ locationId: [] }) : undefined
-              }
-              removeLabel={t('leads.filters.clear')}
-            >
-              {filterSummary(
-                filters.locationId,
-                (id) => branchList.find((l) => l.id === id)?.name ?? id,
-                t('leads.filters.location'),
-              )}
-            </Chip>
-          )}
-          items={branchList.map((location) => ({
-            id: location.id,
-            label: location.name,
-            checked: filters.locationId.includes(location.id),
-            onSelect: () => onChange({ locationId: toggle(filters.locationId, location.id) }),
-          }))}
-        />
-      )}
-      <Menu
-        multiple
-        label={t('leads.filters.type')}
-        trigger={(props) => (
-          <Chip
-            {...props}
-            icon={<IconTag size={14} />}
-            active={filters.channelType.length > 0}
-            onRemove={
-              filters.channelType.length > 0 ? () => onChange({ channelType: [] }) : undefined
-            }
-            removeLabel={t('leads.filters.clear')}
-          >
-            {filterSummary(
-              filters.channelType,
-              (type) => t(`channelType.${type}`),
-              t('leads.filters.type'),
-            )}
-          </Chip>
-        )}
-        items={CHANNEL_TYPES.map((type) => ({
-          id: type,
-          label: t(`channelType.${type}`),
-          checked: filters.channelType.includes(type),
-          onSelect: () => onChange({ channelType: toggle(filters.channelType, type) }),
-        }))}
-      />
-      {filters.channel && (
-        <Chip
-          active
-          onRemove={() => onChange({ channel: '' })}
-          removeLabel={t('leads.filters.clear')}
-        >
-          {t('overview.channelFilter', {
-            channel: channelName(t, filters.channel, filters.channelType),
-          })}
-        </Chip>
-      )}
-    </div>
-  );
-
   return (
     <Page
       title={t('nav.overview')}
       icon={<IconChartBar size={16} stroke={1.75} />}
-      toolbar={toolbar}
+      toolbar={
+        <FilterChips
+          filters={filters}
+          periods={OVERVIEW_PERIODS}
+          defaultPeriod="30d"
+          branches={branchList}
+          onChange={onChange}
+        />
+      }
       toolbarEnd={
         <>
           {/* The numbers on screen stay; only their age is flagged. */}
@@ -514,10 +387,7 @@ export function Overview() {
                     description={t('overview.noRequestsDescription')}
                     action={
                       hasOverviewFilters(filters) ? (
-                        <Button
-                          size="sm"
-                          onClick={() => setParams(new URLSearchParams(), { replace: true })}
-                        >
+                        <Button size="sm" onClick={reset}>
                           {t('overview.resetFilters')}
                         </Button>
                       ) : can(me, ['forms', 'view']) ? (

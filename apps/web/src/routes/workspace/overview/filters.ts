@@ -6,7 +6,9 @@ import { addDays, isoDay } from '../../../lib/zoned';
 import { PERIODS as LEAD_PERIODS } from '../leads/filters';
 
 export const OVERVIEW_PERIODS = ['7d', '30d', '90d', 'month', 'lastMonth', 'custom'] as const;
-export type OverviewPeriod = (typeof OVERVIEW_PERIODS)[number];
+/** Reports look further back. */
+export const REPORT_PERIODS = ['12m', '90d', '30d', 'month', 'lastMonth', 'custom'] as const;
+export type OverviewPeriod = (typeof OVERVIEW_PERIODS)[number] | (typeof REPORT_PERIODS)[number];
 
 /** Dashboard filters, kept in the URL so a link opens the same view. */
 export interface OverviewFilters {
@@ -27,7 +29,12 @@ export const earliestFrom = (to: string) => addDays(to, -(OVERVIEW_MAX_DAYS - 1)
 /** Latest last day the API accepts for a period starting on `from`. */
 export const latestTo = (from: string) => addDays(from, OVERVIEW_MAX_DAYS - 1);
 
-export function parseOverviewFilters(params: URLSearchParams): OverviewFilters {
+/** `fallback` is the period when the URL names none of `periods`, the choices of the page. */
+export function parseOverviewFilters(
+  params: URLSearchParams,
+  fallback: OverviewPeriod = '30d',
+  periods: readonly OverviewPeriod[] = OVERVIEW_PERIODS,
+): OverviewFilters {
   const period = params.get('period');
   const from = params.get('from') ?? '';
   const to = params.get('to') ?? '';
@@ -37,10 +44,8 @@ export function parseOverviewFilters(params: URLSearchParams): OverviewFilters {
       period === 'custom'
         ? custom
           ? 'custom'
-          : '30d'
-        : (OVERVIEW_PERIODS as readonly string[]).includes(period ?? '')
-          ? (period as OverviewPeriod)
-          : '30d',
+          : fallback
+        : (periods.find((p) => p === period) ?? fallback),
     // A longer period would only come back as an error, so it is cut to the allowed length.
     from: custom ? (from < earliestFrom(to) ? earliestFrom(to) : from) : '',
     to: custom ? to : '',
@@ -52,9 +57,12 @@ export function parseOverviewFilters(params: URLSearchParams): OverviewFilters {
   };
 }
 
-export function writeOverviewFilters(filters: OverviewFilters): URLSearchParams {
+export function writeOverviewFilters(
+  filters: OverviewFilters,
+  fallback: OverviewPeriod = '30d',
+): URLSearchParams {
   const next = new URLSearchParams();
-  if (filters.period !== '30d') next.set('period', filters.period);
+  if (filters.period !== fallback) next.set('period', filters.period);
   if (filters.period === 'custom') {
     next.set('from', filters.from);
     next.set('to', filters.to);
@@ -66,8 +74,8 @@ export function writeOverviewFilters(filters: OverviewFilters): URLSearchParams 
 }
 
 /** True when anything differs from the view a plain /overview link opens. */
-export const hasOverviewFilters = (filters: OverviewFilters) =>
-  writeOverviewFilters(filters).toString() !== '';
+export const hasOverviewFilters = (filters: OverviewFilters, fallback?: OverviewPeriod) =>
+  writeOverviewFilters(filters, fallback).toString() !== '';
 
 /** First and last day of the period, in German time. */
 export function overviewRange(
@@ -81,6 +89,9 @@ export function overviewRange(
       return { from: addDays(today, -6), to: today };
     case '90d':
       return { from: addDays(today, -89), to: today };
+    case '12m':
+      // Whole months: this one and the eleven before it.
+      return { from: `${addDays(monthStart, -330).slice(0, 7)}-01`, to: today };
     case 'month':
       return { from: monthStart, to: today };
     case 'lastMonth': {

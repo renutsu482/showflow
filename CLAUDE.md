@@ -68,7 +68,8 @@ There is no "first to respond wins" mechanism.
 - Phase 12 – Follow-ups (approved 2026-12-25): reminders to get back to a customer, with a morning email.
 - Phase 13 – Appointment reminders (approved 2026-12-25): reminder emails at times set per branch; customers cancel or ask for another time with a link.
 - Phase 14 – Modern look (approved 2026-12-25): new colors, font, layout and motion.
-- Later (do NOT start): reports, simple form builder, Google Ads offline conversions, Meta Conversions API, OAuth ad-account linking, billing.
+- Phase 15 – Reports (approved 2026-12-28): figures over time and by campaign, channel, branch and interest, as CSV and for printing.
+- Later (do NOT start): simple form builder, Google Ads offline conversions, Meta Conversions API, OAuth ad-account linking, billing.
 
 ## Change log
 What was changed after phase 6, by area. The commit messages have the full detail.
@@ -133,15 +134,15 @@ Approved by the user on 2026-12-23. Design and plan: `docs/superpowers/specs/` a
     - The chosen time in the widget is readable with every accepted color (`--color-chosen` in `frame/design.ts`), and forms higher than 5000 px are no longer cut off (`loader/index.ts`).
 - Deploy note: migrations `0013` and `0014` replace the function `find_widget_form`, `0015` adds a table and a notification kind: back up the database, stop API and worker, run `pnpm db:migrate`, then start the new version.
 
-### Where we stopped (2026-12-25)
-Phases 0 to 9 and 11 to 14 are done. Phase 10 is done in code, but nothing is live. No work is half finished.
+### Where we stopped (2026-12-28)
+Phases 0 to 9 and 11 to 15 are done. Phase 10 is done in code, but nothing is live. No work is half finished.
 
-- **Next:** nothing is approved. Proposed is phase 15, reports (the page "Berichte" is still empty); plan it first and wait for the user's go-ahead. The page "Werbekonten" is empty too (ad accounts, "Later").
+- **Next:** nothing is approved. The page "Werbekonten" is still empty (ad accounts, "Later").
 - **Parked by the user:** going live. Needed from the user: domain, server, Brevo and seven.io accounts, and a lawyer for the open points (Impressum, privacy policy, processing agreements, and the points under phases 9 and 11). Then follow `deploy/README.md`.
 - **How:** one branch per phase (`phase-<n>-<slug>`), an independent review at the end, then fast-forward `main` when CI is green (the user approved this instead of a PR). Push only as `renutsu482`.
 - **Not tested yet:** sending real emails and SMS, a real server, a CSV upload against the real API, a real phone, Safari, Firefox.
 - **Known and left as it is:** emails to the branch contact contain the customer's contact data even when that member's role has no personal data access.
-- **On another computer:** Node 26 and pnpm (see "Getting started" in the README), `git clone`, `pnpm install`. With Docker the whole app runs locally; the database tests need Postgres and otherwise run only in CI.
+- **On another computer:** Node 26 and pnpm (see "Getting started" in the README), `git clone`, `pnpm install`. With Docker the whole app runs locally; without it, any Postgres 16 on port 5432 with the roles from `.env.example` works (npm package `embedded-postgres`) and `MAIL_TRANSPORT=console` replaces Mailpit. The database tests use the same Postgres.
 
 ### Phase 9: sales import (done)
 Approved by the user on 2026-12-25 with the recommended answers: customer data from the sales file is not kept, a request may be at most 12 months older than the sale, revenue is net. Design and plan: `docs/superpowers/specs/2026-12-25-sales-import-design.md` and `docs/superpowers/plans/2026-12-25-sales-import.md`. Branch `phase-9-sales-import`; each part goes to `main` once CI is green.
@@ -210,3 +211,15 @@ Approved by the user on 2026-12-25 (direction C of three clickable drafts). Desi
   - Fields have a border of 3:1 (`--color-border-control`), menu entries a focus ring, small buttons at least 24px. "Heute zu tun" lists all wishes and appointments of the day, with what is still to come first.
 - axe reports `label-content-name-mismatch` for the user menu: a false alarm, it counts the hidden initials.
 - Not tested: a real phone, a screen reader, Safari, Firefox.
+
+### Phase 15: reports (done)
+Approved by the user on 2026-12-28 with the recommended answers (for owner and marketing, campaign first; no monthly email; same calculation as the overview). Design: `docs/superpowers/specs/2026-12-28-reports-design.md`. Branch `phase-15-reports`.
+
+- **Done:**
+  - `GET /reports` (`apps/api/src/modules/reports.ts`, `overview/report.ts`, types in `packages/shared/src/reports.ts`). Loading requests, the period and its limit moved from `modules/overview.ts` to `overview/load.ts`, which both routes use.
+  - Page "Berichte" (`apps/web/src/routes/workspace/reports/`): chart and table per month or week, breakdown by campaign, channel, branch or interest; everything chosen is in the URL. The filter bar is shared with the overview (`overview/FilterChips.tsx`).
+  - CSV for a German Excel (`toCsv` in `packages/shared/src/csv.ts`), formulas in campaign names are defused. Printing shows all rows. The print styles of the shell are in `AppLayout.module.css` and `Page.module.css`; other pages print too, but were not designed for it.
+  - Interests that are no option of a form are shown as "Sonstiges", because staff can type personal data there. An option that was renamed in the form counts as "Sonstiges" for older requests.
+  - Independent review, all 9 findings fixed (mostly printing; long campaign ids in Excel; reports reload after a sales import).
+- Looked at in a desktop browser and at 375 px with the real API on 2026-12-28. Not tested: printing on paper, opening the CSV in Excel, a real phone, Safari, Firefox.
+- Deploy note: no migration, no new settings.

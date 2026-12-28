@@ -75,3 +75,21 @@
     padding: 0;
   }
 }
+
+/* On paper only the page itself, in full length. */
+@media print {
+  .shell {
+    display: block;
+    height: auto;
+    overflow: visible;
+  }
+
+  .sidebar {
+    display: none;
+  }
+
+  .main {
+    display: block;
+    padding: 0;
+  }
+}

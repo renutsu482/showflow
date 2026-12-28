@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { decodeCsv, parseAmount, parseCsv, parseDay } from './csv.js';
+import { decodeCsv, parseAmount, parseCsv, parseDay, toCsv } from './csv.js';
 
 describe('reading a CSV file', () => {
   it('finds the separator itself', () => {
@@ -78,5 +78,19 @@ describe('days', () => {
 
   it.each(['', '31.02.2026', '12/21/2026', '2026-13-01', 'gestern'])('refuses "%s"', (text) => {
     expect(parseDay(text)).toBeNull();
+  });
+});
+
+describe('toCsv', () => {
+  it('writes German numbers, quotes what needs it and defuses formulas', () => {
+    expect(
+      toCsv([
+        ['a;b', 'say "hi"', null],
+        [1234.5, -3, 0.125],
+        ['=1+1', ' @x', '-5', '120212345678901234'],
+      ]),
+    ).toBe(
+      '\uFEFF"a;b";"say ""hi""";\r\n1.234,5;-3;0,13\r\n\'=1+1;\' @x;\'-5;\'120212345678901234\r\n',
+    );
   });
 });

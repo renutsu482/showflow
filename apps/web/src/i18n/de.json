@@ -176,10 +176,6 @@
       "title": "Keine Wiedervorlagen",
       "description": "Anfragen, bei denen eine Rückmeldung fällig ist, erscheinen hier."
     },
-    "reports": {
-      "title": "Noch keine Berichte",
-      "description": "Auswertungen nach Kanal, Kampagne und Standort folgen in einer späteren Version."
-    },
     "forms": {
       "title": "Noch keine Formulare",
       "description": "Hier richten Sie das Website-Widget ein: Felder, Texte und erlaubte Domains."
@@ -1014,6 +1010,7 @@
       "7d": "Letzte 7 Tage",
       "30d": "Letzte 30 Tage",
       "90d": "Letzte 90 Tage",
+      "12m": "Letzte 12 Monate",
       "month": "Dieser Monat",
       "lastMonth": "Letzter Monat",
       "custom": "Eigener Zeitraum"
@@ -1033,6 +1030,46 @@
     "fewerChannels": "Weniger anzeigen",
     "resetFilters": "Filter zurücksetzen",
     "setUpForm": "Formular einrichten"
+  },
+  "reports": {
+    "timeline": "Entwicklung",
+    "timelineTable": "Entwicklung als Tabelle",
+    "breakdown": "Aufschlüsselung",
+    "by": "Aufschlüsseln nach",
+    "measure": "Kennzahl im Diagramm",
+    "interval": "Einteilung",
+    "intervals": {
+      "month": "Monate",
+      "week": "Wochen"
+    },
+    "groups": {
+      "campaign": "Kampagne",
+      "channel": "Kanal",
+      "branch": "Filiale",
+      "interest": "Interesse"
+    },
+    "month": "Monat",
+    "week": "Woche ab",
+    "weekOf": "{{day}} (KW {{week}})",
+    "total": "Gesamt",
+    "revenue": "Umsatz (netto)",
+    "none": {
+      "campaign": "Ohne Kampagne",
+      "channel": "Unbekannt",
+      "branch": "Ohne Filiale",
+      "interest": "Unbekannt"
+    },
+    "otherInterest": "Sonstiges",
+    "note": "Verkäufe und Umsatz zählen zu dem Tag, an dem die Anfrage einging, nicht zum Kaufdatum. Die letzten Monate steigen deshalb noch. Wiederholte Anfragen zählen nicht mit. Der erste und der letzte Abschnitt können unvollständig sein.",
+    "interestHint": "Namen erscheinen nur, wenn sie in einem Ihrer Formulare zur Auswahl stehen. Andere Angaben stehen unter „Sonstiges“, fehlende unter „Unbekannt“.",
+    "csv": "CSV",
+    "csvFor": "„{{title}}“ als CSV herunterladen",
+    "print": "Drucken",
+    "allRows": "Alle {{total}} Zeilen anzeigen",
+    "columns": {
+      "closeRate": "Abschlussquote (%)",
+      "revenue": "Umsatz netto (EUR)"
+    }
   },
   "sales": {
     "cancelled": "Storno",

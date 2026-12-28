@@ -15,6 +15,7 @@ import type {
   Locale,
   LocationBody,
   Overview,
+  Report,
   SaleImportBody,
   StaffLeadBody,
   UpdateAppointmentBody,
@@ -25,6 +26,7 @@ import type {
   RescheduleBody,
 } from '@showflow/shared';
 
+import { downloadFile } from '../lib/download';
 import { api, isApiError } from './client';
 import { meKey } from './queryClient';
 import type {
@@ -68,6 +70,7 @@ export const keys = {
   audit: ['audit-log'] as const,
   sales: ['sales'] as const,
   overview: ['overview'] as const,
+  reports: ['reports'] as const,
   invitation: (token: string) => ['invitation', token] as const,
   leads: ['leads'] as const,
   lead: (id: string) => ['leads', 'detail', id] as const,
@@ -570,6 +573,7 @@ export function useCreateLead() {
         predicate: (q) => q.queryKey[1] !== 'detail',
       });
       void client.invalidateQueries({ queryKey: keys.overview });
+      void client.invalidateQueries({ queryKey: keys.reports });
     },
   });
 }
@@ -647,14 +651,7 @@ export function useDeleteLead() {
 /** Downloads the DSGVO export as a JSON file. */
 export async function downloadLeadExport(id: string) {
   const data = await api<unknown>(`/leads/${id}/export`);
-  const url = URL.createObjectURL(
-    new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }),
-  );
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = `anfrage-${id}.json`;
-  link.click();
-  URL.revokeObjectURL(url);
+  downloadFile(`anfrage-${id}.json`, 'application/json', JSON.stringify(data, null, 2));
 }
 
 export function useAppointments(
@@ -753,6 +750,15 @@ export function useOverview(search: string) {
   });
 }
 
+/** Report for the filters in `search`. Not polled: nobody watches it all day. */
+export function useReport(search: string) {
+  return useQuery({
+    queryKey: [...keys.reports, search],
+    queryFn: ({ signal }) => api<Report>(`/reports?${search}`, { signal }),
+    placeholderData: keepPreviousData,
+  });
+}
+
 // --- Sales -------------------------------------------------------------------------------
 
 export function useSaleImports() {
@@ -791,7 +797,7 @@ function useSalesMutation<TInput, TResult>(mutationFn: (input: TInput) => Promis
     mutationFn,
     onSuccess: () =>
       Promise.all(
-        [keys.sales, keys.leads, keys.overview, keys.followUps].map((queryKey) =>
+        [keys.sales, keys.leads, keys.overview, keys.reports, keys.followUps].map((queryKey) =>
           client.invalidateQueries({ queryKey }),
         ),
       ),

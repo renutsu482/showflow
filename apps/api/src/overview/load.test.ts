@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { overviewRange } from './overview.js';
+import { overviewRange } from './load.js';
 
 describe('overview range', () => {
   it('defaults to the last 30 days in German time', () => {

@@ -92,3 +92,20 @@ export function parseDay(text: string): string | null {
   const date = new Date(`${day}T00:00:00Z`);
   return !Number.isNaN(date.getTime()) && date.toISOString().startsWith(day) ? day : null;
 }
+
+const csvNumber = new Intl.NumberFormat('de-DE', { maximumFractionDigits: 2 });
+
+/**
+ * A file that a German Excel opens by double click: semicolons, a byte order mark, 1.234,56.
+ * Text that a spreadsheet would run as a formula gets an apostrophe in front, and so do long
+ * numbers in text: Excel keeps only 15 digits, which would damage the ids of campaigns.
+ */
+export function toCsv(rows: Array<Array<string | number | null>>): string {
+  const cell = (value: string | number | null) => {
+    if (value === null) return '';
+    if (typeof value === 'number') return csvNumber.format(value);
+    const safe = /^\s*[=+\-@\t\r]|^\d{12,}$/.test(value) ? `'${value}` : value;
+    return /[";\r\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
+  };
+  return `\uFEFF${rows.map((row) => row.map(cell).join(';')).join('\r\n')}\r\n`;
+}

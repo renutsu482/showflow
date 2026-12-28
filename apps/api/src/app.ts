@@ -19,6 +19,7 @@ import { followUpsRouter } from './modules/follow-ups.js';
 import { invitationsRouter } from './modules/invitations.js';
 import { leadsRouter } from './modules/leads.js';
 import { overviewRouter } from './modules/overview.js';
+import { reportsRouter } from './modules/reports.js';
 import { locationsRouter } from './modules/locations.js';
 import { membersRouter } from './modules/members.js';
 import { rolesRouter } from './modules/roles.js';
@@ -72,6 +73,7 @@ export function createApp(deps: AppDeps): Express {
   app.use(appointmentsRouter(deps));
   app.use(followUpsRouter(deps));
   app.use(overviewRouter(deps));
+  app.use(reportsRouter(deps));
   app.use(salesRouter(deps));
 
   app.use(notFoundHandler);

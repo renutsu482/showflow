@@ -176,10 +176,6 @@
       "title": "No follow-ups",
       "description": "Requests that need a follow-up appear here."
     },
-    "reports": {
-      "title": "No reports yet",
-      "description": "Reports by channel, campaign and location will follow in a later version."
-    },
     "forms": {
       "title": "No forms yet",
       "description": "Set up the website widget here: fields, texts and allowed domains."
@@ -1014,6 +1010,7 @@
       "7d": "Last 7 days",
       "30d": "Last 30 days",
       "90d": "Last 90 days",
+      "12m": "Last 12 months",
       "month": "This month",
       "lastMonth": "Last month",
       "custom": "Custom period"
@@ -1033,6 +1030,46 @@
     "fewerChannels": "Show fewer",
     "resetFilters": "Reset filters",
     "setUpForm": "Set up the form"
+  },
+  "reports": {
+    "timeline": "Over time",
+    "timelineTable": "Over time, as a table",
+    "breakdown": "Breakdown",
+    "by": "Break down by",
+    "measure": "Figure in the chart",
+    "interval": "Divide into",
+    "intervals": {
+      "month": "Months",
+      "week": "Weeks"
+    },
+    "groups": {
+      "campaign": "Campaign",
+      "channel": "Channel",
+      "branch": "Branch",
+      "interest": "Interest"
+    },
+    "month": "Month",
+    "week": "Week from",
+    "weekOf": "{{day}} (week {{week}})",
+    "total": "Total",
+    "revenue": "Revenue (net)",
+    "none": {
+      "campaign": "No campaign",
+      "channel": "Unknown",
+      "branch": "No branch",
+      "interest": "Unknown"
+    },
+    "otherInterest": "Other",
+    "note": "Sales and revenue count for the day the request came in, not for the day of the purchase. The latest months therefore still grow. Repeat requests are not counted. The first and the last part can be incomplete.",
+    "interestHint": "Names appear only if they are an option in one of your forms. Other entries are under \"Other\", missing ones under \"Unknown\".",
+    "csv": "CSV",
+    "csvFor": "Download \"{{title}}\" as CSV",
+    "print": "Print",
+    "allRows": "Show all {{total}} rows",
+    "columns": {
+      "closeRate": "Close rate (%)",
+      "revenue": "Revenue net (EUR)"
+    }
   },
   "sales": {
     "cancelled": "Cancelled",

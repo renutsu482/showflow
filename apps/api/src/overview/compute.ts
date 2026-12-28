@@ -96,23 +96,25 @@ function count(leads: OverviewLead[], hoursFor: HoursFor): Counted[] {
   }));
 }
 
-const reached = (rows: Counted[], stage: FunnelStage) =>
-  rows.filter((r) => r.rank >= STAGE_RANK[stage]).length;
+/** How many requests reached each stage, from their furthest ranks. */
+export function countStages(ranks: number[]) {
+  const reached = (stage: FunnelStage) => ranks.filter((r) => r >= STAGE_RANK[stage]).length;
+  const requests = ranks.length;
+  const sales = reached('sales');
+  return {
+    requests,
+    appointments: reached('appointments'),
+    visited: reached('visited'),
+    sales,
+    closeRate: requests > 0 ? sales / requests : null,
+  };
+}
 
 const responseMedian = (rows: Counted[]) =>
   round1(median(rows.flatMap((r) => (r.response === null ? [] : [r.response]))));
 
 function totals(rows: Counted[]): OverviewTotals {
-  const requests = rows.length;
-  const sales = reached(rows, 'sales');
-  return {
-    requests,
-    appointments: reached(rows, 'appointments'),
-    visited: reached(rows, 'visited'),
-    sales,
-    closeRate: requests > 0 ? sales / requests : null,
-    responseMinutes: responseMedian(rows),
-  };
+  return { ...countStages(rows.map((r) => r.rank)), responseMinutes: responseMedian(rows) };
 }
 
 export function computeTotals(leads: OverviewLead[], hoursFor: HoursFor): OverviewTotals {
@@ -129,7 +131,10 @@ export interface OverviewNumbers {
 }
 
 /** Null as long as the business has no sales at all, so that no column of zeros appears. */
-function revenueOf(rows: Counted[], hasSales: boolean): OverviewRevenue | null {
+export function revenueOf(
+  rows: Array<{ lead: Pick<OverviewLead, 'saleCents'> }>,
+  hasSales: boolean,
+): OverviewRevenue | null {
   if (!hasSales) return null;
   const cents = rows.reduce((sum, r) => sum + (r.lead.saleCents ?? 0), 0);
   return { amount: cents / 100, currency: 'EUR' };
