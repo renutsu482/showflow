@@ -69,6 +69,7 @@ There is no "first to respond wins" mechanism.
 - Phase 13 – Appointment reminders (approved 2026-12-25): reminder emails at times set per branch; customers cancel or ask for another time with a link.
 - Phase 14 – Modern look (approved 2026-12-25): new colors, font, layout and motion.
 - Phase 15 – Reports (approved 2026-12-28): figures over time and by campaign, channel, branch and interest, as CSV and for printing.
+- Phase 16 – Custom forms (approved 2026-12-28): own HTML, CSS and JavaScript as a form, popups, exact time wishes. Part 2, file upload, needs its own approved plan.
 - Later (do NOT start): simple form builder, Google Ads offline conversions, Meta Conversions API, OAuth ad-account linking, billing.
 
 ## Change log
@@ -159,12 +160,18 @@ Approved by the user on 2026-12-28: own HTML, CSS and JavaScript becomes a Showf
 ### Where we stopped (2026-12-28)
 Phases 0 to 9, 11 to 15 and part 1 of 16 are done. Phase 10 is done in code, but nothing is live. No work is half finished.
 
-- **Next:** part 2 of phase 16 (file upload), after its plan is approved. The page "Werbekonten" is still empty (ad accounts, "Later").
+- **Last session:** phase 15 (reports) and part 1 of phase 16 (custom forms) were built, reviewed and merged. The user's own popup runs as a custom form in the local app; a test request reached the right branch with the right time.
+- **Open question to the user:** file upload (part 2 of phase 16) or going live first? Recommended: going live, because the popup collects real requests only then. Neither has been started; for file upload write the plan first and wait for approval (design: "Part 2: files" in the custom forms design).
+- **Later idea:** real booking, where only free times are offered and a chosen one goes straight into the calendar. Its own phase, not approved.
+- The page "Werbekonten" is still empty (ad accounts, "Later").
 - **Parked by the user:** going live. Needed from the user: domain, server, Brevo and seven.io accounts, and a lawyer for the open points (Impressum, privacy policy, processing agreements, and the points under phases 9 and 11). Then follow `deploy/README.md`.
 - **How:** one branch per phase (`phase-<n>-<slug>`), an independent review at the end, then fast-forward `main` when CI is green (the user approved this instead of a PR). Push only as `renutsu482`.
 - **Not tested yet:** sending real emails and SMS, a real server, a CSV upload against the real API, a real phone, Safari, Firefox.
 - **Known and left as it is:** emails to the branch contact contain the customer's contact data even when that member's role has no personal data access.
 - **On another computer:** Node 26 and pnpm (see "Getting started" in the README), `git clone`, `pnpm install`. With Docker the whole app runs locally; without it, any Postgres 16 on port 5432 with the roles from `.env.example` works (npm package `embedded-postgres`) and `MAIL_TRANSPORT=console` replaces Mailpit. The database tests use the same Postgres.
+  - `.env` and the local database are not in git: create `.env` from `.env.example`, then `pnpm db:migrate` and `pnpm db:seed`.
+  - The watcher of `pnpm dev` builds only the loader of the widget and empties `apps/widget/dist`, so forms stay empty. To see forms, build it with `pnpm --filter @showflow/widget build` and start only API, worker and web: `pnpm --parallel --filter @showflow/api --filter @showflow/web run "/^dev(:worker)?$/"`.
+  - The user's popup belongs to a real business, so it is not in the repository. It is in `%LOCALAPPDATA%\showflow-dev\custom-forms` on the office computer; the user has to copy that folder. Its `README.txt` has the steps.
 
 ### Phase 9: sales import (done)
 Approved by the user on 2026-12-25 with the recommended answers: customer data from the sales file is not kept, a request may be at most 12 months older than the sale, revenue is net. Design and plan: `docs/superpowers/specs/2026-12-25-sales-import-design.md` and `docs/superpowers/plans/2026-12-25-sales-import.md`. Branch `phase-9-sales-import`; each part goes to `main` once CI is green.
