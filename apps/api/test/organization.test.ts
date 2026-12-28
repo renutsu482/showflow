@@ -97,6 +97,35 @@ describeDb('members, roles, locations and audit log', () => {
   });
 
   describeDb('locations', () => {
+    it('keeps phone, photo and the times customers can wish for', async () => {
+      const { hamburg } = await weberSetup();
+      const owner = await login(ctx, 'jonas@weber.example');
+      const patch = (body: object) => api(ctx, owner).patch(`/locations/${hamburg.id}`).send(body);
+      const wishes = await patch({
+        phone: '+1 212 555 0100',
+        photoUrl: 'https://www.weber.example/muenchen.jpg',
+        wishDays: [6, 1],
+        wishTimes: ['15:30', '09:00'],
+      });
+      expect(wishes.body.location).toMatchObject({
+        phone: '+1 212 555 0100',
+        photoUrl: 'https://www.weber.example/muenchen.jpg',
+        wishDays: [1, 6],
+        wishTimes: ['09:00', '15:30'],
+      });
+      expect((await patch({ wishDays: [], wishTimes: [], phone: '', photoUrl: '' })).status).toBe(
+        200,
+      );
+      for (const bad of [
+        { photoUrl: 'http://www.weber.example/muenchen.jpg' },
+        { wishDays: [8] },
+        { wishTimes: ['25:00'] },
+        { phone: 'call us' },
+      ]) {
+        expect((await patch(bad)).status).toBe(400);
+      }
+    });
+
     it('creates, updates and deletes locations with contacts and audit entries', async () => {
       const { weber, lead, manager } = await weberSetup();
       const owner = await login(ctx, 'jonas@weber.example');
@@ -116,6 +145,13 @@ describeDb('members, roles, locations and audit log', () => {
         timezone: 'Europe/Berlin',
         country: 'DE',
         escalationMinutes: 10,
+      });
+
+      expect(created.body.location).toMatchObject({
+        phone: '',
+        photoUrl: '',
+        wishDays: [1, 2, 3, 4, 5, 6],
+        wishTimes: ['10:00', '12:00', '14:00', '16:00'],
       });
 
       const duplicate = await api(ctx, owner).post('/locations').send({ name: 'München' });

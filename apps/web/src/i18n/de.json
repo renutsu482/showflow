@@ -226,7 +226,11 @@
     "countries": {
       "DE": "Deutschland",
       "AT": "Österreich",
-      "CH": "Schweiz"
+      "CH": "Schweiz",
+      "US": "USA",
+      "CA": "Kanada",
+      "GB": "Vereinigtes Königreich",
+      "ES": "Spanien"
     },
     "emptyTitle": "Noch keine Standorte",
     "emptyDescription": "Legen Sie Ihre Filialen an. Jede Anfrage wird dem gewählten Standort zugeordnet.",
@@ -248,7 +252,29 @@
     "reminderHint": "Gilt auch für bereits geplante Termine. Über den Link in der E-Mail kann abgesagt oder eine andere Zeit angefragt werden.",
     "reminderOff": "Ohne Erinnerung wird vor dem Termin keine E-Mail gesendet.",
     "reminderRange": "Erlaubt sind ganze Zahlen von 1 Stunde bis 14 Tagen.",
-    "reminderTwice": "Zwei Erinnerungen haben denselben Zeitpunkt."
+    "reminderTwice": "Zwei Erinnerungen haben denselben Zeitpunkt.",
+    "wishDays": "Tage für Wunschtermine",
+    "wishDaysHint": "An diesen Tagen bieten eigene Formulare (Custom Forms) Uhrzeiten an.",
+    "weekdays": {
+      "1": "Montag",
+      "2": "Dienstag",
+      "3": "Mittwoch",
+      "4": "Donnerstag",
+      "5": "Freitag",
+      "6": "Samstag",
+      "7": "Sonntag"
+    },
+    "wishTimes": "Uhrzeiten für Wunschtermine",
+    "wishTimesHint": "Ortszeit des Standorts. Eine Uhrzeit ist nur ein Wunsch, der Standort bestätigt den Termin.",
+    "wishTimeRemove": "{{time}} entfernen",
+    "wishTimeNew": "Neue Uhrzeit",
+    "wishTimeAdd": "Uhrzeit hinzufügen",
+    "phone": "Telefon des Standorts",
+    "phoneHint": "Eigene Formulare zeigen die Nummer den Besuchern.",
+    "phoneInvalid": "Bitte geben Sie eine gültige Telefonnummer ein.",
+    "photoUrl": "Foto des Standorts (Adresse)",
+    "photoHint": "Adresse eines Bildes, das mit https:// beginnt. Eigene Formulare zeigen es an.",
+    "photoInvalid": "Die Adresse muss mit https:// beginnen."
   },
   "users": {
     "title": "Benutzer",

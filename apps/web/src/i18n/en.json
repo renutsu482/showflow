@@ -226,7 +226,11 @@
     "countries": {
       "DE": "Germany",
       "AT": "Austria",
-      "CH": "Switzerland"
+      "CH": "Switzerland",
+      "US": "United States",
+      "CA": "Canada",
+      "GB": "United Kingdom",
+      "ES": "Spain"
     },
     "emptyTitle": "No locations yet",
     "emptyDescription": "Add your stores. Every request is assigned to the location the customer chose.",
@@ -248,7 +252,29 @@
     "reminderHint": "Also applies to appointments that are already booked. The link in the email lets the customer cancel or ask for another time.",
     "reminderOff": "Without a reminder no email is sent before the appointment.",
     "reminderRange": "Use whole numbers from 1 hour to 14 days.",
-    "reminderTwice": "Two reminders have the same time."
+    "reminderTwice": "Two reminders have the same time.",
+    "wishDays": "Days customers can wish for",
+    "wishDaysHint": "Custom forms offer times on these days.",
+    "weekdays": {
+      "1": "Monday",
+      "2": "Tuesday",
+      "3": "Wednesday",
+      "4": "Thursday",
+      "5": "Friday",
+      "6": "Saturday",
+      "7": "Sunday"
+    },
+    "wishTimes": "Times customers can wish for",
+    "wishTimesHint": "Local time of the location. A time is only a wish, the location confirms the appointment.",
+    "wishTimeRemove": "Remove {{time}}",
+    "wishTimeNew": "New time",
+    "wishTimeAdd": "Add time",
+    "phone": "Phone of the location",
+    "phoneHint": "Custom forms show the number to visitors.",
+    "phoneInvalid": "Please enter a valid phone number.",
+    "photoUrl": "Photo of the location (address)",
+    "photoHint": "Address of an image, starting with https://. Custom forms show it.",
+    "photoInvalid": "The address must start with https://."
   },
   "users": {
     "title": "Users",

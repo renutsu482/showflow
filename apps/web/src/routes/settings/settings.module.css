@@ -97,3 +97,17 @@
   align-items: center;
   gap: var(--space-2);
 }
+
+.tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-3);
+}
+
+.addTime {
+  display: grid;
+  grid-template-columns: 120px auto;
+  justify-content: start;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}

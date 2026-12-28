@@ -186,6 +186,18 @@ export const locations = pgTable(
       .array()
       .notNull()
       .default(sql`'{24}'`),
+    /** Shown to visitors of a custom form. */
+    phone: text().notNull().default(''),
+    photoUrl: text().notNull().default(''),
+    /** ISO days and local times customers may wish for; see wishTimes in the shared package. */
+    wishDays: integer()
+      .array()
+      .notNull()
+      .default(sql`'{1,2,3,4,5,6}'`),
+    wishTimes: text()
+      .array()
+      .notNull()
+      .default(sql`'{10:00,12:00,14:00,16:00}'`),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },

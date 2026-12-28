@@ -98,6 +98,43 @@ describe('locations', () => {
       backupContactMembershipId: null,
       escalationMinutes: 30,
       reminderHours: [24, 3],
+      phone: '',
+      photoUrl: '',
+      wishDays: [1, 2, 3, 4, 5, 6],
+      wishTimes: ['10:00', '12:00', '14:00', '16:00'],
+    });
+  });
+
+  it('sets zone and wish times of a branch abroad', async () => {
+    const { calls } = mockApi({
+      'GET /auth/me': ok(makeMe('owner')),
+      'GET /locations': ok({ locations: LOCATIONS }),
+      'GET /members/options': ok({ members: OPTIONS }),
+      [`PATCH /locations/${LOCATIONS[0]!.id}`]: ok({ location: LOCATIONS[0] }),
+    });
+    const user = userEvent.setup();
+    renderApp('/settings/locations');
+    await user.click(await screen.findByText('Berlin'));
+    const drawer = screen.getByRole('dialog', { name: 'Berlin' });
+    await user.selectOptions(within(drawer).getByLabelText('Land'), 'US');
+    const zone = within(drawer).getByLabelText('Zeitzone');
+    expect(zone).toHaveValue('America/New_York');
+    expect(within(zone).getAllByRole('option')).toHaveLength(7);
+
+    await user.click(within(drawer).getByRole('checkbox', { name: 'Samstag' }));
+    await user.click(within(drawer).getByRole('button', { name: '12:00 entfernen' }));
+    const time = within(drawer).getByLabelText('Neue Uhrzeit');
+    await user.type(time, '09:30');
+    await user.click(within(drawer).getByRole('button', { name: 'Uhrzeit hinzufügen' }));
+    // Typed, but not added: saving must not lose it.
+    await user.type(time, '18:00');
+    await user.click(within(drawer).getByRole('button', { name: 'Speichern' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(calls.find((c) => c.method === 'PATCH')?.body).toMatchObject({
+      country: 'US',
+      timezone: 'America/New_York',
+      wishDays: [1, 2, 3, 4, 5],
+      wishTimes: ['09:30', '10:00', '14:00', '16:00', '18:00'],
     });
   });
 

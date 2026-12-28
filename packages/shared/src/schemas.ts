@@ -1,9 +1,11 @@
 import { z } from 'zod';
 
+import { DEFAULT_WISH_DAYS, DEFAULT_WISH_TIMES, MAX_WISH_TIMES } from './branch.js';
 import {
   APPOINTMENT_STATUSES,
   AUDIT_ACTIONS,
   CHANNEL_TYPES,
+  isHttpsUrl,
   LEAD_SORT_FIELDS,
   LEAD_STATUSES,
   LEADS_PAGE_SIZE,
@@ -109,6 +111,30 @@ const reminderHoursSchema = z
   .max(MAX_REMINDERS)
   .transform((hours) => [...new Set(hours)].sort((a, b) => b - a));
 
+/** Digits with the usual separators; parsed to E.164 by the API. */
+export const phoneInputSchema = z
+  .string()
+  .trim()
+  .min(5)
+  .max(30)
+  .regex(/^\+?[0-9 ()./-]+$/, 'Invalid phone number');
+
+/** Shown to visitors of a custom form. */
+const branchPhoneSchema = z.union([z.literal(''), phoneInputSchema]);
+const photoUrlSchema = z
+  .string()
+  .trim()
+  .max(2000)
+  .refine((url) => !url || isHttpsUrl(url), 'Needs an https address');
+const wishDaysSchema = z
+  .array(z.number().int().min(1).max(7))
+  .max(7)
+  .transform((days) => [...new Set(days)].sort((a, b) => a - b));
+const wishTimesSchema = z
+  .array(z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/))
+  .max(MAX_WISH_TIMES)
+  .transform((times) => [...new Set(times)].sort());
+
 export const locationBodySchema = z.object({
   name: nameSchema,
   street: z.string().trim().max(200).default(''),
@@ -124,6 +150,10 @@ export const locationBodySchema = z.object({
   backupContactMembershipId: uuidSchema.nullable().default(null),
   escalationMinutes: z.number().int().min(1).max(1440).default(15),
   reminderHours: reminderHoursSchema.default([24]),
+  phone: branchPhoneSchema.default(''),
+  photoUrl: photoUrlSchema.default(''),
+  wishDays: wishDaysSchema.default(DEFAULT_WISH_DAYS),
+  wishTimes: wishTimesSchema.default(DEFAULT_WISH_TIMES),
 });
 export type LocationBody = z.infer<typeof locationBodySchema>;
 
@@ -142,6 +172,10 @@ export const updateLocationBodySchema = z.object({
   backupContactMembershipId: uuidSchema.nullable().optional(),
   escalationMinutes: z.number().int().min(1).max(1440).optional(),
   reminderHours: reminderHoursSchema.optional(),
+  phone: branchPhoneSchema.optional(),
+  photoUrl: photoUrlSchema.optional(),
+  wishDays: wishDaysSchema.optional(),
+  wishTimes: wishTimesSchema.optional(),
 });
 
 // --- Query strings ----------------------------------------------------------------

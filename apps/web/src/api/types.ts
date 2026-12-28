@@ -61,6 +61,11 @@ export interface Location {
   escalationMinutes: number;
   /** Hours before an appointment at which the customer is reminded; empty: never. */
   reminderHours: number[];
+  phone: string;
+  photoUrl: string;
+  /** ISO days and local times customers may wish for. */
+  wishDays: number[];
+  wishTimes: string[];
   createdAt: string;
   updatedAt: string;
 }

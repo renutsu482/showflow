@@ -23,7 +23,13 @@ import {
   formTextsSchema,
   formThanksSchema,
 } from './form-fields.js';
-import { appointmentAnswerSchema, emailSchema, localeSchema, uuidSchema } from './schemas.js';
+import {
+  appointmentAnswerSchema,
+  emailSchema,
+  localeSchema,
+  phoneInputSchema,
+  uuidSchema,
+} from './schemas.js';
 
 // --- Origins ------------------------------------------------------------------
 
@@ -129,14 +135,6 @@ export const attributionSchema = z.object({
   referrer: optionalText(2000),
   landingPage: optionalText(2000),
 }) satisfies z.ZodType<Attribution, unknown>;
-
-/** Digits with the usual separators; parsed to E.164 by the API. */
-export const phoneInputSchema = z
-  .string()
-  .trim()
-  .min(5)
-  .max(30)
-  .regex(/^\+?[0-9 ()./-]+$/, 'Invalid phone number');
 
 export const isoDateSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Invalid date');
 

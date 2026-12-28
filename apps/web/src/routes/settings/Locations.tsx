@@ -10,11 +10,13 @@ import {
   IconTrash,
   IconUser,
   IconUserShield,
+  IconX,
 } from '@tabler/icons-react';
 import {
   Alert,
   Badge,
   Button,
+  Checkbox,
   Drawer,
   EmptyState,
   Field,
@@ -25,7 +27,17 @@ import {
   Input,
   Select,
 } from '@showflow/ui';
-import { MAX_REMINDER_HOURS, MAX_REMINDERS, type LocationBody } from '@showflow/shared';
+import {
+  COUNTRY_ZONES,
+  DEFAULT_WISH_DAYS,
+  DEFAULT_WISH_TIMES,
+  isHttpsUrl,
+  MAX_REMINDER_HOURS,
+  MAX_REMINDERS,
+  MAX_WISH_TIMES,
+  phoneInputSchema,
+  type LocationBody,
+} from '@showflow/shared';
 
 import { isApiError } from '../../api/client';
 import {
@@ -44,13 +56,12 @@ import { Page } from '../../components/Page';
 import { QueryState } from '../../components/QueryState';
 import styles from './settings.module.css';
 
-const COUNTRIES = ['DE', 'AT', 'CH'] as const;
-const TIME_ZONES = ['Europe/Berlin', 'Europe/Vienna', 'Europe/Zurich'];
-const ZONE_OF: Record<string, string> = {
-  DE: 'Europe/Berlin',
-  AT: 'Europe/Vienna',
-  CH: 'Europe/Zurich',
-};
+const WEEKDAYS = [1, 2, 3, 4, 5, 6, 7];
+
+/** The zones of the country, and the stored one if it is another. */
+const zonesOf = (country: string, current: string) => [
+  ...new Set([...(COUNTRY_ZONES[country] ?? []), current]),
+];
 
 type Editing = { mode: 'create' } | { mode: 'edit'; location: Location } | null;
 
@@ -183,7 +194,11 @@ interface Reminder {
   unit: 'hours' | 'days';
 }
 
-type LocationForm = Omit<LocationBody, 'reminderHours'> & { reminders: Reminder[] };
+type LocationForm = Omit<LocationBody, 'reminderHours'> & {
+  reminders: Reminder[];
+  /** Typed, but not added to the list yet; saved as well. */
+  newTime: string;
+};
 
 const hoursOf = (r: Reminder) => (r.unit === 'days' ? r.value * 24 : r.value);
 
@@ -201,6 +216,11 @@ function toForm(location: Location | null): LocationForm {
     reminders: (location?.reminderHours ?? [24]).map((h) =>
       h % 24 === 0 ? { value: h / 24, unit: 'days' } : { value: h, unit: 'hours' },
     ),
+    phone: location?.phone ?? '',
+    photoUrl: location?.photoUrl ?? '',
+    wishDays: location?.wishDays ?? DEFAULT_WISH_DAYS,
+    wishTimes: location?.wishTimes ?? DEFAULT_WISH_TIMES,
+    newTime: '',
   };
 }
 
@@ -239,7 +259,19 @@ function LocationDrawer({
       form.reminders.map((r, i) => (i === index ? { ...r, ...patch } : r)),
     );
 
+  const wishTimes = form.newTime
+    ? [...new Set([...form.wishTimes, form.newTime])].sort()
+    : form.wishTimes;
+
   const errors = {
+    phone:
+      !form.phone.trim() || phoneInputSchema.safeParse(form.phone).success
+        ? undefined
+        : t('locations.phoneInvalid'),
+    photoUrl:
+      !form.photoUrl.trim() || isHttpsUrl(form.photoUrl.trim())
+        ? undefined
+        : t('locations.photoInvalid'),
     reminders: reminderHours.some((h) => !Number.isInteger(h) || h < 1 || h > MAX_REMINDER_HOURS)
       ? t('locations.reminderRange')
       : new Set(reminderHours).size < reminderHours.length
@@ -264,10 +296,10 @@ function LocationDrawer({
   const onSubmit = (event: FormEvent) => {
     event.preventDefault();
     setSubmitted(true);
-    if (errors.name || errors.escalationMinutes || errors.backup || errors.reminders) return;
-    const { reminders: _, ...body } = form;
+    if (Object.values(errors).some(Boolean)) return;
+    const { reminders: _, newTime: _time, ...body } = form;
     save.mutate(
-      { id: location?.id, body: { ...body, name: form.name.trim(), reminderHours } },
+      { id: location?.id, body: { ...body, name: form.name.trim(), reminderHours, wishTimes } },
       { onSuccess: onClose },
     );
   };
@@ -350,10 +382,10 @@ function LocationDrawer({
                     setForm((f) => ({
                       ...f,
                       country: e.target.value,
-                      timezone: ZONE_OF[e.target.value] ?? f.timezone,
+                      timezone: COUNTRY_ZONES[e.target.value]?.[0] ?? f.timezone,
                     }))
                   }
-                  options={COUNTRIES.map((c) => ({
+                  options={Object.keys(COUNTRY_ZONES).map((c) => ({
                     value: c,
                     label: t(`locations.countries.${c}`),
                   }))}
@@ -363,7 +395,10 @@ function LocationDrawer({
                 <Select
                   value={form.timezone}
                   onChange={(e) => set('timezone', e.target.value)}
-                  options={TIME_ZONES.map((z) => ({ value: z, label: z }))}
+                  options={zonesOf(form.country, form.timezone).map((z) => ({
+                    value: z,
+                    label: z,
+                  }))}
                 />
               </Field>
             </FormRow>
@@ -470,6 +505,82 @@ function LocationDrawer({
                 </div>
               )}
             </Fieldset>
+            <Fieldset legend={t('locations.wishDays')} hint={t('locations.wishDaysHint')}>
+              <div className={styles.tags}>
+                {WEEKDAYS.map((day) => (
+                  <Checkbox
+                    key={day}
+                    label={t(`locations.weekdays.${day}`)}
+                    checked={form.wishDays.includes(day)}
+                    onChange={(e) =>
+                      set(
+                        'wishDays',
+                        e.target.checked
+                          ? [...form.wishDays, day].sort((a, b) => a - b)
+                          : form.wishDays.filter((d) => d !== day),
+                      )
+                    }
+                  />
+                ))}
+              </div>
+            </Fieldset>
+            <Fieldset legend={t('locations.wishTimes')} hint={t('locations.wishTimesHint')}>
+              <div className={styles.tags}>
+                {form.wishTimes.map((time) => (
+                  <Button
+                    key={time}
+                    size="sm"
+                    icon={<IconX size={14} />}
+                    aria-label={t('locations.wishTimeRemove', { time })}
+                    onClick={() =>
+                      set(
+                        'wishTimes',
+                        form.wishTimes.filter((other) => other !== time),
+                      )
+                    }
+                  >
+                    {time}
+                  </Button>
+                ))}
+              </div>
+              {form.wishTimes.length < MAX_WISH_TIMES && (
+                <div className={styles.addTime}>
+                  <Input
+                    type="time"
+                    aria-label={t('locations.wishTimeNew')}
+                    value={form.newTime}
+                    onChange={(e) => set('newTime', e.target.value)}
+                  />
+                  <Button
+                    icon={<IconPlus size={14} />}
+                    disabled={!form.newTime}
+                    onClick={() => setForm((f) => ({ ...f, wishTimes, newTime: '' }))}
+                  >
+                    {t('locations.wishTimeAdd')}
+                  </Button>
+                </div>
+              )}
+            </Fieldset>
+            <Field
+              label={t('locations.phone')}
+              hint={t('locations.phoneHint')}
+              error={submitted ? errors.phone : undefined}
+            >
+              <Input type="tel" value={form.phone} onChange={(e) => set('phone', e.target.value)} />
+            </Field>
+            <Field
+              label={t('locations.photoUrl')}
+              hint={t('locations.photoHint')}
+              error={submitted ? errors.photoUrl : undefined}
+            >
+              <Input
+                type="url"
+                inputMode="url"
+                placeholder="https://"
+                value={form.photoUrl}
+                onChange={(e) => set('photoUrl', e.target.value)}
+              />
+            </Field>
           </FormStack>
         </fieldset>
       </form>

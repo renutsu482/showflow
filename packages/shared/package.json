@@ -9,6 +9,11 @@
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
     },
+    "./branch": {
+      "@showflow/source": "./src/branch.ts",
+      "types": "./dist/branch.d.ts",
+      "import": "./dist/branch.js"
+    },
     "./constants": {
       "@showflow/source": "./src/constants.ts",
       "types": "./dist/constants.d.ts",
