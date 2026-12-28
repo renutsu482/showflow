@@ -154,7 +154,7 @@ A business embeds the request form with one line on its website. The embed code 
 ```
 
 Optional attributes: `data-target="#element-id"` (where to place the form; default: right after
-the script tag) and `data-lang="en"` (default `de`). `ShowflowWidget.mount({ form, target, lang })`
+the script tag) and `data-lang="en"` or `"de"` (default: the language of the page). `ShowflowWidget.mount({ form, target, lang })`
 mounts it from code.
 
 Every form can also open as a popup. The script then needs no `data-form`, and nothing is loaded
@@ -221,7 +221,7 @@ the branches. `window.showflow` connects it:
 | `formatTime(branchId, time)`                                             | The time in the format of the branch's country                                                                            |
 | `visitorTime(branchId, day, time)`                                       | The visitor's own time then, or `null` when it is the same                                                                |
 | `submit({ branchId, day, time, interest, name, email, phone, answers })` | Sends the request. `{ ok: true }` or `{ ok: false, message, fields }`                                                     |
-| `close()`, `onOpen(callback)`                                            | For popups                                                                                                                |
+| `close()`, `onOpen(callback)`                                            | For popups. Code that never calls `showflow.close()` gets a close button from Showflow                                    |
 
 - Days are `YYYY-MM-DD` and times `HH:MM`, both local to the branch. A chosen time is a wish; do not
   call it a booking.

@@ -163,12 +163,13 @@ function show(config: FormConfig, typed?: FormData): void {
       post({ type: WIDGET_MESSAGE.submitted, redirectUrl: config.thanks.redirectUrl }),
   };
   if (isCustom) {
+    const hasOwnClose = /showflow\s*\.\s*close\b/.test(config.code!);
     custom = renderCustom(root, {
       ...deps,
       src: `${basePath.replace(/\/preview\/form$/, '/preview')}/custom?lang=${locale}`,
       mode: isPopup ? 'popup' : 'page',
       onClose: close,
-      onState: (state) => (closeButton.hidden = state === 'loaded'),
+      onState: (state) => (closeButton.hidden = state === 'loaded' && hasOwnClose),
     });
     if (isOpen) custom.opened();
     return;

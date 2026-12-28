@@ -168,7 +168,12 @@ window.addEventListener('message', (event: MessageEvent) => {
   switch (data?.type) {
     case WIDGET_MESSAGE.ready:
       sendAttribution(entry);
-      if (entry.dialog?.open) sendOpened(entry);
+      if (entry.dialog?.open) {
+        // Until now the keyboard may still belong to a popup that was closed before.
+        entry.frame.blur();
+        entry.frame.focus();
+        sendOpened(entry);
+      }
       break;
     case WIDGET_MESSAGE.close:
       entry.dialog?.close();

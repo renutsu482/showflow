@@ -46,7 +46,11 @@ describe('popup', () => {
     const post = vi.spyOn(frames()[0]!.contentWindow!, 'postMessage').mockReturnValue(undefined);
     const opened = () =>
       post.mock.calls.filter(([m]) => (m as { type: string }).type === WIDGET_MESSAGE.opened);
+    // While it loads the browser leaves the keyboard with a popup that was closed before.
+    const button = document.querySelector('a')!;
+    button.focus();
     receive({ type: WIDGET_MESSAGE.ready });
+    expect(document.activeElement).toBe(frames()[0]);
     expect(opened()).toHaveLength(1);
 
     receive({ type: WIDGET_MESSAGE.close }, 'https://evil.example');

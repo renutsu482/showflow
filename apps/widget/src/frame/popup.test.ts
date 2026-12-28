@@ -40,6 +40,7 @@ const config: FormConfig = {
   },
 };
 
+const CLOSES = '<button onclick="showflow.close()">x</button>';
 const PAGE = 'https://app.showflow.example';
 const receive = (data: object) =>
   window.dispatchEvent(new MessageEvent('message', { data, origin: PAGE, source: window.parent }));
@@ -78,11 +79,17 @@ describe('form page in a popup', () => {
 
   it('can be closed as long as the code has not taken over', () => {
     expect(closeButton().hidden).toBe(false);
-    show({ code: '<p>' });
+    show({ code: CLOSES });
     expect(closeButton().hidden).toBe(false);
     fromCode(CUSTOM_MESSAGE.loaded);
     expect(closeButton().hidden).toBe(true);
     fromCode(CUSTOM_MESSAGE.failed);
+    expect(closeButton().hidden).toBe(false);
+  });
+
+  it('stays closable when the code has no way out', () => {
+    show({ code: '<p>' });
+    fromCode(CUSTOM_MESSAGE.loaded);
     expect(closeButton().hidden).toBe(false);
   });
 
